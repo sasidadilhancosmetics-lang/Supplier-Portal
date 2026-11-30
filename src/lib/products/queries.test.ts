@@ -69,6 +69,26 @@ describe("staff product queries", () => {
     ]);
   });
 
+  it("keeps Admin purchasing search separate from company-only catalogue entries", async () => {
+    vi.mocked(requireStaffPermission).mockResolvedValueOnce({ ...user, role: "ADMIN" });
+    database.product.count.mockResolvedValue(0);
+    database.product.findMany.mockResolvedValue([]);
+    database.brand.findMany.mockResolvedValue([]);
+
+    await listProducts({ q: "serum" });
+
+    expect(database.product.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        companyId,
+        AND: [{ OR: [
+          { companyCatalogueItem: { is: null } },
+          { osfImportLines: { some: { companyId } } },
+        ] }],
+        OR: expect.any(Array),
+      }),
+    });
+  });
+
   it("loads detail in the user's company and exposes the refresh control only to Admin", async () => {
     expect(await getProduct(product.id)).toMatchObject({
       photo: { url: photo.imageUrl, alt: photo.imageAlt },

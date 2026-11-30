@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { CompanyCatalogue } from "@/components/admin/company-catalogue";
 import { ProductPhoto } from "@/components/staff/product-photo";
 import { ProductMasterBadge } from "@/components/staff/product-status-badge";
 import { buttonVariants } from "@/components/ui/button";
+import { requireStaffAreaPage } from "@/lib/auth/guards";
 import { rethrowPageAuthError } from "@/lib/auth/page";
 import { isProductDomainError } from "@/lib/products/errors";
 import { listProducts } from "@/lib/products/queries";
@@ -17,21 +19,21 @@ export const metadata: Metadata = {
 
 export const instant = false;
 
-type PageProps = {
-  searchParams: Promise<{
-    q?: string;
-    brandId?: string;
-    masterStatus?: string;
-    page?: string;
-  }>;
+type ProductSearchParams = {
+  q?: string;
+  brandId?: string;
+  masterStatus?: string;
+  page?: string;
+  view?: string;
 };
 
 async function ProductList({
-  searchParams,
+  params,
+  showViewPicker,
 }: {
-  searchParams: PageProps["searchParams"];
+  params: ProductSearchParams;
+  showViewPicker: boolean;
 }) {
-  const params = await searchParams;
   let result: Awaited<ReturnType<typeof listProducts>> | null = null;
   let errorMessage: string | null = null;
 
@@ -56,6 +58,14 @@ async function ProductList({
   }
 
   const hasFilters = Boolean(result.q || result.brandId || result.masterStatus);
+  const clearHref = showViewPicker ? "/staff/products?view=purchasing" : "/staff/products";
+  const pageHref = (page: number) => `/staff/products?${new URLSearchParams({
+    ...(showViewPicker ? { view: "purchasing" } : {}),
+    ...(result.q ? { q: result.q } : {}),
+    ...(result.brandId ? { brandId: result.brandId } : {}),
+    ...(result.masterStatus ? { masterStatus: result.masterStatus } : {}),
+    page: String(page),
+  })}`;
 
   return (
     <div className="flex flex-col gap-6">
@@ -66,6 +76,7 @@ async function ProductList({
         className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto_auto] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto_auto]"
       >
         <input type="hidden" name="page" value="1" />
+        {showViewPicker ? <input type="hidden" name="view" value="purchasing" /> : null}
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-medium">Search</span>
           <input
@@ -127,7 +138,7 @@ async function ProductList({
               </div>
               {hasFilters ? (
                 <Link
-                  href="/staff/products"
+                  href={clearHref}
                   className={buttonVariants({ variant: "outline", className: "min-h-11" })}
                 >
                   Clear filters
@@ -201,14 +212,7 @@ async function ProductList({
         <div className="flex gap-2">
           {result.page > 1 ? (
             <Link
-              href={`/staff/products?${new URLSearchParams({
-                ...(result.q ? { q: result.q } : {}),
-                ...(result.brandId ? { brandId: result.brandId } : {}),
-                ...(result.masterStatus
-                  ? { masterStatus: result.masterStatus }
-                  : {}),
-                page: String(result.page - 1),
-              }).toString()}`}
+              href={pageHref(result.page - 1)}
               className={cn(
                 buttonVariants({ variant: "outline", className: "min-h-11" }),
               )}
@@ -218,14 +222,7 @@ async function ProductList({
           ) : null}
           {result.page < result.pageCount ? (
             <Link
-              href={`/staff/products?${new URLSearchParams({
-                ...(result.q ? { q: result.q } : {}),
-                ...(result.brandId ? { brandId: result.brandId } : {}),
-                ...(result.masterStatus
-                  ? { masterStatus: result.masterStatus }
-                  : {}),
-                page: String(result.page + 1),
-              }).toString()}`}
+              href={pageHref(result.page + 1)}
               className={cn(
                 buttonVariants({ variant: "outline", className: "min-h-11" }),
               )}
@@ -239,16 +236,44 @@ async function ProductList({
   );
 }
 
-export default function ProductsPage({ searchParams }: PageProps) {
+async function ProductsContent({ searchParams }: { searchParams: Promise<ProductSearchParams> }) {
+  const [user, params] = await Promise.all([requireStaffAreaPage(), searchParams]);
+  const showViewPicker = user.role === "ADMIN";
+  const showCompanyItems = showViewPicker && params.view !== "purchasing" && !params.masterStatus;
+
+  return (
+    <>
+      {showViewPicker ? (
+        <nav aria-label="Product views" className="flex flex-wrap gap-2">
+          <Link
+            href="/staff/products"
+            aria-current={showCompanyItems ? "page" : undefined}
+            className={buttonVariants({ variant: showCompanyItems ? "default" : "outline", className: "min-h-11" })}
+          >
+            Company items
+          </Link>
+          <Link
+            href="/staff/products?view=purchasing"
+            aria-current={showCompanyItems ? undefined : "page"}
+            className={buttonVariants({ variant: showCompanyItems ? "outline" : "default", className: "min-h-11" })}
+          >
+            Purchasing products
+          </Link>
+        </nav>
+      ) : null}
+      {showCompanyItems ? <CompanyCatalogue q={params.q} brandId={params.brandId} page={params.page} /> : (
+        <ProductList params={params} showViewPicker={showViewPicker} />
+      )}
+    </>
+  );
+}
+
+export default function ProductsPage({ searchParams }: { searchParams: Promise<ProductSearchParams> }) {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex max-w-2xl flex-col gap-2">
           <h1 className="text-3xl font-semibold tracking-tight">Products</h1>
-          <p className="text-base leading-7 text-muted-foreground">
-            Brands and products come from Cosmo OSF imports. Review an import
-            before confirming it for supplier access.
-          </p>
         </div>
       </div>
 
@@ -257,7 +282,7 @@ export default function ProductsPage({ searchParams }: PageProps) {
           <p className="text-sm text-muted-foreground">Loading products…</p>
         }
       >
-        <ProductList searchParams={searchParams} />
+        <ProductsContent searchParams={searchParams} />
       </Suspense>
     </div>
   );

@@ -5,7 +5,7 @@ const { db, requireAdmin, requireSupplier, lockSuppliers } = vi.hoisted(() => ({
     $transaction: vi.fn(),
     product: { findMany: vi.fn() },
     supplier: { findFirst: vi.fn() },
-    brand: { findFirst: vi.fn() },
+    brand: { findFirst: vi.fn(), findMany: vi.fn() },
     supplierCatalogueBrandAccess: { createMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn() },
   },
   requireAdmin: vi.fn(),
@@ -33,6 +33,7 @@ beforeEach(() => {
   db.$transaction.mockImplementation((callback) => callback(db));
   db.supplier.findFirst.mockResolvedValue({ id: supplierId });
   db.brand.findFirst.mockResolvedValue({ id: brandId });
+  db.brand.findMany.mockResolvedValue([{ id: brandId, name: "Brand" }]);
 });
 
 describe("standing company catalogue", () => {
@@ -40,6 +41,20 @@ describe("standing company catalogue", () => {
     requireAdmin.mockRejectedValue(new Error("FORBIDDEN"));
     await expect(listCompanyCatalogue("", 1)).rejects.toThrow("FORBIDDEN");
     expect(db.product.findMany).not.toHaveBeenCalled();
+    expect(db.brand.findMany).not.toHaveBeenCalled();
+  });
+
+  it("keeps company brand choices available when filtering the catalogue", async () => {
+    db.product.findMany.mockResolvedValue([]);
+    const result = await listCompanyCatalogue("missing", 2, brandId);
+    expect(result.brands).toEqual([{ id: brandId, name: "Brand" }]);
+    expect(db.product.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ companyId, brandId, companyCatalogueItem: { isNot: null } }),
+      skip: 25,
+    }));
+    expect(db.brand.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { companyId, products: { some: { companyId, companyCatalogueItem: { isNot: null } } } },
+    }));
   });
 
   it("retains each Cosmo price and scopes the read to the Admin company", async () => {

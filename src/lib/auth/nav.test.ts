@@ -45,7 +45,6 @@ describe("navItemsForAuth", () => {
     expect(items.map((i) => i.href)).toEqual([
       "/admin",
       "/admin/suppliers",
-      "/admin/catalogue",
       "/admin/settings/integrations",
       "/staff/osf-imports",
       "/staff/requirements",

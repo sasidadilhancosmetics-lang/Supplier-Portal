@@ -4,7 +4,7 @@ The company catalogue is separate from purchasing requirements. A catalogue impo
 
 ## Admin and supplier access
 
-- Admin sees all supplied company price fields in **Company catalogue**. Standard Selling, OGF, GCC, Discount and Compare-at appear separately when present.
+- Admin sees all supplied company price fields in **Products → Company items** and can filter by brand. Standard Selling, OGF, GCC, Discount and Compare-at appear separately when present.
 - Admin assigns and reviews catalogue brands from each supplier's **Manage catalogue brand access** page.
 - An active supplier can request a brand from **Catalogue → Manage catalogue brands**. Approved grants allow the supplier to view its products and edit their own prices. Pending requests, existing procurement brand selections and All Brands confer no standing catalogue access.
 - Supplier catalogue reads project product details, approved photos and the requesting supplier's latest price. They exclude company prices. Existing SKU exclusions and supplier price revisions still apply.
