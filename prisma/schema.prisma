@@ -626,6 +626,9 @@ model CompanyCatalogueItem {
   cosmoProductItemId String
   sourceUpdatedAt DateTime
   companyPrices Json
+  /// Cosmo stock snapshot for Admin display only. Null when Cosmo omitted stock.
+  stockOnHand Decimal? @db.Decimal(18, 4)
+  stockObservedAt DateTime?
 
   product Product @relation(fields: [productId, companyId], references: [id, companyId], onDelete: Restrict)
 

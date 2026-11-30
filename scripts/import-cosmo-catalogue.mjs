@@ -6,10 +6,12 @@ const version = "cosmo-company-catalogue.v1";
 const endpoint = "https://supplier-portal-bi7h.vercel.app/api/integrations/cosmo/v1/company-catalogue";
 const portalBatchSize = 10;
 const price = /^\d{1,16}(\.\d{1,2})?$/;
+const stockQty = /^\d{1,14}(\.\d{1,4})?$/;
 const shopifyId = /^[1-9][0-9]{0,29}$/;
 const priceKeys = new Set(["standard", "ogf", "gcc", "discount", "compareAt"]);
+const stockKeys = new Set(["onHand", "observedAt"]);
 const snapshotKeys = new Set(["contractVersion", "cosmoCompanyId", "observedAt", "items"]);
-const itemKeys = new Set(["cosmoProductItemId", "sku", "name", "brand", "prices", "photo"]);
+const itemKeys = new Set(["cosmoProductItemId", "sku", "name", "brand", "prices", "stock", "photo"]);
 const photoKeys = new Set(["locationId", "storeHostname", "shopifyProductId", "shopifyVariantId", "imageUrl"]);
 
 function text(value, max) {
@@ -32,6 +34,13 @@ function validPhoto(photo) {
     /^[a-z0-9][a-z0-9-]{0,62}\.myshopify\.com$/.test(photo.storeHostname) &&
     text(photo.shopifyProductId, 30) && shopifyId.test(photo.shopifyProductId) &&
     text(photo.shopifyVariantId, 30) && shopifyId.test(photo.shopifyVariantId);
+}
+
+function validStock(stock) {
+  if (stock === undefined) return true;
+  if (!knownKeys(stock, stockKeys) || typeof stock.onHand !== "string" || !stockQty.test(stock.onHand)) return false;
+  if (stock.observedAt === undefined) return true;
+  return Number.isFinite(Date.parse(stock.observedAt)) && /T.*Z$/.test(stock.observedAt);
 }
 
 export function inspectCatalogueExport(input) {
@@ -59,7 +68,7 @@ export function inspectCatalogueExport(input) {
       if (!knownKeys(item, itemKeys) || !text(item.cosmoProductItemId, 128) || !text(item.sku, 200) ||
           !text(item.name, 200) || !text(item.brand, 200) || !knownKeys(item.prices, priceKeys) ||
           !Object.values(item.prices).every((amount) => amount === null || typeof amount === "string" && price.test(amount)) ||
-          !validPhoto(item.photo)) {
+          !validStock(item.stock) || !validPhoto(item.photo)) {
         throw Error(`Invalid item on Cosmo export page ${index + 1}.`);
       }
       if (skus.has(item.sku) || ids.has(item.cosmoProductItemId)) throw Error("The export repeats a SKU or Cosmo item ID.");

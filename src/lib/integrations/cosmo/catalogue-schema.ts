@@ -7,6 +7,7 @@ export const COMPANY_CATALOGUE_VERSION = "cosmo-company-catalogue.v1";
 const id = z.string().trim().min(1).max(128);
 const shopifyId = z.string().regex(/^[1-9][0-9]{0,29}$/);
 const price = z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).nullish();
+const stockQty = z.string().regex(/^\d{1,14}(\.\d{1,4})?$/);
 
 export const companyPricesSchema = z.strictObject({
   standard: price,
@@ -14,6 +15,11 @@ export const companyPricesSchema = z.strictObject({
   gcc: price,
   discount: price,
   compareAt: price,
+});
+
+export const companyCatalogueStockSchema = z.strictObject({
+  onHand: stockQty,
+  observedAt: z.iso.datetime().optional(),
 });
 
 export const companyCatalogueSchema = z.strictObject({
@@ -26,6 +32,7 @@ export const companyCatalogueSchema = z.strictObject({
     name: z.string().trim().min(1).max(200),
     brand: z.string().trim().min(1).max(200),
     prices: companyPricesSchema,
+    stock: companyCatalogueStockSchema.optional(),
     photo: z.strictObject({
       locationId: id,
       storeHostname: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}\.myshopify\.com$/),

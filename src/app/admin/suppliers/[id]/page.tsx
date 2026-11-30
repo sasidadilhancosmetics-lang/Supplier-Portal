@@ -126,7 +126,7 @@ export default async function SupplierDetailPage({ params, searchParams }: PageP
       <section id="catalogue" className="space-y-3">
         <h2 className="text-lg font-medium">Catalogue exclusions</h2>
         <Link className="inline-flex min-h-11 items-center underline" href={`/admin/suppliers/${encodeURIComponent(supplier.id)}/catalogue-brands`}>
-          Manage catalogue brand access
+          Assign brands and review supplier prices
         </Link>
         <CataloguePhotoBatchControl />
         <form method="get" action={`/admin/suppliers/${encodeURIComponent(supplier.id)}#catalogue`} className="flex flex-wrap items-end gap-2">

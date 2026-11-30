@@ -28,6 +28,14 @@ test("refuses incomplete exports, mixed companies, and repeated items before sen
   assert.throws(() => inspectCatalogueExport({ pages: [first, page([item(1)])] }), /repeats a SKU/);
 });
 
+test("accepts optional Admin stock on catalogue items", () => {
+  const withStock = item(1);
+  withStock.stock = { onHand: "42", observedAt: "2026-11-30T06:00:00.000Z" };
+  const result = inspectCatalogueExport({ pages: [page([withStock])] });
+  assert.equal(result.itemCount, 1);
+  assert.equal(result.payloads[0].items[0].stock.onHand, "42");
+});
+
 test("pins the development endpoint and stops after the first failed batch", async () => {
   const marked = "fixture-credential";
   let calls = 0;

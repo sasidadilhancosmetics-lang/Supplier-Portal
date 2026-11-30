@@ -58,7 +58,16 @@ export async function ingestCompanyCatalogue(authorizationHeader: string | null,
         productId = product.id;
       }
       const key = { companyId, productId };
-      const data = { sourceUpdatedAt: snapshotAt, companyPrices: item.prices };
+      const stockOnHand = item.stock?.onHand ?? null;
+      const stockObservedAt = item.stock
+        ? new Date(item.stock.observedAt ?? observedAt)
+        : null;
+      const data = {
+        sourceUpdatedAt: snapshotAt,
+        companyPrices: item.prices,
+        stockOnHand,
+        stockObservedAt,
+      };
       await tx.companyCatalogueItem.upsert({
         where: { productId_companyId: key },
         create: { ...key, ...data, sku, cosmoCompanyId, cosmoProductItemId },

@@ -229,20 +229,32 @@ async function ProductList({ params }: { params: ProductSearchParams }) {
 async function ProductsContent({ searchParams }: { searchParams: Promise<ProductSearchParams> }) {
   const [user, params] = await Promise.all([requireStaffAreaPage(), searchParams]);
   if (user.role === "ADMIN") {
-    return <CompanyCatalogue q={params.q} brandId={params.brandId} page={params.page} />;
+    return (
+      <>
+        <div className="flex max-w-2xl flex-col gap-2">
+          <h1 className="text-3xl font-semibold tracking-tight">Products</h1>
+          <p className="text-sm text-muted-foreground">
+            Cosmo catalogue by brand. Open a brand for items, photos and company prices.
+            Stock is Admin-only when Cosmo supplies it.
+          </p>
+        </div>
+        <CompanyCatalogue q={params.q} brandId={params.brandId} page={params.page} />
+      </>
+    );
   }
-  return <ProductList params={params} />;
+  return (
+    <>
+      <div className="flex max-w-2xl flex-col gap-2">
+        <h1 className="text-3xl font-semibold tracking-tight">Products</h1>
+      </div>
+      <ProductList params={params} />
+    </>
+  );
 }
 
 export default function ProductsPage({ searchParams }: { searchParams: Promise<ProductSearchParams> }) {
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex max-w-2xl flex-col gap-2">
-          <h1 className="text-3xl font-semibold tracking-tight">Products</h1>
-        </div>
-      </div>
-
       <Suspense
         fallback={
           <p className="text-sm text-muted-foreground">Loading products…</p>

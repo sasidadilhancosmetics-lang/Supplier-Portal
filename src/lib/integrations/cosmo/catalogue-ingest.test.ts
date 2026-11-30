@@ -50,7 +50,30 @@ describe("Cosmo standing catalogue ingest", () => {
     expect(authenticate).toHaveBeenCalledWith({ authorizationHeader: "Bearer fixture", purpose: "COMPANY_CATALOGUE" });
     expect(checkBinding).toHaveBeenCalledWith(expect.objectContaining({ companyId: "portal" }), "cosmo");
     expect(db.companyCatalogueItem.upsert).toHaveBeenCalledWith(expect.objectContaining({
-      create: expect.objectContaining({ productId: "product", companyId: "portal", companyPrices: prices }),
+      create: expect.objectContaining({
+        productId: "product",
+        companyId: "portal",
+        companyPrices: prices,
+        stockOnHand: null,
+        stockObservedAt: null,
+      }),
+    }));
+  });
+
+  it("stores optional Cosmo stock for Admin display only", async () => {
+    const withStock = {
+      ...snapshot,
+      items: [{
+        ...item,
+        stock: { onHand: "42", observedAt: "2026-11-01T05:00:00.000Z" },
+      }],
+    };
+    expect(await ingestCompanyCatalogue("Bearer fixture", COMPANY_CATALOGUE_VERSION, withStock)).toEqual({ updated: 1 });
+    expect(db.companyCatalogueItem.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({
+        stockOnHand: "42",
+        stockObservedAt: new Date("2026-11-01T05:00:00.000Z"),
+      }),
     }));
   });
 

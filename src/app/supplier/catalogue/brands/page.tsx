@@ -17,6 +17,9 @@ export default async function SupplierCatalogueBrandsPage({ searchParams }: {
     <div className="space-y-4">
       <Link href="/supplier/catalogue" className="inline-flex min-h-11 items-center underline">Back to catalogue</Link>
       <h1 className="text-2xl font-semibold">Catalogue brands</h1>
+      <p className="text-sm text-muted-foreground">
+        Request access to a brand. Admin assigns brands before items appear in your catalogue.
+      </p>
       {error === "1" ? <p role="alert">This brand is unavailable.</p> : null}
       {!brands.length ? <p role="status">No catalogue brands are available yet.</p> : null}
       <ul className="divide-y rounded-lg border px-4">

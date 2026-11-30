@@ -47,6 +47,8 @@ describe("catalogue visibility and price revisions", () => {
     expect(db.$queryRaw.mock.calls[0]).toContain("supplier");
     expect(sql).not.toContain("supportsAllBrands");
     expect(sql).not.toContain("companyPrices");
+    expect(sql).not.toContain("stockOnHand");
+    expect(sql).not.toContain("stockObservedAt");
     expect(sql).not.toContain("OsfImport");
   });
 
