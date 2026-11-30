@@ -43,7 +43,7 @@ describe("staff product queries", () => {
     expect(database.product.count).toHaveBeenCalledWith({ where });
     expect(database.product.findMany).toHaveBeenCalledWith(expect.objectContaining({ where, skip: 20, take: 20 }));
     expect(database.brand.findMany).toHaveBeenCalledWith({
-      where: { companyId, products: { some: { companyId } } },
+      where: { companyId, products: { some: { companyId, companyCatalogueItem: { is: null } } } },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     });
@@ -76,7 +76,7 @@ describe("staff product queries", () => {
       canRefreshPhoto: false,
     });
     expect(database.product.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: product.id, companyId },
+      where: { id: product.id, companyId, companyCatalogueItem: { is: null } },
     }));
 
     vi.mocked(requireStaffPermission).mockResolvedValueOnce({ ...user, role: "ADMIN" });

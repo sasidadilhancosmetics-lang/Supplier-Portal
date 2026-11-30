@@ -47,6 +47,7 @@ export function navItemsForAuth(
     return [
       { href: "/admin", label: "Dashboard" },
       { href: "/admin/suppliers", label: "Suppliers" },
+      { href: "/admin/catalogue", label: "Company catalogue" },
       { href: "/admin/settings/integrations", label: "Integrations" },
       { href: "/staff/osf-imports", label: "OSF Imports" },
       { href: "/staff/requirements", label: "Requirements" },
@@ -104,7 +105,7 @@ const companySidebarGroups = [
       ["/staff/products"],
     ],
   },
-  { label: "Suppliers", routes: [["/admin/suppliers", "Supplier Management"]] },
+  { label: "Suppliers", routes: [["/admin/suppliers", "Supplier Management"], ["/admin/catalogue"]] },
   { label: "Insights", routes: [] },
   { label: "Administration", routes: [["/admin/settings/integrations"]] },
 ] as const;

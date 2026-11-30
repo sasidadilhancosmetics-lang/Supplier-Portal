@@ -38,6 +38,7 @@ function parseBearerToken(authorizationHeader: string | null): string {
  */
 export async function authenticateIntegrationCredential(args: {
   authorizationHeader: string | null;
+  purpose?: "OSF_REQUIREMENTS" | "COMPANY_CATALOGUE";
   now?: Date;
   tx?: Prisma.TransactionClient;
 }): Promise<AuthenticatedIntegrationCredential> {
@@ -47,7 +48,7 @@ export async function authenticateIntegrationCredential(args: {
   const now = args.now ?? new Date();
 
   const credential = await client.integrationCredential.findUnique({
-    where: { tokenHash },
+    where: { tokenHash, purpose: args.purpose ?? "OSF_REQUIREMENTS" },
     select: {
       id: true,
       companyId: true,

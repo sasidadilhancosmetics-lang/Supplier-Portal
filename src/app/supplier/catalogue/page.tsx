@@ -16,20 +16,21 @@ export default async function CataloguePage({ searchParams }: {
   const search = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const number = Number(params.page);
   const page = Number.isInteger(number) ? Math.min(1000, Math.max(1, number)) : 1;
-  const { importId, products, hasMore } = await loadProtectedPage(() => listSupplierCatalogue(search, page));
+  const { products, hasMore } = await loadProtectedPage(() => listSupplierCatalogue(search, page));
   const pageHref = (value: number) => `/supplier/catalogue?${new URLSearchParams({ q: search, page: String(value) })}`;
   return (
     <div className="min-w-0 space-y-5">
-      <h1 className="text-2xl font-semibold sm:text-3xl">Catalogue</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold sm:text-3xl">Catalogue</h1>
+        <Link href="/supplier/catalogue/brands" className="inline-flex min-h-11 items-center underline">Manage catalogue brands</Link>
+      </div>
       <CatalogueSearch search={search} page={page} />
-      {!importId ? <p role="status">Catalogue not ready yet.</p> : null}
-      {importId && !products.length ? (
+      {!products.length ? (
         <div className="space-y-2" role="status">
-          <p>{search ? "No products match your search." : "No products available for your selected brands."}</p>
-          <Link className="inline-flex min-h-11 items-center underline" href="/supplier/profile">Select brands in your profile</Link>
+          <p>{search ? "No products match your search." : "Products appear here when Admin approves or assigns a catalogue brand."}</p>
         </div>
       ) : null}
-      {importId && products.length ? (
+      {products.length ? (
         <div className="grid min-w-0 gap-3 md:grid-cols-2">
           {products.map((product) => <CatalogueCard key={product.productId} product={product} />)}
         </div>

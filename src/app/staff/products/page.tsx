@@ -55,9 +55,12 @@ async function ProductList({
     );
   }
 
+  const hasFilters = Boolean(result.q || result.brandId || result.masterStatus);
+
   return (
     <div className="flex flex-col gap-6">
       <form
+        key={JSON.stringify([result.q, result.brandId, result.masterStatus])}
         method="get"
         action="/staff/products"
         className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto_auto] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto_auto]"
@@ -111,10 +114,29 @@ async function ProductList({
       </form>
 
       {result.items.length === 0 ? (
-        <div className="rounded-lg border bg-muted px-4 py-6 text-sm">
-          {result.brands.length
-            ? "No products match these filters."
-            : "No products yet. Brands and products appear after a Cosmo OSF import."}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted px-4 py-6 text-sm">
+          {result.brands.length ? (
+            <>
+              <div>
+                <p>No products match these filters.</p>
+                {result.masterStatus === "ERP_LINKED" ? (
+                  <p className="text-muted-foreground">
+                    Choose All under Master to include provisional products.
+                  </p>
+                ) : null}
+              </div>
+              {hasFilters ? (
+                <Link
+                  href="/staff/products"
+                  className={buttonVariants({ variant: "outline", className: "min-h-11" })}
+                >
+                  Clear filters
+                </Link>
+              ) : null}
+            </>
+          ) : (
+            <p>No products yet. Brands and products appear after a Cosmo OSF import.</p>
+          )}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border">

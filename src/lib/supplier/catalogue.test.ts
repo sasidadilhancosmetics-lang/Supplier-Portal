@@ -18,10 +18,10 @@ vi.mock("@/lib/osf-imports/catalogue-lock", () => ({ lockCompanyCatalogue }));
 import { cataloguePriceInput, getSupplierCatalogueProduct, listSupplierCatalogue, saveCataloguePrice } from "./catalogue";
 
 const input = {
-  productId: "product", osfImportId: "import", expectedRevision: 0,
+  productId: "product", expectedRevision: 0,
   idempotencyKey: "f6612781-e9a9-4878-894b-d81e1a788b9d", unitPrice: "10.50", moq: null,
 };
-const product = { importId: "import", productId: "product", sku: "SKU", revision: null, uom: "Each" };
+const product = { productId: "product", sku: "SKU", revision: null, uom: "Each" };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -33,34 +33,33 @@ beforeEach(() => {
 });
 
 describe("catalogue visibility and price revisions", () => {
-  it("uses one scoped query with the latest confirmation, mapped lines, membership, exclusion and own revision", async () => {
+  it("uses one scoped query with approved brand access, SKU exclusion and only the supplier's own price", async () => {
     await listSupplierCatalogue("ABC", 1);
     expect(db.$queryRaw).toHaveBeenCalledTimes(1);
     const strings = db.$queryRaw.mock.calls[0][0] as TemplateStringsArray;
     const sql = strings.join("?");
     for (const clause of [
-      "status = 'CONFIRMED'", '"confirmedAt" IS NOT NULL', 'ORDER BY "confirmedAt" DESC, id DESC',
-      '"mappingStatus" = \'MATCHED_SKU\'', '"quantityPlanned" > 0', "p.sku = l.sku", 'p."isActive"',
-      'b."companyId" = p."companyId"', '"SupplierBrand"', '"SupplierCatalogueSkuExclusion"',
-      'r."supplierId" = ?', 'SELECT DISTINCT',
+      '"CompanyCatalogueItem"', "p.sku = item.sku", 'p."isActive"',
+      'b."companyId" = p."companyId"', '"SupplierCatalogueBrandAccess"', "access.status = 'APPROVED'",
+      '"SupplierCatalogueSkuExclusion"', 'r."supplierId" = ?',
     ]) expect(sql).toContain(clause);
     expect(db.$queryRaw.mock.calls[0]).toContain("company");
     expect(db.$queryRaw.mock.calls[0]).toContain("supplier");
     expect(sql).not.toContain("supportsAllBrands");
+    expect(sql).not.toContain("companyPrices");
+    expect(sql).not.toContain("OsfImport");
   });
 
   it("never reads history or writes for inaccessible products", async () => {
-    db.$queryRaw.mockResolvedValue([{ importId: "import", productId: null }]);
+    db.$queryRaw.mockResolvedValue([]);
     expect(await getSupplierCatalogueProduct("product")).toBeNull();
     expect(await saveCataloguePrice(input)).toEqual({ status: "UNAVAILABLE" });
     expect(db.supplierCataloguePriceRevision.findMany).not.toHaveBeenCalled();
     expect(db.supplierCataloguePriceRevision.create).not.toHaveBeenCalled();
   });
 
-  it("rejects an OSF rollover or stale price revision", async () => {
-    db.$queryRaw.mockResolvedValueOnce([{ ...product, importId: "new" }])
-      .mockResolvedValueOnce([{ ...product, revision: 2 }]);
-    expect(await saveCataloguePrice(input)).toEqual({ status: "CONFLICT" });
+  it("rejects a stale price revision", async () => {
+    db.$queryRaw.mockResolvedValueOnce([{ ...product, revision: 2 }]);
     expect(await saveCataloguePrice(input)).toEqual({ status: "CONFLICT" });
     expect(db.supplierCataloguePriceRevision.create).not.toHaveBeenCalled();
   });
@@ -69,11 +68,11 @@ describe("catalogue visibility and price revisions", () => {
     lockCompanyCatalogue.mockImplementationOnce(async () => {
       expect(lockSuppliers).not.toHaveBeenCalled();
       expect(db.$queryRaw).not.toHaveBeenCalled();
-      db.$queryRaw.mockResolvedValue([{ ...product, importId: "replacement" }]);
+      db.$queryRaw.mockResolvedValue([]);
       return true;
     });
 
-    expect(await saveCataloguePrice(input)).toEqual({ status: "CONFLICT" });
+    expect(await saveCataloguePrice(input)).toEqual({ status: "UNAVAILABLE" });
     expect(lockCompanyCatalogue).toHaveBeenCalledWith(db, "company", "save-price");
     expect(lockSuppliers).toHaveBeenCalledWith(db, "company", ["supplier"]);
     expect(db.supplierCataloguePriceRevision.create).not.toHaveBeenCalled();

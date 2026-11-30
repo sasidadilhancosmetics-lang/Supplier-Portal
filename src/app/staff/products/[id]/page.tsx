@@ -82,7 +82,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
           {product.canRefreshPhoto ? (
             <>
               <p className="text-sm text-muted-foreground">
-                Refresh is available for products in the latest confirmed OSF import.
+                Refresh is available for company catalogue products and products in the latest confirmed OSF import.
               </p>
               <CataloguePhotoControl productId={product.id} needsReview={product.photoNeedsReview} />
             </>

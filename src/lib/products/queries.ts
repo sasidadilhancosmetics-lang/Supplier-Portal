@@ -58,6 +58,7 @@ export async function listProducts(rawQuery: {
   const { q, brandId, masterStatus, page } = parsed.data;
   const where: Prisma.ProductWhereInput = {
     companyId: user.companyId,
+    ...(user.role === "ADMIN" ? {} : { companyCatalogueItem: { is: null } }),
   };
 
   if (brandId) where.brandId = brandId;
@@ -83,7 +84,10 @@ export async function listProducts(rawQuery: {
       },
     }),
     prisma.brand.findMany({
-      where: { companyId: user.companyId, products: { some: { companyId: user.companyId } } },
+      where: { companyId: user.companyId, products: { some: {
+        companyId: user.companyId,
+        ...(user.role === "ADMIN" ? {} : { companyCatalogueItem: { is: null } }),
+      } } },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
@@ -120,7 +124,10 @@ export async function listProducts(rawQuery: {
 export async function getProduct(productId: string) {
   const user = await requireStaffPermission("MANAGE_PRODUCTS");
   const product = await prisma.product.findFirst({
-    where: { id: productId, companyId: user.companyId },
+    where: {
+      id: productId, companyId: user.companyId,
+      ...(user.role === "ADMIN" ? {} : { companyCatalogueItem: { is: null } }),
+    },
     include: {
       brand: { select: { id: true, name: true } },
       catalogueMedia: cataloguePhoto,

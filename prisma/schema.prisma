@@ -412,6 +412,8 @@ model Supplier {
   catalogueExclusions SupplierCatalogueSkuExclusion[]
   cataloguePrices SupplierCataloguePriceRevision[]
 
+  catalogueBrandAccess SupplierCatalogueBrandAccess[]
+
   /// Supports composite FKs that bind child rows to (supplier, company).
   @@unique([id, companyId])
   /// Company-scoped Cosmo supplier id. Multiple NULLs allowed in PostgreSQL.
@@ -468,8 +470,10 @@ model Brand {
   requirements     Requirement[]
   supplierRequests SupplierRequest[]
   osfImportLines   OsfImportLine[]
+  catalogueAccess SupplierCatalogueBrandAccess[]
 
   @@unique([companyId, name])
+  @@unique([id, companyId])
 }
 
 /// Explicit brand membership. Deletion blocked in app while supplier has an
@@ -523,6 +527,7 @@ model Product {
   catalogueExclusions SupplierCatalogueSkuExclusion[]
   cataloguePrices SupplierCataloguePriceRevision[]
   catalogueMedia ProductCatalogueMedia?
+  companyCatalogueItem CompanyCatalogueItem?
 
   @@unique([id, companyId])
   @@unique([companyId, erpItemId])
@@ -611,6 +616,42 @@ model SupplierCataloguePriceRevision {
 
   @@unique([companyId, supplierId, productId, revision], map: "CataloguePriceRevision_stream_key")
   @@unique([companyId, supplierId, productId, idempotencyKey], map: "CataloguePriceRevision_idempotency_key")
+}
+
+model CompanyCatalogueItem {
+  companyId String
+  productId String
+  sku String
+  cosmoCompanyId String
+  cosmoProductItemId String
+  sourceUpdatedAt DateTime
+  companyPrices Json
+
+  product Product @relation(fields: [productId, companyId], references: [id, companyId], onDelete: Restrict)
+
+  @@id([productId, companyId])
+  @@unique([companyId, sku])
+  @@unique([companyId, cosmoCompanyId, cosmoProductItemId], map: "CompanyCatalogueItem_source_key")
+}
+
+enum SupplierCatalogueBrandStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model SupplierCatalogueBrandAccess {
+  companyId String
+  supplierId String
+  brandId String
+  status SupplierCatalogueBrandStatus
+  updatedAt DateTime @updatedAt
+
+  supplier Supplier @relation(fields: [supplierId, companyId], references: [id, companyId], onDelete: Restrict)
+  brand Brand @relation(fields: [brandId, companyId], references: [id, companyId], onDelete: Restrict)
+
+  @@id([companyId, supplierId, brandId])
+  @@index([companyId, brandId])
 }
 
 enum CatalogueMediaStatus {
@@ -773,6 +814,7 @@ model IntegrationCredential {
   /// Cosmo tenant id this credential may act for. Inbound cosmoCompanyId must match.
   cosmoCompanyId String
   name           String
+  purpose        String    @default("OSF_REQUIREMENTS")
   /// SHA-256 hex of the bearer token. Plain token is never stored.
   tokenHash      String    @unique
   /// Non-secret prefix shown to staff for identification.

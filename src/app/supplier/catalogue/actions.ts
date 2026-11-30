@@ -16,7 +16,6 @@ export async function saveCataloguePriceAction(_: CataloguePriceState, data: For
   try {
     result = await saveCataloguePrice({
       productId,
-      osfImportId: data.get("osfImportId"),
       expectedRevision: typeof revision === "string" && /^\d+$/.test(revision) ? Number(revision) : null,
       idempotencyKey: data.get("idempotencyKey"),
       unitPrice: data.get("unitPrice"),

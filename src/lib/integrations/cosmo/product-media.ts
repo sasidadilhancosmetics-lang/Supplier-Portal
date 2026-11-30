@@ -108,7 +108,7 @@ type Product = { id: string; sku: string; skuMatches: number };
 type Outcome = "UNCONFIGURED" | "UNAVAILABLE" | "STALE" | "NEEDS_REVIEW" | "APPROVED" | "FAILED";
 type MediaResult = { outcome: Outcome; candidates?: { id: string; variant: string; imageUrl: string | null }[] };
 
-function latestProducts(companyId: string, selection: { productId?: string; after?: string }) {
+function catalogueProducts(companyId: string, selection: { productId?: string; after?: string }) {
   return prisma.$queryRaw<Product[]>`
     WITH latest AS (
       SELECT id FROM "OsfImport" WHERE "companyId" = ${companyId}
@@ -121,6 +121,12 @@ function latestProducts(companyId: string, selection: { productId?: string; afte
         AND p."brandId" = l."brandId" AND p.sku = l.sku AND p."isActive"
       JOIN "Brand" b ON b.id = p."brandId" AND b."companyId" = p."companyId"
       WHERE l."mappingStatus" = 'MATCHED_SKU' AND l."quantityPlanned" > 0 AND btrim(p.sku) <> ''
+      UNION
+      SELECT p.id, p.sku
+      FROM "CompanyCatalogueItem" item
+      JOIN "Product" p ON p.id = item."productId" AND p."companyId" = item."companyId"
+        AND p.sku = item.sku AND p."isActive"
+      WHERE item."companyId" = ${companyId}
     ), counted AS (
       SELECT id, sku, (count(*) OVER (PARTITION BY sku))::int AS "skuMatches" FROM products
     )
@@ -217,7 +223,7 @@ async function refreshPhotos(selection: { productId?: string; reviewedCosmoItemI
   const admin = await requireAdmin();
   const binding = bindingForCompany(admin.companyId);
   if (!binding) return { results: [{ outcome: "UNCONFIGURED" } satisfies MediaResult], next: null };
-  const products = await latestProducts(admin.companyId, selection);
+  const products = await catalogueProducts(admin.companyId, selection);
   const batch = products.slice(0, BATCH_SIZE);
   const next = products.length > BATCH_SIZE ? batch.at(-1)!.id : null;
   if (!batch.length) return { results: [], next };

@@ -13,8 +13,7 @@ const PAGE_SIZE = 24;
 type Client = Pick<Prisma.TransactionClient, "$queryRaw">;
 type Scope = { companyId: string; supplierId: string };
 type ProductRow = {
-  importId: string;
-  productId: string | null;
+  productId: string;
   sku: string;
   title: string;
   brand: string;
@@ -26,27 +25,23 @@ type ProductRow = {
   revision: number | null;
 };
 
-/** A single statement selects the import, applies catalogue access and loads only this supplier's price. */
+/** A single statement applies approved brand access and loads only this supplier's price. */
 async function eligibleProducts(client: Client, scope: Scope, options: {
   productId?: string; search?: string; page?: number;
 }) {
   const { companyId, supplierId } = scope;
   const search = options.search ?? "";
   const rows = await client.$queryRaw<ProductRow[]>`
-    WITH latest AS (
-      SELECT id FROM "OsfImport" WHERE "companyId" = ${companyId}
-        AND status = 'CONFIRMED' AND "confirmedAt" IS NOT NULL
-      ORDER BY "confirmedAt" DESC, id DESC LIMIT 1
-    ), eligible AS (
-      SELECT DISTINCT p.id AS "productId", p.sku, p.name AS title, b.name AS brand, p."unitOfMeasure" AS uom
-      FROM latest
-      JOIN "OsfImportLine" l ON l."osfImportId" = latest.id AND l."companyId" = ${companyId}
-      JOIN "Product" p ON p.id = l."productId" AND p."companyId" = l."companyId"
-        AND p."brandId" = l."brandId" AND p.sku = l.sku AND p."isActive" AND btrim(p.sku) <> ''
+    WITH eligible AS (
+      SELECT p.id AS "productId", p.sku, p.name AS title, b.name AS brand, p."unitOfMeasure" AS uom
+      FROM "CompanyCatalogueItem" item
+      JOIN "Product" p ON p.id = item."productId" AND p."companyId" = item."companyId"
+        AND p.sku = item.sku AND p."isActive"
       JOIN "Brand" b ON b.id = p."brandId" AND b."companyId" = p."companyId"
       JOIN "Supplier" s ON s.id = ${supplierId} AND s."companyId" = p."companyId" AND s.status = 'ACTIVE'
-      JOIN "SupplierBrand" sb ON sb."supplierId" = s.id AND sb."brandId" = b.id
-      WHERE l."mappingStatus" = 'MATCHED_SKU' AND l."quantityPlanned" > 0
+      JOIN "SupplierCatalogueBrandAccess" access ON access."supplierId" = s.id AND access."brandId" = b.id
+        AND access."companyId" = s."companyId" AND access.status = 'APPROVED'
+      WHERE item."companyId" = ${companyId}
         AND NOT EXISTS (
           SELECT 1 FROM "SupplierCatalogueSkuExclusion" x
           WHERE x."companyId" = p."companyId" AND x."supplierId" = s.id AND x."productId" = p.id
@@ -61,9 +56,9 @@ async function eligibleProducts(client: Client, scope: Scope, options: {
       ORDER BY (lower(sku) = lower(${search})) DESC, lower(title), "productId"
       LIMIT ${PAGE_SIZE + 1} OFFSET ${((options.page ?? 1) - 1) * PAGE_SIZE}
     )
-    SELECT latest.id AS "importId", e.*, media."imageUrl", media."imageAlt",
+    SELECT e.*, media."imageUrl", media."imageAlt",
            price."unitPrice"::text, price.moq::text, price.revision
-    FROM latest LEFT JOIN paged e ON true
+    FROM paged e
     LEFT JOIN "ProductCatalogueMedia" media ON media."companyId" = ${companyId} AND media."productId" = e."productId"
       AND media."mappedSku" = e.sku AND media.status = 'APPROVED'
     LEFT JOIN LATERAL (
@@ -73,8 +68,7 @@ async function eligibleProducts(client: Client, scope: Scope, options: {
     ) price ON true
     ORDER BY (lower(e.sku) = lower(${search})) DESC NULLS LAST, lower(e.title), e."productId"
   `;
-  const products = rows.filter((row): row is ProductRow & { productId: string } => row.productId !== null);
-  return { importId: rows[0]?.importId ?? null, products: products.slice(0, PAGE_SIZE), hasMore: products.length > PAGE_SIZE };
+  return { products: rows.slice(0, PAGE_SIZE), hasMore: rows.length > PAGE_SIZE };
 }
 
 export async function listSupplierCatalogue(search: string, page: number) {
@@ -110,7 +104,6 @@ function positiveDecimal(integers: number, fraction: number) {
 
 export const cataloguePriceInput = z.strictObject({
   productId: z.string().min(1).max(128),
-  osfImportId: z.string().min(1).max(128),
   expectedRevision: z.number().int().min(0).max(2_147_483_646),
   idempotencyKey: z.uuid(),
   unitPrice: positiveDecimal(16, 2),
@@ -121,7 +114,7 @@ export async function saveCataloguePrice(raw: unknown) {
   const user = await requireSupplier();
   const input = cataloguePriceInput.safeParse(raw);
   if (!input.success) return { status: "INVALID" } as const;
-  const { productId, osfImportId, expectedRevision, idempotencyKey, unitPrice, moq } = input.data;
+  const { productId, expectedRevision, idempotencyKey, unitPrice, moq } = input.data;
   const scope = { companyId: user.companyId, supplierId: user.supplierId! };
   const key = { ...scope, productId };
   const payloadHash = createHash("sha256").update(JSON.stringify(input.data)).digest("hex");
@@ -134,7 +127,6 @@ export async function saveCataloguePrice(raw: unknown) {
     const result = await eligibleProducts(tx, scope, { productId });
     const product = result.products[0];
     if (!product) return { status: "UNAVAILABLE" } as const;
-    if (result.importId !== osfImportId) return { status: "CONFLICT" } as const;
     const replay = await tx.supplierCataloguePriceRevision.findFirst({
       where: { ...key, idempotencyKey }, select: { payloadHash: true, revision: true, unitPrice: true, moq: true },
     });

@@ -34,7 +34,10 @@ export async function updateProduct(raw: unknown) {
   const input = parsed.data;
 
   const existing = await prisma.product.findFirst({
-    where: { id: input.productId, companyId: user.companyId },
+    where: {
+      id: input.productId, companyId: user.companyId,
+      ...(user.role === "ADMIN" ? {} : { companyCatalogueItem: { is: null } }),
+    },
   });
   if (!existing) {
     throw new ProductDomainError("NOT_FOUND", "Product not found.");

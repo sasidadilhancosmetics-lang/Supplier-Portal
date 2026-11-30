@@ -9,7 +9,7 @@ import { catalogueImageUrl } from "@/lib/supplier/catalogue-image";
 import { formatCataloguePrice } from "@/lib/supplier/catalogue-price-format";
 
 export type CatalogueCardProduct = {
-  productId: string; importId: string; sku: string; title: string; brand: string; uom: string | null;
+  productId: string; sku: string; title: string; brand: string; uom: string | null;
   imageUrl: string | null; imageAlt: string | null; unitPrice: string | null; moq: string | null; revision: number | null;
 };
 
@@ -83,7 +83,6 @@ export function CatalogueCard({ product, showDetailLink = true }: {
       {editing ? (
         <form action={save} className="grid gap-2 rounded-md border p-3" aria-busy={pending}>
           <input type="hidden" name="productId" value={product.productId} />
-          <input type="hidden" name="osfImportId" value={product.importId} />
           <input type="hidden" name="expectedRevision" value={price.revision ?? 0} />
           <input type="hidden" name="idempotencyKey" value={key} />
           <label className="grid gap-1 text-sm">
