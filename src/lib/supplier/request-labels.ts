@@ -9,21 +9,28 @@ export function isAgreedPriceAgreementStatus(
 /**
  * Unit price shown in the availability editor.
  * Never prefills an unaccepted company counter.
+ * Prefer an existing offer/quote; otherwise use the supplier catalogue price.
  */
-export function editableUnitPriceDefault(offer: {
-  status: string;
-  unitPrice?: string | null;
-  supplierQuotedUnitPrice?: string | null;
-  priceAgreement?: { status: string; unitPrice: string } | null;
-} | null): string {
-  if (!offer || offer.status === "NOT_AVAILABLE") return "";
-  if (isAgreedPriceAgreementStatus(offer.priceAgreement?.status)) {
-    return offer.priceAgreement?.unitPrice ?? "";
+export function editableUnitPriceDefault(
+  offer: {
+    status: string;
+    unitPrice?: string | null;
+    supplierQuotedUnitPrice?: string | null;
+    priceAgreement?: { status: string; unitPrice: string } | null;
+  } | null,
+  catalogueUnitPrice?: string | null,
+): string {
+  if (offer && offer.status !== "NOT_AVAILABLE") {
+    if (isAgreedPriceAgreementStatus(offer.priceAgreement?.status)) {
+      return offer.priceAgreement?.unitPrice ?? "";
+    }
+    if (offer.priceAgreement?.status === "COUNTER_PENDING") {
+      return offer.supplierQuotedUnitPrice ?? "";
+    }
+    const quoted = offer.supplierQuotedUnitPrice ?? offer.unitPrice;
+    if (quoted) return quoted;
   }
-  if (offer.priceAgreement?.status === "COUNTER_PENDING") {
-    return offer.supplierQuotedUnitPrice ?? "";
-  }
-  return offer.supplierQuotedUnitPrice ?? offer.unitPrice ?? "";
+  return catalogueUnitPrice ?? "";
 }
 
 export function supplierRequestStatusLabel(status: string): string {

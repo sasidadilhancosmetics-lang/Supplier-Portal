@@ -38,7 +38,7 @@ function parseBearerToken(authorizationHeader: string | null): string {
  */
 export async function authenticateIntegrationCredential(args: {
   authorizationHeader: string | null;
-  purpose?: "OSF_REQUIREMENTS" | "COMPANY_CATALOGUE";
+  purpose?: "OSF_REQUIREMENTS" | "COMPANY_CATALOGUE" | "OSF_WORKING_SET";
   now?: Date;
   tx?: Prisma.TransactionClient;
 }): Promise<AuthenticatedIntegrationCredential> {

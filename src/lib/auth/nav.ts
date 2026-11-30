@@ -48,6 +48,7 @@ export function navItemsForAuth(
       { href: "/admin", label: "Dashboard" },
       { href: "/admin/suppliers", label: "Suppliers" },
       { href: "/admin/settings/integrations", label: "Integrations" },
+      { href: "/staff/osf", label: "OSF board" },
       { href: "/staff/osf-imports", label: "OSF Imports" },
       { href: "/staff/requirements", label: "Requirements" },
       { href: "/staff/products", label: "Products" },
@@ -68,6 +69,9 @@ export function navItemsForAuth(
         "SEND_SUPPLIER_REQUEST",
       ])
     ) {
+      if (staffPermissions.has("SEND_SUPPLIER_REQUEST")) {
+        items.push({ href: "/staff/osf", label: "OSF board" });
+      }
       items.push({ href: "/staff/osf-imports", label: "OSF Imports" });
       items.push({ href: "/staff/requirements", label: "Requirements" });
     }
@@ -96,6 +100,7 @@ const companySidebarGroups = [
   {
     label: "Purchasing",
     routes: [
+      ["/staff/osf", "OSF board"],
       ["/staff/osf-imports"],
       ["/staff/requirements"],
       ["/staff/requests", "Supplier Requests"],

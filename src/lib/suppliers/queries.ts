@@ -123,6 +123,8 @@ export async function getSupplierForAdmin(supplierId: string) {
     supportsAllBrands: supplier.supportsAllBrands,
     /** Cosmo OS Supplier.id — company-scoped; never name-matched. */
     externalId: supplier.externalId,
+    /** Cosmo Suppliers list code (e.g. OUT0119). */
+    cosmoSupplierCode: supplier.cosmoSupplierCode,
     contactName: supplier.contactName,
     contactEmail: supplier.contactEmail,
     contactPhone: supplier.contactPhone,

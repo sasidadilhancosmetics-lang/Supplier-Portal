@@ -1,0 +1,185 @@
+import "server-only";
+
+import { z } from "zod";
+
+import { Prisma } from "@/generated/prisma/client";
+import { requireStaffPermission } from "@/lib/auth/guards";
+import { prisma } from "@/lib/db";
+import { createId } from "@/lib/id";
+import { confirmRequirementInTransaction } from "@/lib/requirements/mutations";
+import {
+  distributeRequirementInTransaction,
+  type DistributeRecipient,
+} from "@/lib/requests/distribute-core";
+import { RequestDomainError } from "@/lib/requests/errors";
+
+const allocationSchema = z.object({
+  workingItemId: z.string().min(1).max(128),
+  supplierId: z.string().min(1).max(128),
+  quantity: z.string().regex(/^[1-9]\d{0,13}(?:\.\d{1,4})?$/),
+});
+
+const payloadSchema = z.object({
+  allocations: z.array(allocationSchema).min(1).max(100),
+  responseDeadline: z.iso.datetime().optional(),
+});
+
+/**
+ * Create confirmed requirements from OSF board allocations and send SupplierRequests.
+ * Groups by brand; one request per supplier per brand batch.
+ */
+export async function sendOsfBoardRequests(raw: unknown) {
+  const actor = await requireStaffPermission("SEND_SUPPLIER_REQUEST");
+  const parsed = payloadSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new RequestDomainError("VALIDATION", "Invalid board allocations.");
+  }
+
+  const workingIds = [...new Set(parsed.data.allocations.map((row) => row.workingItemId))];
+  const items = await prisma.osfWorkingItem.findMany({
+    where: { companyId: actor.companyId, id: { in: workingIds } },
+    select: {
+      id: true,
+      sku: true,
+      name: true,
+      brandId: true,
+      brandName: true,
+      productId: true,
+      reorderQty: true,
+    },
+  });
+  if (items.length !== workingIds.length) {
+    throw new RequestDomainError("NOT_FOUND", "One or more OSF board items were not found.");
+  }
+  const byId = new Map(items.map((item) => [item.id, item]));
+
+  for (const row of parsed.data.allocations) {
+    const item = byId.get(row.workingItemId)!;
+    if (!item.brandId || !item.productId) {
+      throw new RequestDomainError(
+        "VALIDATION",
+        `Board item ${item.sku} is missing a brand or product link.`,
+      );
+    }
+    if (new Prisma.Decimal(row.quantity).greaterThan(item.reorderQty)) {
+      throw new RequestDomainError(
+        "VALIDATION",
+        `Quantity for ${item.sku} exceeds reorder qty ${item.reorderQty.toString()}.`,
+      );
+    }
+  }
+
+  const supplierIds = [...new Set(parsed.data.allocations.map((row) => row.supplierId))];
+  const suppliers = await prisma.supplier.findMany({
+    where: { companyId: actor.companyId, id: { in: supplierIds }, status: "ACTIVE" },
+    select: { id: true, name: true },
+  });
+  if (suppliers.length !== supplierIds.length) {
+    throw new RequestDomainError("VALIDATION", "One or more suppliers are inactive or missing.");
+  }
+  const supplierName = new Map(suppliers.map((row) => [row.id, row.name]));
+
+  // Group allocations by brand
+  type Line = { workingItemId: string; productId: string; supplierId: string; quantity: Prisma.Decimal; sku: string; name: string };
+  const byBrand = new Map<string, { brandName: string; lines: Line[] }>();
+  for (const row of parsed.data.allocations) {
+    const item = byId.get(row.workingItemId)!;
+    const brandId = item.brandId!;
+    const group = byBrand.get(brandId) ?? { brandName: item.brandName, lines: [] };
+    group.lines.push({
+      workingItemId: item.id,
+      productId: item.productId!,
+      supplierId: row.supplierId,
+      quantity: new Prisma.Decimal(row.quantity),
+      sku: item.sku,
+      name: item.name,
+    });
+    byBrand.set(brandId, group);
+  }
+
+  const deadline = parsed.data.responseDeadline
+    ? new Date(parsed.data.responseDeadline)
+    : null;
+
+  return prisma.$transaction(async (tx) => {
+    const requestIds: string[] = [];
+    for (const [brandId, group] of byBrand) {
+      const productIds = [...new Set(group.lines.map((line) => line.productId))];
+      const plannedByProduct = new Map<string, Prisma.Decimal>();
+      for (const line of group.lines) {
+        plannedByProduct.set(
+          line.productId,
+          (plannedByProduct.get(line.productId) ?? new Prisma.Decimal(0)).plus(line.quantity),
+        );
+      }
+
+      const requirement = await tx.requirement.create({
+        data: {
+          id: createId(),
+          companyId: actor.companyId,
+          brandId,
+          status: "DRAFT",
+          title: `OSF board · ${group.brandName}`,
+          items: {
+            create: productIds.map((productId) => ({
+              id: createId(),
+              productId,
+              quantityPlanned: plannedByProduct.get(productId)!,
+            })),
+          },
+        },
+        select: {
+          id: true,
+          items: { select: { id: true, productId: true, quantityPlanned: true, product: { select: { id: true, name: true, sku: true, priorityStatus: true } } } },
+        },
+      });
+
+      await confirmRequirementInTransaction(tx, {
+        requirementId: requirement.id,
+        companyId: actor.companyId,
+        actorUserId: actor.id,
+      });
+
+      const previewItems = requirement.items.map((item) => ({
+        id: item.id,
+        quantityPlanned: item.quantityPlanned.toString(),
+        product: item.product,
+      }));
+      const itemIdByProduct = new Map(requirement.items.map((item) => [item.productId, item.id]));
+
+      const recipientsMap = new Map<string, DistributeRecipient>();
+      for (const line of group.lines) {
+        const requirementItemId = itemIdByProduct.get(line.productId)!;
+        const recipient = recipientsMap.get(line.supplierId) ?? {
+          id: line.supplierId,
+          name: supplierName.get(line.supplierId) ?? line.supplierId,
+          items: [],
+        };
+        const existing = recipient.items.find((entry) => entry.requirementItemId === requirementItemId);
+        if (existing) {
+          existing.quantityRequested = existing.quantityRequested.plus(line.quantity);
+        } else {
+          recipient.items.push({
+            requirementItemId,
+            productId: line.productId,
+            quantityRequested: line.quantity,
+          });
+        }
+        recipientsMap.set(line.supplierId, recipient);
+      }
+
+      const result = await distributeRequirementInTransaction(tx, {
+        actor,
+        requirementId: requirement.id,
+        brandId,
+        brandName: group.brandName,
+        mode: "SELECTED",
+        items: previewItems,
+        recipients: [...recipientsMap.values()],
+        responseDeadline: deadline,
+      });
+      requestIds.push(...result.requestIds);
+    }
+    return { requestIds, count: requestIds.length };
+  }, { timeout: 20_000 });
+}

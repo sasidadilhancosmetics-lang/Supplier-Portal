@@ -6,6 +6,8 @@ const { db, getAuthState, writeAuditLog, revalidatePath, redirect } = vi.hoisted
     outboundIntegrationConnection: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
     integrationCredential: { findMany: vi.fn() },
     companyCatalogueItem: { aggregate: vi.fn() },
+    cosmoSyncState: { findMany: vi.fn() },
+    osfWorkingItem: { count: vi.fn() },
     auditLog: { findMany: vi.fn(), findFirst: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -50,6 +52,8 @@ beforeEach(() => {
   getAuthState.mockResolvedValue({ status: "provisioned", user: actor });
   db.outboundIntegrationConnection.findFirst.mockResolvedValue(connection);
   db.companyCatalogueItem.aggregate.mockResolvedValue({ _count: { _all: 2 }, _max: { sourceUpdatedAt: new Date(0) } });
+  db.cosmoSyncState.findMany.mockResolvedValue([]);
+  db.osfWorkingItem.count.mockResolvedValue(0);
   db.$transaction.mockImplementation(async (work: (tx: typeof db) => Promise<unknown>) => work(db));
   vi.stubEnv("PORTAL_OUTBOUND_ORIGINS_JSON", JSON.stringify({
     "company-a": { SHOPIFY: [connection.origin], ERP_NEXT: ["https://erp1.example.test", "https://erp2.example.test"] },
@@ -127,6 +131,8 @@ describe("admin access and data scope", () => {
       connections: [{ ...connection, lastMock: { configVersion: 6, result: "MOCK_PASSED", createdAt } }],
       cosmo: [],
       catalogue: { itemCount: 2, latestSnapshotAt: createdAt },
+      osfBoard: { itemCount: 0 },
+      syncStates: [],
     });
     expect(JSON.stringify(list)).not.toContain("synthetic-marker");
     expect(db.companyCatalogueItem.aggregate).toHaveBeenCalledWith(expect.objectContaining({ where: { companyId: "company-a" } }));

@@ -265,6 +265,8 @@ model Company {
   brands             Brand[]
   products           Product[]
   osfImports         OsfImport[]
+  osfWorkingItems    OsfWorkingItem[]
+  cosmoSyncStates    CosmoSyncState[]
   requirements       Requirement[]
   supplierRequests   SupplierRequest[]
   purchaseOrders     PurchaseOrder[]
@@ -393,6 +395,8 @@ model Supplier {
   notes        String?
   /// Cosmo OS Supplier.id (cuid). Never auto-matched by name.
   externalId   String?
+  /// Cosmo OS supplier code (e.g. OUT0119). Admin-set after registration; never match by name.
+  cosmoSupplierCode String?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
@@ -418,10 +422,12 @@ model Supplier {
   @@unique([id, companyId])
   /// Company-scoped Cosmo supplier id. Multiple NULLs allowed in PostgreSQL.
   @@unique([companyId, externalId])
+  @@unique([companyId, cosmoSupplierCode])
   @@index([companyId, status])
   @@index([companyId, registrationSource, status])
   @@index([companyId, supportsAllBrands])
   @@index([externalId])
+  @@index([cosmoSupplierCode])
 }
 
 /// Admin-issued invite for a supplier-company user. Email is destination only — never identity proof.
@@ -470,6 +476,7 @@ model Brand {
   requirements     Requirement[]
   supplierRequests SupplierRequest[]
   osfImportLines   OsfImportLine[]
+  osfWorkingItems  OsfWorkingItem[]
   catalogueAccess SupplierCatalogueBrandAccess[]
 
   @@unique([companyId, name])
@@ -528,6 +535,7 @@ model Product {
   cataloguePrices SupplierCataloguePriceRevision[]
   catalogueMedia ProductCatalogueMedia?
   companyCatalogueItem CompanyCatalogueItem?
+  osfWorkingItems OsfWorkingItem[]
 
   @@unique([id, companyId])
   @@unique([companyId, erpItemId])
@@ -635,6 +643,50 @@ model CompanyCatalogueItem {
   @@id([productId, companyId])
   @@unique([companyId, sku])
   @@unique([companyId, cosmoCompanyId, cosmoProductItemId], map: "CompanyCatalogueItem_source_key")
+}
+
+/// Standing Cosmo OSF board row (durable sync). Not an OsfImport Draft snapshot.
+model OsfWorkingItem {
+  id                 String    @id @default(cuid())
+  companyId          String
+  sku                String
+  cosmoProductItemId String?
+  name               String
+  brandName          String
+  brandId            String?
+  productId          String?
+  erp1Priority       String?
+  erp2Priority       String?
+  rop                Decimal?  @db.Decimal(18, 4)
+  reorderQty         Decimal   @db.Decimal(18, 4)
+  stockOnHand        Decimal?  @db.Decimal(18, 4)
+  sourceUpdatedAt    DateTime
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  company Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  brand   Brand?   @relation(fields: [brandId, companyId], references: [id, companyId], onDelete: Restrict)
+  product Product? @relation(fields: [productId, companyId], references: [id, companyId], onDelete: Restrict)
+
+  @@unique([companyId, sku])
+  @@index([companyId, brandId])
+  @@index([companyId, sourceUpdatedAt])
+}
+
+/// Last successful Cosmo → Portal sync per purpose (OSF_WORKING_SET, COMPANY_CATALOGUE, …).
+model CosmoSyncState {
+  companyId     String
+  purpose       String
+  lastSuccessAt DateTime?
+  lastAttemptAt DateTime?
+  lastErrorCode String?
+  lastItemCount Int?
+  checkpoint    Json?
+  updatedAt     DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@id([companyId, purpose])
 }
 
 enum SupplierCatalogueBrandStatus {

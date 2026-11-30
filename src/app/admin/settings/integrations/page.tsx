@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { CatalogueCredentialForm } from "@/components/admin/integrations/catalogue-credential-form";
+import { DurableCredentialForm } from "@/components/admin/integrations/durable-credential-form";
 import { MockTestStatus } from "@/components/admin/integrations/mock-test-status";
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime } from "@/lib/dates";
@@ -11,24 +12,117 @@ export const metadata: Metadata = { title: "Integrations" };
 export const instant = false;
 
 const providerName = { ERP_NEXT: "ERPNext", SHOPIFY: "Shopify" } as const;
+const purposeLabel: Record<string, string> = {
+  OSF_WORKING_SET: "OSF board",
+  COMPANY_CATALOGUE: "Catalogue",
+  OSF_REQUIREMENTS: "OSF Draft requirements",
+};
 
 export default async function IntegrationsPage() {
-  const { connections, cosmo, catalogue } = await listAdminIntegrations();
+  const { connections, cosmo, catalogue, osfBoard, syncStates } = await listAdminIntegrations();
   const catalogueCredentials = cosmo.filter(({ purpose }) => purpose === "COMPANY_CATALOGUE");
+  const syncByPurpose = new Map(syncStates.map((row) => [row.purpose, row]));
+
   return (
     <div className="flex min-w-0 flex-col gap-8">
       <header>
         <p className="text-sm text-muted-foreground">Settings</p>
         <h1 className="text-3xl font-semibold tracking-tight">Integrations</h1>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Cosmo OS is Portal&apos;s only live external system. Products, company prices, photos, OSF requirements and optional purchase history come from Cosmo. Shopify and ERP sync stay in Cosmo.
+          Cosmo OS is Portal&apos;s only live external system. Prefer durable Cosmo push sync for the OSF board and catalogue. Shopify and ERP sync stay in Cosmo.
         </p>
       </header>
 
-      <section aria-labelledby="catalogue-heading" className="space-y-4 rounded-lg border p-4 sm:p-5">
+      <section aria-labelledby="sync-heading" className="space-y-4 rounded-lg border p-4 sm:p-5">
         <div className="space-y-1">
-          <h2 id="catalogue-heading" className="text-lg font-medium">Cosmo catalogue import</h2>
-          <p className="text-sm text-muted-foreground">Cosmo supplies your products, company prices and Shopify photos.</p>
+          <h2 id="sync-heading" className="text-lg font-medium">Cosmo sync status</h2>
+          <p className="text-sm text-muted-foreground">
+            Always-on Cosmo → Portal updates. Hosted Cosmo publisher scheduling still needs separate approval.
+          </p>
+        </div>
+        <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <dt className="text-muted-foreground">OSF board items</dt>
+            <dd className="font-medium">{osfBoard.itemCount}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Catalogue items</dt>
+            <dd className="font-medium">{catalogue.itemCount}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">OSF board last sync</dt>
+            <dd className="font-medium">
+              {syncByPurpose.get("OSF_WORKING_SET")?.lastSuccessAt
+                ? formatDateTime(syncByPurpose.get("OSF_WORKING_SET")!.lastSuccessAt!)
+                : "Never"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Catalogue last sync</dt>
+            <dd className="font-medium">
+              {catalogue.latestSnapshotAt
+                ? formatDateTime(catalogue.latestSnapshotAt)
+                : syncByPurpose.get("COMPANY_CATALOGUE")?.lastSuccessAt
+                  ? formatDateTime(syncByPurpose.get("COMPANY_CATALOGUE")!.lastSuccessAt!)
+                  : "Never"}
+            </dd>
+          </div>
+        </dl>
+        {syncStates.some((row) => row.lastErrorCode) ? (
+          <ul className="space-y-1 text-sm text-destructive">
+            {syncStates.filter((row) => row.lastErrorCode).map((row) => (
+              <li key={row.purpose}>
+                {purposeLabel[row.purpose] ?? row.purpose}: {row.lastErrorCode}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <div className="flex flex-wrap gap-3">
+          <Link href="/staff/osf" className="inline-flex min-h-11 items-center text-sm underline">
+            Open OSF board
+          </Link>
+          <Link href="/staff/products" className="inline-flex min-h-11 items-center text-sm underline">
+            View catalogue products
+          </Link>
+        </div>
+        <DurableCredentialForm />
+      </section>
+
+      <section aria-labelledby="cosmo-heading" className="space-y-3">
+        <h2 id="cosmo-heading" className="text-lg font-medium">Cosmo OS inbound credentials</h2>
+        <p className="text-sm text-muted-foreground">
+          Durable credentials do not expire. Short-lived catalogue tokens are fallback only.
+        </p>
+        {cosmo.length === 0 ? <p className="text-sm text-muted-foreground">No inbound credentials configured.</p> : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {cosmo.map((credential) => (
+              <li key={credential.id} className="min-w-0 rounded-lg border border-border p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium [overflow-wrap:anywhere]">{credential.name}</span>
+                  <Badge variant="outline">{credential.status}</Badge>
+                  <Badge variant="outline">
+                    {purposeLabel[credential.purpose] ?? credential.purpose}
+                  </Badge>
+                  {credential.durable ? <Badge variant="outline">Durable</Badge> : null}
+                </div>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Last used {credential.lastUsedAt ? formatDateTime(credential.lastUsedAt) : "Never"}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Expires {credential.expiresAt ? formatDateTime(credential.expiresAt) : "Never"}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="fallback-heading" className="space-y-4 rounded-lg border border-dashed p-4 sm:p-5">
+        <div className="space-y-1">
+          <h2 id="fallback-heading" className="text-lg font-medium">Fallback: manual catalogue import</h2>
+          <p className="text-sm text-muted-foreground">
+            Use only when durable Cosmo catalogue sync is unavailable. Creates a one-hour credential for JSON export/send.
+          </p>
         </div>
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
           <div>
@@ -45,29 +139,6 @@ export default async function IntegrationsPage() {
           </div>
         </dl>
         <CatalogueCredentialForm />
-        <Link href="/staff/products" className="inline-flex min-h-11 items-center text-sm underline">View imported products</Link>
-      </section>
-
-      <section aria-labelledby="cosmo-heading" className="space-y-3">
-        <h2 id="cosmo-heading" className="text-lg font-medium">Cosmo OS inbound</h2>
-        <p className="text-sm text-muted-foreground">
-          Inbound credentials authorize Cosmo catalogue and OSF requirement imports. Media refresh and purchase history use Cosmo read bindings, not direct ERP or Shopify connections.
-        </p>
-        {cosmo.length === 0 ? <p className="text-sm text-muted-foreground">No inbound credentials configured.</p> : (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {cosmo.map((credential) => (
-              <li key={credential.id} className="min-w-0 rounded-lg border border-border p-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium [overflow-wrap:anywhere]">{credential.name}</span>
-                  <Badge variant="outline">{credential.status}</Badge>
-                  <Badge variant="outline">{credential.purpose === "COMPANY_CATALOGUE" ? "Catalogue" : "OSF requirements"}</Badge>
-                </div>
-                <p className="mt-2 text-sm text-muted-foreground">Last used {credential.lastUsedAt ? formatDateTime(credential.lastUsedAt) : "Never"}</p>
-                <p className="text-sm text-muted-foreground">Expires {credential.expiresAt ? formatDateTime(credential.expiresAt) : "Never"}</p>
-              </li>
-            ))}
-          </ul>
-        )}
       </section>
 
       {connections.length > 0 ? (
@@ -75,7 +146,7 @@ export default async function IntegrationsPage() {
           <div className="space-y-1">
             <h2 id="legacy-heading" className="text-lg font-medium">Legacy mock connections</h2>
             <p className="text-sm text-muted-foreground">
-              Not used. These ERPNext and Shopify entries are mock-only leftovers. Portal does not call those providers. Prefer Cosmo integrations above; do not add new connections.
+              Not used. These ERPNext and Shopify entries are mock-only leftovers. Portal does not call those providers.
             </p>
           </div>
           <ul className="grid gap-3 md:grid-cols-2">

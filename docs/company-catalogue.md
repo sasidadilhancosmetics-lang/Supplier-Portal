@@ -6,8 +6,9 @@ The company catalogue is separate from purchasing requirements. A catalogue impo
 
 - **One Portal tenant:** Cosmetics.lk keeps a single Portal company. The Admin catalogue UI is flat **Brands → Items** with no company picker.
 - **Deduped SKUs:** Cosmo dedupes across ERP locations before send (preferred location when a SKU appears in several places). Portal stores one catalogue row per SKU.
-- **Stock:** Optional Cosmo stock on catalogue items is **Admin-only** and **display-only**. Suppliers never see stock. Stock does not drive purchasing or OSF until separately approved.
-- **OSF stays separate:** Standing catalogue is identity, prices, photos and optional stock. OSF creates purchasing requirements when enabled. Do not merge OSF Draft into the standing catalogue.
+- **Stock:** Optional Cosmo stock on catalogue items is **Admin-only** and **display-only**. Suppliers never see stock. Purchasing stock/ROP for “items to order” comes from the **OSF working set** (see [osf-portal-board.md](osf-portal-board.md)).
+- **OSF stays separate:** Standing catalogue is identity, prices, photos and optional Admin stock. OSF working-set sync drives the Staff ordering board; one-shot OSF Draft imports remain supported. Do not merge OSF Draft into the standing catalogue.
+- **Manual catalogue credential:** One-hour JSON import is a **fallback** only. Prefer durable Cosmo push sync.
 
 ## Admin and supplier access
 

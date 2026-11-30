@@ -5,10 +5,12 @@ import { notFound } from "next/navigation";
 import {
   changeSupplierStatusAction,
   updateSupplierAction,
+  updateSupplierCosmoCodeAction,
   updateSupplierExternalIdAction,
 } from "@/app/admin/suppliers/actions";
 import { RegistrationReviewPanel } from "@/components/admin/registration-review-panel";
 import { CatalogueExclusionControls, CataloguePhotoBatchControl } from "@/components/admin/catalogue-exclusion-controls";
+import { SupplierCosmoCodeForm } from "@/components/admin/supplier-cosmo-code-form";
 import { SupplierCosmoIdForm } from "@/components/admin/supplier-cosmo-id-form";
 import { SupplierForm } from "@/components/admin/supplier-form";
 import { SupplierStatusBadge } from "@/components/admin/supplier-status-badge";
@@ -115,6 +117,12 @@ export default async function SupplierDetailPage({ params, searchParams }: PageP
         supplierId={supplier.id}
         currentExternalId={supplier.externalId}
         action={updateSupplierExternalIdAction}
+      />
+
+      <SupplierCosmoCodeForm
+        supplierId={supplier.id}
+        currentCode={supplier.cosmoSupplierCode}
+        action={updateSupplierCosmoCodeAction}
       />
 
       <SupplierUsersPanel

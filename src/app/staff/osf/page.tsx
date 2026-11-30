@@ -1,0 +1,201 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+
+import { OsfBoardClient } from "@/components/staff/osf-board-client";
+import { ProductPhoto } from "@/components/staff/product-photo";
+import { formatCataloguePrice } from "@/lib/supplier/catalogue-price-format";
+import { formatDateTime } from "@/lib/dates";
+import { listOsfBoard } from "@/lib/osf-board/queries";
+import { rethrowPageAuthError } from "@/lib/auth/page";
+
+export const metadata: Metadata = {
+  title: "OSF board",
+  description: "Filter Cosmo OSF items and send supplier requests.",
+};
+export const instant = false;
+
+const priceLabels = [
+  ["standard", "Standard"],
+  ["ogf", "OGF"],
+  ["gcc", "GCC"],
+  ["discount", "Discount"],
+  ["compareAt", "Compare-at"],
+] as const;
+
+async function Board({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  const params = await searchParams;
+  let model: Awaited<ReturnType<typeof listOsfBoard>>;
+  try {
+    model = await listOsfBoard(params);
+  } catch (error) {
+    rethrowPageAuthError(error);
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        Unable to load the OSF board.
+      </p>
+    );
+  }
+
+  const pageHref = (page: number) =>
+    `/staff/osf?${new URLSearchParams({
+      q: model.q,
+      brandId: model.brandId,
+      priority: model.priority,
+      coveragePct: model.coveragePct,
+      page: String(page),
+    })}`;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          {model.sync?.lastSuccessAt ? (
+            <p className="text-sm text-muted-foreground">
+              Last Cosmo sync {formatDateTime(model.sync.lastSuccessAt)}
+              {model.sync.lastItemCount != null ? ` · ${model.sync.lastItemCount} updated` : ""}
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground" role="status">
+              Waiting for durable Cosmo OSF working-set sync. Fallback one-shot OSF imports remain under OSF Imports.
+            </p>
+          )}
+          {model.sync?.lastErrorCode ? (
+            <p role="alert" className="text-sm text-destructive">
+              Last sync error: {model.sync.lastErrorCode}
+            </p>
+          ) : null}
+        </div>
+        <Link href="/staff/osf-imports" className="inline-flex min-h-11 items-center text-sm underline">
+          OSF Imports
+        </Link>
+      </div>
+
+      <form method="get" action="/staff/osf" className="flex flex-wrap items-end gap-3 rounded-lg border p-4">
+        <label className="grid gap-1 text-sm">
+          Search
+          <input name="q" defaultValue={model.q} maxLength={100} className="min-h-11 rounded-md border bg-background px-3" />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Brand
+          <select name="brandId" defaultValue={model.brandId} className="min-h-11 rounded-md border bg-background px-3">
+            <option value="">All brands</option>
+            {model.brands.map((brand) => (
+              <option key={brand.id} value={brand.id}>{brand.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm">
+          Priority
+          <input
+            name="priority"
+            defaultValue={model.priority}
+            placeholder="e.g. High"
+            maxLength={64}
+            className="min-h-11 rounded-md border bg-background px-3"
+          />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Max stock / ROP %
+          <input
+            name="coveragePct"
+            defaultValue={model.coveragePct}
+            placeholder="30"
+            inputMode="decimal"
+            className="min-h-11 w-28 rounded-md border bg-background px-3"
+          />
+        </label>
+        <button className="min-h-11 rounded-md border px-3 text-sm">Apply filters</button>
+      </form>
+
+      <p className="text-sm text-muted-foreground">
+        {model.totalMatching} matching item{model.totalMatching === 1 ? "" : "s"}
+      </p>
+
+      {!model.items.length ? (
+        <p role="status">No OSF board items match these filters.</p>
+      ) : (
+        <ul className="space-y-4">
+          {model.items.map((item) => {
+            const prices = priceLabels.filter(([key]) => item.prices[key] != null);
+            return (
+              <li key={item.id} className="rounded-lg border p-4">
+                <div className="flex min-w-0 flex-wrap gap-4">
+                  <ProductPhoto url={item.photo ?? undefined} />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div>
+                      <h2 className="font-semibold [overflow-wrap:anywhere]">{item.name}</h2>
+                      <p className="text-sm text-muted-foreground">
+                        {item.brandName} · {item.sku}
+                        {item.erp1Priority || item.erp2Priority
+                          ? ` · Priority ${[item.erp1Priority, item.erp2Priority].filter(Boolean).join(" / ")}`
+                          : ""}
+                      </p>
+                    </div>
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+                      <div><dt className="text-muted-foreground">Reorder qty</dt><dd className="tabular-nums">{item.reorderQty}</dd></div>
+                      <div><dt className="text-muted-foreground">ROP</dt><dd className="tabular-nums">{item.rop ?? "—"}</dd></div>
+                      <div><dt className="text-muted-foreground">Stock</dt><dd className="tabular-nums">{item.stockOnHand ?? "—"}</dd></div>
+                      <div><dt className="text-muted-foreground">Coverage</dt><dd className="tabular-nums">{item.coverageLabel}</dd></div>
+                    </dl>
+                    {prices.length ? (
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                        {prices.map(([key, label]) => (
+                          <div key={key} className="contents">
+                            <dt className="text-muted-foreground">{label}</dt>
+                            <dd className="tabular-nums">
+                              {formatCataloguePrice({ unitPrice: item.prices[key]!, moq: null })}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No company prices on catalogue yet.</p>
+                    )}
+                    <OsfBoardClient
+                      workingItemId={item.id}
+                      sku={item.sku}
+                      reorderQty={item.reorderQty}
+                      productId={item.productId}
+                    />
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {model.page > 1 || model.hasMore ? (
+        <nav aria-label="OSF board pages" className="flex gap-4">
+          {model.page > 1 ? <Link className="min-h-11 underline" href={pageHref(model.page - 1)}>Previous</Link> : null}
+          {model.hasMore ? <Link className="min-h-11 underline" href={pageHref(model.page + 1)}>Next</Link> : null}
+        </nav>
+      ) : null}
+    </div>
+  );
+}
+
+export default function OsfBoardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  return (
+    <div className="flex flex-col gap-6">
+      <header className="space-y-2">
+        <h1 className="text-3xl font-semibold tracking-tight">OSF board</h1>
+        <p className="max-w-3xl text-sm text-muted-foreground">
+          Cosmo OSF items to order. Filter by brand, priority, and stock/ROP coverage, allocate quantities to mapped suppliers, and send Portal requests instead of zip/WhatsApp.
+        </p>
+      </header>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading OSF board…</p>}>
+        <Board searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}

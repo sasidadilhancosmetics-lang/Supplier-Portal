@@ -48,10 +48,13 @@ Portal’s only live external system is Cosmo OS. Shopify and ERP1/ERP2 sync int
 
 | Direction | Contract / path | Purpose |
 | --- | --- | --- |
-| Cosmo → Portal | `cosmo-osf-push.v1` / requirement-imports | Draft purchasing requirements + optional stock snapshot |
+| Cosmo → Portal | `cosmo-osf-working-set.v1` | Durable OSF board rows (ROP, reorder qty, stock, priority) |
+| Cosmo → Portal | `cosmo-osf-push.v1` / requirement-imports | Optional one-shot Draft purchasing requirements + stock snapshot |
 | Cosmo → Portal | `cosmo-company-catalogue.v1` | Standing catalogue, company prices, optional photo mapping |
 | Portal → Cosmo | `cosmo-product-media.v1` | Refresh approved Shopify CDN photos from Cosmo-stored mappings |
 | Portal → Cosmo | `cosmo-purchase-history.v1` | Optional Staff decision support (Cosmo may proxy live ERP reads) |
+
+**OSF board-first:** Staff allocate reorder qty to Portal-mapped suppliers and send `SupplierRequest`s from `/staff/osf`. Cosmo zip/WhatsApp remains legacy until the board is accepted. Durable Cosmo push keeps the board current; manual one-hour catalogue credentials are fallback only. See [osf-portal-board.md](osf-portal-board.md).
 
 Use only documented Cosmo contracts. Do not invent provider APIs or treat Admin ERPNext/Shopify mock settings as unfinished product work. ERP stock posting is Phase 2. Phase 1 stops at an immutable GRN that a person can post manually in the ERP.
 

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { isAuthorizationError } from "@/lib/auth/errors";
 import { createCompanyCatalogueCredential } from "@/lib/integrations/cosmo/catalogue-credential-admin";
+import { createDurableCosmoCredential } from "@/lib/integrations/cosmo/durable-credential-admin";
 import {
   createAdminIntegration,
   testAdminIntegration,
@@ -39,6 +40,38 @@ export async function createCatalogueCredentialAction(
     }[result.status] };
   } catch (error) {
     return actionError(error);
+  }
+}
+
+export type DurableCredentialState = {
+  token?: string;
+  purpose?: string;
+  error?: string;
+};
+
+export async function createDurableCredentialAction(
+  _previous: DurableCredentialState,
+  form: FormData,
+): Promise<DurableCredentialState> {
+  try {
+    const result = await createDurableCosmoCredential({
+      cosmoCompanyId: form.get("cosmoCompanyId"),
+      purpose: form.get("purpose"),
+    });
+    if (result.status === "CREATED") {
+      revalidatePath(listing);
+      return { token: result.token, purpose: result.purpose };
+    }
+    return {
+      error: {
+        INVALID: "Enter a valid Cosmo company ID and purpose.",
+        UNAVAILABLE: "The company is unavailable.",
+        ACTIVE_EXISTS: "An active durable credential already exists for this Cosmo company and purpose. Revoke it before creating another.",
+      }[result.status],
+    };
+  } catch (error) {
+    if (isAuthorizationError(error)) return { error: "You do not have permission to do that." };
+    return { error: "The durable credential could not be created." };
   }
 }
 

@@ -20,7 +20,9 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
-- Cosmo-driven brand catalogue control COMPLETE locally (30 November): Admin Products is Brands → Items; Admin supplier page assigns brands and reviews that supplier’s item prices; Cosmo catalogue contract accepts optional Admin-only `stock`; Cosmo export includes `inventoryQuantity` as `stock.onHand`; supplier catalogue SQL/tests exclude company prices and stock. Focused tests 23 PASS; import script 4 PASS; TypeScript PASS; focused ESLint PASS. Owner reports migration `20261130160000_catalogue_admin_stock` applied manually on development. Next gate: commit/deploy Portal catalogue UX + stock-aware ingest, then live `COMPANY_CATALOGUE` credential and Cosmo export/send. Unattended publisher remains later.
+- OSF-driven Portal ordering implemented locally (30 November): docs (`osf-portal-board.md`), `OsfWorkingItem` + `CosmoSyncState` + `Supplier.cosmoSupplierCode` schema/migration prepared (not applied), durable credential + `cosmo-osf-working-set.v1` ingest route, Staff `/staff/osf` board with filters/allocate/send request, catalogue price default on availability, Integrations sync-first UI. Cosmo publisher design note in cosmo-os docs. Hosted migration, durable credential issue, and Cosmo schedule remain gated.
+
+- Cosmo-driven brand catalogue control (30 November): owner reports migration `20261130160000_catalogue_admin_stock` applied on development, then commit/push/deploy of catalogue work to main (`be0d9ae` on origin/main). Manual catalogue credential path demoted to fallback under OSF board-first model.
 
 - Spec Kit configured (30 November, local only): installed `specify-cli` 1.4.5 via `uv`, initialized on branch `chore/spec-kit-init` with `--integration cursor-agent` and PowerShell scripts. Added `.specify/` scaffolding and `.cursor/skills/speckit-*` skills. Seeded `.specify/memory/constitution.md` v1.0.0 from existing Portal principles (supplier-minimal UX, Cosmo-only boundary, authz isolation, confirmed business rules, Neon/approval safety). No commit, push, or hosted change.
 

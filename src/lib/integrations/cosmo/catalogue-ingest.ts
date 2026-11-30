@@ -96,6 +96,22 @@ export async function ingestCompanyCatalogue(authorizationHeader: string | null,
       });
       updated++;
     }
+    await tx.cosmoSyncState.upsert({
+      where: { companyId_purpose: { companyId, purpose: "COMPANY_CATALOGUE" } },
+      create: {
+        companyId,
+        purpose: "COMPANY_CATALOGUE",
+        lastSuccessAt: new Date(),
+        lastAttemptAt: new Date(),
+        lastItemCount: updated,
+      },
+      update: {
+        lastSuccessAt: new Date(),
+        lastAttemptAt: new Date(),
+        lastItemCount: updated,
+        lastErrorCode: null,
+      },
+    });
     await touchCredentialLastUsed({ credentialId: credential.id, tx });
     return { updated };
   }, { timeout: 20_000 });

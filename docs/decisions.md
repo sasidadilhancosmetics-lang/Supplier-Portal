@@ -187,7 +187,8 @@ Prisma migrate diff ignores these. Do **not** drop them in future migrations. As
 - Notification delivery channel (in-app model exists; email unresolved)
 - GRN correction process after immutability
 - Source/lifecycle of "existing products" while catalog management is Phase 2
-- Cosmo unattended catalogue publisher cadence, checkpoint, and reconciliation (Portal receives only)
+- Cosmo unattended OSF working-set + catalogue publisher cadence, checkpoint, and reconciliation (Portal receives only; design in osf-portal-board.md)
+- When Cosmo Supplier Orders UI is fully retired for Portal companies
 - Operational meaning of manual ERP stock posting after Phase 1 GRN
 - Ordering above planned quantity: accounting rules
 - Repeated cancellation threshold and manual handling

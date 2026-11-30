@@ -481,7 +481,10 @@ export function AvailabilityForm({
                         autoComplete="off"
                         onInput={() => { editedPrices.current.add(item.id); queueDraft(item.id); }}
                         disabled={Boolean(na[item.id]) || pending}
-                        defaultValue={editableUnitPriceDefault(item.offer)}
+                        defaultValue={editableUnitPriceDefault(
+                          item.offer,
+                          item.savedCataloguePrice?.unitPrice,
+                        )}
                         aria-invalid={Boolean(priceError)}
                         aria-label="Unit price in LKR"
                         className="min-h-11 rounded-lg border border-border bg-background px-3 text-base disabled:opacity-60"

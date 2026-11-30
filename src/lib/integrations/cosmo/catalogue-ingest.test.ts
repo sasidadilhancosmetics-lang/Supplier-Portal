@@ -7,6 +7,7 @@ const { db, authenticate, checkBinding, touch, lockCompanyCatalogue } = vi.hoist
     brand: { findMany: vi.fn(), create: vi.fn() },
     product: { findMany: vi.fn(), create: vi.fn() },
     productCatalogueMedia: { createMany: vi.fn() },
+    cosmoSyncState: { upsert: vi.fn() },
   },
   authenticate: vi.fn(),
   checkBinding: vi.fn(),

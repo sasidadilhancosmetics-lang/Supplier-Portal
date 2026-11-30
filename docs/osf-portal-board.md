@@ -1,0 +1,33 @@
+# OSF-driven Portal ordering board
+
+Cosmo OSF is the source of truth for items to order (SKU, brand, priority, ROP, reorder qty, stock). Portal receives durable Cosmo pushes and exposes a Staff **OSF board** that replaces Cosmo zip/WhatsApp allocation for Supplier Portal companies.
+
+## Product model
+
+- **Cosmo → Portal push (always on):** Cosmo publishes OSF working-set batches and catalogue updates. Portal does not call ERP or Shopify. The one-hour manual catalogue credential is a **fallback only**.
+- **Staff OSF board** (`/staff/osf`): filter brand, priority, search, stock, ROP coverage % (`stockOnHand / ROP` at or below threshold). Show photos and company prices from the standing catalogue when present.
+- **Allocate + send request:** pick recent suppliers (mapped by `Supplier.cosmoSupplierCode` / `externalId`), set qty, send via existing `SupplierRequest` distribute pipeline.
+- **Suppliers:** brand grants + own catalogue prices (no company prices). Availability defaults to the latest catalogue unit price when present; supplier may change it.
+- **Admin:** assign brands; map Cosmo supplier code; review supplier item prices.
+
+## Contracts
+
+| Purpose | Contract | Notes |
+|---------|----------|--------|
+| OSF working set | `cosmo-osf-working-set.v1` | Upsert by company+SKU; updates board rows |
+| OSF Draft requirements | `cosmo-osf-push.v1` | Existing one-shot import → Draft review (still supported) |
+| Catalogue | `cosmo-company-catalogue.v1` | Prices, photos, optional Admin stock |
+
+Durable inbound credentials use `expiresAt = null` (rotatable). Short-lived credentials remain available as fallback.
+
+## ROP coverage filter
+
+Reuse `stockCoverage` / `isBelowCoverage` from [`src/lib/osf-imports/stock-coverage.ts`](../src/lib/osf-imports/stock-coverage.ts). Example: threshold `30` keeps items where stock is at or below 30% of ROP.
+
+## Sync health
+
+`CosmoSyncState` per company+purpose stores last success/attempt, item count, and optional checkpoint. Integrations leads with this status.
+
+## Hosted rollout
+
+Cosmo unattended schedule and live durable credentials require separate approval. Local publisher/receiver code may land before hosted activation.

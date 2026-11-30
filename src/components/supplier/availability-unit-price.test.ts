@@ -38,6 +38,18 @@ describe("editableUnitPriceDefault", () => {
       }),
     ).toBe("90");
   });
+
+  it("defaults to supplier catalogue price when no offer quote exists", () => {
+    expect(editableUnitPriceDefault(null, "125.00")).toBe("125.00");
+    expect(
+      editableUnitPriceDefault({
+        status: "DRAFT",
+        unitPrice: null,
+        supplierQuotedUnitPrice: null,
+        priceAgreement: null,
+      }, "140.50"),
+    ).toBe("140.50");
+  });
 });
 
 describe("mixed item states", () => {
