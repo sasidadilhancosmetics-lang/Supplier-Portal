@@ -24,16 +24,9 @@ type ProductSearchParams = {
   brandId?: string;
   masterStatus?: string;
   page?: string;
-  view?: string;
 };
 
-async function ProductList({
-  params,
-  showViewPicker,
-}: {
-  params: ProductSearchParams;
-  showViewPicker: boolean;
-}) {
+async function ProductList({ params }: { params: ProductSearchParams }) {
   let result: Awaited<ReturnType<typeof listProducts>> | null = null;
   let errorMessage: string | null = null;
 
@@ -58,9 +51,7 @@ async function ProductList({
   }
 
   const hasFilters = Boolean(result.q || result.brandId || result.masterStatus);
-  const clearHref = showViewPicker ? "/staff/products?view=purchasing" : "/staff/products";
   const pageHref = (page: number) => `/staff/products?${new URLSearchParams({
-    ...(showViewPicker ? { view: "purchasing" } : {}),
     ...(result.q ? { q: result.q } : {}),
     ...(result.brandId ? { brandId: result.brandId } : {}),
     ...(result.masterStatus ? { masterStatus: result.masterStatus } : {}),
@@ -76,7 +67,6 @@ async function ProductList({
         className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto_auto] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto_auto]"
       >
         <input type="hidden" name="page" value="1" />
-        {showViewPicker ? <input type="hidden" name="view" value="purchasing" /> : null}
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-medium">Search</span>
           <input
@@ -138,7 +128,7 @@ async function ProductList({
               </div>
               {hasFilters ? (
                 <Link
-                  href={clearHref}
+                  href="/staff/products"
                   className={buttonVariants({ variant: "outline", className: "min-h-11" })}
                 >
                   Clear filters
@@ -238,34 +228,10 @@ async function ProductList({
 
 async function ProductsContent({ searchParams }: { searchParams: Promise<ProductSearchParams> }) {
   const [user, params] = await Promise.all([requireStaffAreaPage(), searchParams]);
-  const showViewPicker = user.role === "ADMIN";
-  const showCompanyItems = showViewPicker && params.view !== "purchasing" && !params.masterStatus;
-
-  return (
-    <>
-      {showViewPicker ? (
-        <nav aria-label="Product views" className="flex flex-wrap gap-2">
-          <Link
-            href="/staff/products"
-            aria-current={showCompanyItems ? "page" : undefined}
-            className={buttonVariants({ variant: showCompanyItems ? "default" : "outline", className: "min-h-11" })}
-          >
-            Company items
-          </Link>
-          <Link
-            href="/staff/products?view=purchasing"
-            aria-current={showCompanyItems ? undefined : "page"}
-            className={buttonVariants({ variant: showCompanyItems ? "outline" : "default", className: "min-h-11" })}
-          >
-            Purchasing products
-          </Link>
-        </nav>
-      ) : null}
-      {showCompanyItems ? <CompanyCatalogue q={params.q} brandId={params.brandId} page={params.page} /> : (
-        <ProductList params={params} showViewPicker={showViewPicker} />
-      )}
-    </>
-  );
+  if (user.role === "ADMIN") {
+    return <CompanyCatalogue q={params.q} brandId={params.brandId} page={params.page} />;
+  }
+  return <ProductList params={params} />;
 }
 
 export default function ProductsPage({ searchParams }: { searchParams: Promise<ProductSearchParams> }) {

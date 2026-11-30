@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { isAuthorizationError } from "@/lib/auth/errors";
+import { createCompanyCatalogueCredential } from "@/lib/integrations/cosmo/catalogue-credential-admin";
 import {
   createAdminIntegration,
   testAdminIntegration,
@@ -14,6 +15,32 @@ import { mockMessages } from "@/lib/integrations/outbound/mock-provider";
 
 export type IntegrationActionResult = { ok: boolean; message: string };
 const listing = "/admin/settings/integrations";
+
+export type CatalogueCredentialActionState = {
+  token?: string;
+  expiresAt?: string;
+  message?: string;
+};
+
+export async function createCatalogueCredentialAction(
+  _previous: CatalogueCredentialActionState,
+  form: FormData,
+): Promise<CatalogueCredentialActionState> {
+  try {
+    const result = await createCompanyCatalogueCredential(form.get("cosmoCompanyId"));
+    if (result.status === "CREATED") {
+      revalidatePath(listing);
+      return { token: result.token, expiresAt: result.expiresAt };
+    }
+    return { message: {
+      INVALID: "Enter the Cosmo company ID.",
+      UNAVAILABLE: "The company is unavailable.",
+      ACTIVE_EXISTS: "An active catalogue credential already exists for this Cosmo company.",
+    }[result.status] };
+  } catch (error) {
+    return actionError(error);
+  }
+}
 
 function actionError(error: unknown): IntegrationActionResult {
   if (isAuthorizationError(error)) return { ok: false, message: "You do not have permission to do that." };

@@ -5,6 +5,7 @@ const { db, getAuthState, writeAuditLog, revalidatePath, redirect } = vi.hoisted
   db: {
     outboundIntegrationConnection: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
     integrationCredential: { findMany: vi.fn() },
+    companyCatalogueItem: { aggregate: vi.fn() },
     auditLog: { findMany: vi.fn(), findFirst: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -48,6 +49,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   getAuthState.mockResolvedValue({ status: "provisioned", user: actor });
   db.outboundIntegrationConnection.findFirst.mockResolvedValue(connection);
+  db.companyCatalogueItem.aggregate.mockResolvedValue({ _count: { _all: 2 }, _max: { sourceUpdatedAt: new Date(0) } });
   db.$transaction.mockImplementation(async (work: (tx: typeof db) => Promise<unknown>) => work(db));
   vi.stubEnv("PORTAL_OUTBOUND_ORIGINS_JSON", JSON.stringify({
     "company-a": { SHOPIFY: [connection.origin], ERP_NEXT: ["https://erp1.example.test", "https://erp2.example.test"] },
@@ -80,6 +82,7 @@ describe("admin access and data scope", () => {
     expect(db.outboundIntegrationConnection.findFirst).not.toHaveBeenCalled();
     expect(db.outboundIntegrationConnection.findMany).not.toHaveBeenCalled();
     expect(db.integrationCredential.findMany).not.toHaveBeenCalled();
+    expect(db.companyCatalogueItem.aggregate).not.toHaveBeenCalled();
     expect(db.$transaction).not.toHaveBeenCalled();
     expect(writeAuditLog).not.toHaveBeenCalled();
   });
@@ -123,8 +126,10 @@ describe("admin access and data scope", () => {
     expect(list).toEqual({
       connections: [{ ...connection, lastMock: { configVersion: 6, result: "MOCK_PASSED", createdAt } }],
       cosmo: [],
+      catalogue: { itemCount: 2, latestSnapshotAt: createdAt },
     });
     expect(JSON.stringify(list)).not.toContain("synthetic-marker");
+    expect(db.companyCatalogueItem.aggregate).toHaveBeenCalledWith(expect.objectContaining({ where: { companyId: "company-a" } }));
     for (const delegate of [db.outboundIntegrationConnection, db.integrationCredential]) {
       const query = delegate.findMany.mock.calls[0][0];
       expect(query.where).toEqual({ companyId: "company-a" });

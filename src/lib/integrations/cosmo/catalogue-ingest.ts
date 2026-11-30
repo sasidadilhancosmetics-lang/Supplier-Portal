@@ -89,5 +89,5 @@ export async function ingestCompanyCatalogue(authorizationHeader: string | null,
     }
     await touchCredentialLastUsed({ credentialId: credential.id, tx });
     return { updated };
-  });
+  }, { timeout: 20_000 });
 }

@@ -14,7 +14,8 @@ export type AuditEntityType =
   | "OsfImport"
   | "Delivery"
   | "Grn"
-  | "OutboundIntegrationConnection";
+  | "OutboundIntegrationConnection"
+  | "IntegrationCredential";
 
 type AuditInput = {
   /** Null for server-to-server integration actors (no Portal User). */

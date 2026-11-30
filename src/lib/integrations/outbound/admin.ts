@@ -86,7 +86,7 @@ function readMockAudit(event: { afterJson: Prisma.JsonValue; createdAt: Date } |
 
 export async function listAdminIntegrations() {
   const { companyId } = await requireAdmin();
-  const [connections, cosmo] = await Promise.all([
+  const [connections, cosmo, catalogue] = await Promise.all([
     prisma.outboundIntegrationConnection.findMany({
       where: { companyId },
       select: connectionSelect,
@@ -97,12 +97,18 @@ export async function listAdminIntegrations() {
       select: {
         id: true,
         name: true,
+        purpose: true,
         isActive: true,
         expiresAt: true,
         revokedAt: true,
         lastUsedAt: true,
       },
       orderBy: [{ name: "asc" }, { id: "asc" }],
+    }),
+    prisma.companyCatalogueItem.aggregate({
+      where: { companyId },
+      _count: { _all: true },
+      _max: { sourceUpdatedAt: true },
     }),
   ]);
   const latestMockByConnection = new Map<string, ReturnType<typeof readMockAudit>>();
@@ -125,8 +131,9 @@ export async function listAdminIntegrations() {
       ...connection,
       lastMock: latestMockByConnection.get(connection.id) ?? null,
     })),
-    cosmo: cosmo.map(({ id, name, isActive, expiresAt, revokedAt, lastUsedAt }) => ({
-      id, name, expiresAt, lastUsedAt,
+    catalogue: { itemCount: catalogue._count._all, latestSnapshotAt: catalogue._max.sourceUpdatedAt },
+    cosmo: cosmo.map(({ id, name, purpose, isActive, expiresAt, revokedAt, lastUsedAt }) => ({
+      id, name, purpose, expiresAt, lastUsedAt,
       status: revokedAt ? "Revoked" : !isActive ? "Inactive" : expiresAt && expiresAt <= now ? "Expired" : "Active",
     })),
   };

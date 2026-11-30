@@ -10,15 +10,19 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Implemented locally
 
-- Product references now originate in authenticated Cosmo OSF receipt, with unambiguous positive-quantity brand/SKU references provisioned in the import transaction. Manual Staff product creation entry points were removed. OSF requirements remain Draft until confirmation; catalogue visibility still requires the latest confirmed import, selected brand and no SKU exclusion. ERP history is optional and cannot gate import or catalogue eligibility. OSF push remains disabled.
+- Product references originate in authenticated Cosmo catalogue imports or OSF receipt for purchasing. Manual product creation is unavailable. OSF requirements remain Draft until confirmation. ERP history is optional and cannot gate product imports. OSF push remains disabled.
 - Availability, negotiation, supplier PO confirmation, delivery scheduling, company receipt verification, GRNs, and derived delivery status.
 - Admin integration settings with encrypted outbound credentials and mock connection tests.
-- Brand-driven catalogue from the latest confirmed OSF, Admin SKU exclusions, Cosmo photo enrichment, immutable supplier price revisions, and editable saved-price suggestions.
+- Standing Cosmo catalogue, Admin company prices, approved supplier brand access, Admin SKU exclusions, Cosmo photo enrichment, immutable supplier price revisions, and editable saved-price suggestions.
 - Decimal stock coverage filtering and company-facing ERP purchase history through Cosmo.
 - Pre-PO split availability and dated allocation, approval with reason for extra quantities, and company approval of proposed split-backed delivery schedules.
 - Responsive company sidebar with permission filtering, collapse preference, accessible mobile drawer, and separate Supplier navigation.
 
 ## Latest verification
+
+- Full Cosmo catalogue transfer and integration settings implemented locally (30 November): added a company-scoped Admin export from Cosmo Product Items, paged by active SKU across locations. It retains supplied prices and verified Shopify photo mappings, supports a preferred location and reports ambiguous or incomplete SKUs. Portal's integration page now shows imported count, latest source snapshot and purpose-scoped inbound keys, with audited one-hour catalogue credential issuance. The local sender validates an entire export and sends bounded, replayable batches only to the pre-existing development Portal. Portal 30 focused tests, three Node sender tests, TypeScript and focused lint passed. Cosmo targeted TypeScript and mock handler verification passed for Admin scope, locations, prices and photos. The broader Cosmo TypeScript run was stopped after the targeted check was prepared. No live export, credential issuance, transfer, deployment or migration occurred.
+
+- Admin Products catalogue-only (30 November, local only): removed the Purchasing products tab, including selection by old query links. Admin Products now always shows the Cosmo company catalogue. Staff retain existing purchasing product access, and no purchasing references or test records were deleted. Source review confirmed the product-create path remains a redirect and product creation occurs through authenticated Cosmo imports. All 39 focused tests, TypeScript and focused ESLint passed. No deployment or data change occurred.
 
 - Company items moved into Products (30 November, local only): owner screenshot showed the deployed navigation with Company catalogue and Products as separate destinations. Products now opens Company items for Admin, with a company-scoped brand filter, approved photos and private Cosmo prices. The Purchasing products view retains its filters and includes catalogue items only when they are also referenced by an OSF import. Staff retain their product list and the old Admin catalogue URL redirects to Products. All 45 focused tests, TypeScript and focused ESLint passed. No deployment, data import or migration occurred for this change.
 

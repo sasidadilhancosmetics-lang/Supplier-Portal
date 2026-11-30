@@ -4,7 +4,7 @@ The company catalogue is separate from purchasing requirements. A catalogue impo
 
 ## Admin and supplier access
 
-- Admin sees all supplied company price fields in **Products → Company items** and can filter by brand. Standard Selling, OGF, GCC, Discount and Compare-at appear separately when present.
+- **Products** shows the company catalogue for Admin with a brand filter and all supplied prices. Standard Selling, OGF, GCC, Discount and Compare-at appear separately when present. Catalogue items originate in Cosmo imports.
 - Admin assigns and reviews catalogue brands from each supplier's **Manage catalogue brand access** page.
 - An active supplier can request a brand from **Catalogue → Manage catalogue brands**. Approved grants allow the supplier to view its products and edit their own prices. Pending requests, existing procurement brand selections and All Brands confer no standing catalogue access.
 - Supplier catalogue reads project product details, approved photos and the requesting supplier's latest price. They exclude company prices. Existing SKU exclusions and supplier price revisions still apply.
@@ -19,7 +19,11 @@ An optional `photo` contains the Cosmo `locationId`, `storeHostname`, numeric `s
 
 ## Rollout
 
-The Portal import endpoint and UI are available in the local source. The Cosmo exporter or approved one-time source relay still needs to supply the price snapshot. Cosmo stores OGF and GCC on its OSF product profile and distinguishes promotion from compare-at in its catalogue price logic. Validate the exact source prices and their variant and company before accepting the pilot items.
+An Admin can export the catalogue from Cosmo **Product Items → Export Supplier Portal catalogue**. Cosmo pages through active items across the signed-in company. If a SKU is present at several locations, an explicitly selected location supplies the preferred record. Cosmo flags conflicting or incomplete entries for review and leaves them out of the export. Cosmo supplies its stored Standard Selling amount and separate available OGF, GCC, discount and compare-at fields.
+
+Keep the exported JSON in a protected local location because it contains company prices. Preview it with `node scripts/import-cosmo-catalogue.mjs --file <export>`. Preview validates the source, SKU uniqueness and completion of the export without calling Portal.
+
+For the approved development import, generate a one-hour catalogue credential in **Integrations → Cosmo catalogue import**. Place it in a protected file and set `COSMO_CATALOGUE_IMPORT_TOKEN_FILE` to that file's path. Run the same command with `--send`. The sender targets the existing Supplier Portal development site, posts bounded batches and stops on failure. The same export can be replayed after review. Integrations shows the imported item count and latest accepted snapshot.
 
 For the two-item development pilot, verify `ANU03_1` and `ORD002_1` in the Cosmetics.lk location. Cosmo's authenticated Product Items response supplies the SKU, item ID, vendor, variant and photo. Cosmo's authenticated OSF Profiles response includes the OGF amount for a SKU. Preserve a Standard Selling amount and a promotional amount as independent fields when the source identifies both. Collect GCC from the corresponding price-list record when available. The two catalogue items can be submitted without any OSF reorder or requirement data.
 
