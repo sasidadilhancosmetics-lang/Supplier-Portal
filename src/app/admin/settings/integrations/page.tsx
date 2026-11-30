@@ -37,8 +37,8 @@ export default async function IntegrationsPage() {
         <div className="space-y-1">
           <h2 id="sync-heading" className="text-lg font-medium">Cosmo sync status</h2>
           <p className="text-sm text-muted-foreground">
-            Always-on Cosmo → Portal updates for all Cosmetics.lk Cosmo companies into this Portal.
-            Hosted Cosmo publisher scheduling still needs separate approval.
+            Cosmo <strong>Send to Supplier Portal</strong> (existing integration token) also fills the OSF board.
+            No Cosmo Vercel change needed. Optional durable always-on publisher remains separate.
           </p>
         </div>
         <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">

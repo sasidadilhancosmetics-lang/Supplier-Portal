@@ -61,7 +61,7 @@ async function Board({
             </p>
           ) : (
             <p className="text-sm text-muted-foreground" role="status">
-              Waiting for durable Cosmo OSF working-set sync. Fallback one-shot OSF imports remain under OSF Imports.
+              Board fills when Cosmo uses Send to Supplier Portal (same existing integration token). No Cosmo Vercel change needed.
             </p>
           )}
           {model.sync?.lastErrorCode ? (

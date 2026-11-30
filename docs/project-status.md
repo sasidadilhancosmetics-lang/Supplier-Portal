@@ -20,6 +20,8 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- Reuse Cosmo Send to Supplier Portal for OSF board (30 November, local): existing `cosmo-osf-push.v1` ingest (current `SUPPLIER_PORTAL_INTEGRATION_TOKEN`) also upserts `OsfWorkingItem` + sync health after a successful Draft import. Board sync runs in a separate transaction so a missing board migration cannot block Cosmo Send. No Cosmo Vercel change. Focused sync helper tests + tsc verified locally. Owner reports follow-up steps done; **board-sync wiring is still uncommitted/unpushed** (`sync-osf-board-from-push.ts` + ingest hook), so hosted Send will not fill `/staff/osf` until commit, push, and Portal deploy.
+
 - OSF-first Cosmo connection (30 November, local): durable credential no longer asks for a Cosmo company ID. Binding is Portal-scoped with `cosmoCompanyId=*` so Cosmo may push OSF/catalogue from all Cosmetics.lk companies; OSF remains item source of truth. Integrations copy updated.
 
 - OSF-driven Portal ordering implemented locally (30 November): docs (`osf-portal-board.md`), `OsfWorkingItem` + `CosmoSyncState` + `Supplier.cosmoSupplierCode` schema/migration prepared (not applied), durable credential + `cosmo-osf-working-set.v1` ingest route, Staff `/staff/osf` board with filters/allocate/send request, catalogue price default on availability, Integrations sync-first UI. Cosmo publisher design note in cosmo-os docs. Hosted migration, durable credential issue, and Cosmo schedule remain gated.

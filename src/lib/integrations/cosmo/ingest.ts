@@ -35,6 +35,7 @@ import {
   mapRequestSuggestions,
 } from "./suggestion-mapping";
 import { provisionOsfProducts } from "./provision-products";
+import { syncOsfBoardFromOsfPush } from "./sync-osf-board-from-push";
 
 async function loadSuccessFromImport(
   tx: Prisma.TransactionClient,
@@ -413,13 +414,54 @@ export async function ingestCosmoOsfRequirementImport(args: {
           companyId: credential.companyId,
           replay: false,
         });
-        return { httpStatus: 201 as const, body };
+        return {
+          httpStatus: 201 as const,
+          body,
+          boardSync: {
+            companyId: credential.companyId,
+            items: payload.items,
+            mapped,
+            sourceUpdatedAt: new Date(payload.source.sentAt),
+          },
+        };
       },
       {
         maxWait: 10_000,
         timeout: 30_000,
       },
     );
+    // After a successful Draft import, refresh the OSF board with the same Cosmo token payload.
+    // Kept outside the import txn so a missing board migration cannot block Send to Supplier Portal.
+    if ("boardSync" in result && result.boardSync) {
+      try {
+        await prisma.$transaction(async (tx) => {
+          await syncOsfBoardFromOsfPush(tx, result.boardSync!);
+        }, { timeout: 20_000 });
+      } catch (boardError) {
+        console.error("osf_board_sync_after_push_failed", {
+          event: "osf_board_sync_after_push_failed",
+          type: boardError instanceof Error ? boardError.name : "unknown",
+        });
+        await prisma.cosmoSyncState.upsert({
+          where: {
+            companyId_purpose: {
+              companyId: result.boardSync.companyId,
+              purpose: "OSF_WORKING_SET",
+            },
+          },
+          create: {
+            companyId: result.boardSync.companyId,
+            purpose: "OSF_WORKING_SET",
+            lastAttemptAt: new Date(),
+            lastErrorCode: "BOARD_SYNC_FAILED",
+          },
+          update: {
+            lastAttemptAt: new Date(),
+            lastErrorCode: "BOARD_SYNC_FAILED",
+          },
+        }).catch(() => undefined);
+      }
+    }
     return { status: result.httpStatus, body: result.body };
   } catch (error) {
     // Postgres aborts the interactive transaction after a unique violation, so
