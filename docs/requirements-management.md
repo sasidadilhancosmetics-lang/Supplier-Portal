@@ -4,9 +4,9 @@
 
 - Product master (provisional development products)
 - Manual draft requirements, item editing, confirmation
-- Service boundary for future Cosmo OS OSF → draft requirement flow
+- Service boundary for Cosmo OS OSF → draft requirement flow (live Cosmo ingest contracts documented in architecture)
 
-**Not in 5A:** supplier request distribution, availability, POs, deliveries, real Cosmo/ERP APIs, inventing ERP-linked products.
+**Not in 5A:** supplier request distribution, availability, POs, deliveries, inventing ERP-linked products. Portal does not call ERPNext or Shopify directly.
 
 ## Permissions (provisional catalog)
 
@@ -49,30 +49,15 @@ Admin hub links into the staff routes (ADMIN bypasses staff permissions).
 - Confirm requires ≥1 item; concurrent confirms use `updateMany` status claim (`ALREADY_CONFIRMED` on race).
 - Confirmation is audited (`REQUIREMENT_CONFIRMED`).
 
-## Cosmo OS integration contract (future)
+## Cosmo OS integration (current)
 
-Planned flow:
+Standing flow:
 
-`Cosmo OS → Send to Supplier Portal → Draft Requirement → Staff Review → Confirm`
+`Cosmo OS → authenticated Portal ingest → Draft Requirement → Staff Review → Confirm`
 
-Stage 5A prepares:
+Stage 5A draft helpers remain the shared draft creator. Live Cosmo OSF ingest, standing catalogue, product media and purchase history use documented Cosmo contracts only (`cosmo-osf-push.v1`, `cosmo-company-catalogue.v1`, `cosmo-product-media.v1`, `cosmo-purchase-history.v1`). See [architecture.md](architecture.md) and [company-catalogue.md](company-catalogue.md).
 
-1. **`createDraftRequirementForCompany` / `createDraftRequirementFromUnknown`**  
-   (`src/lib/requirements/draft-service.ts`) — shared draft creator. Accepts optional `osfImportId`.
-
-2. **`OsfImport`** model — store opaque `payload` + company-scoped `idempotencyKey`. Do not invent payload shape.
-
-3. **`mapCosmoOsfPayloadToDraft`** (`src/lib/requirements/cosmo-adapter.ts`) — placeholder that throws until the real OSF contract is documented.
-
-Adapter responsibilities (later stage):
-
-- Authenticate Cosmo OS caller
-- Upsert `OsfImport` with idempotency
-- Map validated payload → `CreateDraftRequirementInput` (no invented fields)
-- Call `createDraftRequirementForCompany`
-- Mark import `PROCESSED` / `FAILED`
-
-Unresolved until Cosmo documents: payload schema, auth, push vs pull, idempotency key format.
+Portal does not integrate with ERPNext or Shopify directly; those systems feed Cosmo.
 
 ## Schema
 
@@ -89,6 +74,5 @@ No migration for Stage 5A. Uses existing `Product`, `Brand`, `Requirement`, `Req
 ## Unresolved decisions
 
 - Final StaffPermission catalog (whether draft prep should be a separate code)
-- Cosmo OS / OSF payload and transport
-- When/how `PROVISIONAL` → `ERP_LINKED` promotion happens
-- Phase 1 source of ERP-linked “existing products” beyond manual provisional masters
+- When/how `PROVISIONAL` → `ERP_LINKED` promotion happens (Cosmo-sourced catalogue is the standing product path)
+- Phase 1 source of ERP-linked identifiers beyond Cosmo-provided mappings

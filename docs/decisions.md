@@ -30,7 +30,15 @@ shadcn/ui provides accessible primitives on top of Tailwind. `shadcn init --defa
 
 ### Integration contracts are not invented
 
-Cosmo OS / OSF and ERP field names, auth schemes, and endpoints are unknown. No client, mock payload, or environment variable for those systems is added until a contract exists. `OsfImport.payload` stores opaque JSON.
+Do not invent field names, auth schemes, or endpoints. Use only documented Cosmo ↔ Portal contracts. Opaque legacy JSON may remain on historical `OsfImport.payload` rows.
+
+### Portal external boundary is Cosmo-only (30 November 2026)
+
+Supplier Portal’s only live external system is Cosmo OS. Shopify and ERP1/ERP2 stay Cosmo’s upstream feeds. Portal does **not** plan or build direct ERPNext or Shopify Admin/storefront clients.
+
+Portal obtains products, company prices, photos, OSF quantities/stock snapshots, and optional purchase history through Cosmo contracts (`cosmo-company-catalogue.v1`, `cosmo-osf-push.v1`, `cosmo-product-media.v1`, `cosmo-purchase-history.v1`). Purchase history may be a Cosmo live ERP proxy; Portal never holds ERP or Shopify provider credentials for that data.
+
+Admin ERPNext/Shopify connection settings are legacy mock-only surfaces and are not product work. Phase 1 ERP stock posting remains manual after immutable GRN; Cosmo ERP write-back beyond current ingest contracts stays out of scope unless explicitly approved.
 
 ## Auth0 identity vs internal User (Stage 3A)
 
@@ -179,6 +187,7 @@ Prisma migrate diff ignores these. Do **not** drop them in future migrations. As
 - Notification delivery channel (in-app model exists; email unresolved)
 - GRN correction process after immutability
 - Source/lifecycle of "existing products" while catalog management is Phase 2
-- Cosmo OS / OSF and ERP API contracts
+- Cosmo unattended catalogue publisher cadence, checkpoint, and reconciliation (Portal receives only)
+- Operational meaning of manual ERP stock posting after Phase 1 GRN
 - Ordering above planned quantity: accounting rules
 - Repeated cancellation threshold and manual handling

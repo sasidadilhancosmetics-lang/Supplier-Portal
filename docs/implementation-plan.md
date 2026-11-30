@@ -11,7 +11,7 @@ Work in small reviewable steps. Do not start a step until the previous one has b
 - `.env.example` with placeholder names and a gitignore that excludes secrets
 - Lint, typecheck, and production build
 
-Explicitly not in this step: Neon, Prisma schema, migrations, authentication, seed data, Cosmo OS adapter.
+Explicitly not in this step: Neon, Prisma schema, migrations, authentication, seed data, Cosmo OS integration.
 
 ## 2A. Database schema proposal — done
 
@@ -42,7 +42,7 @@ Build only after identity is real, and only with confirmed business rules.
 Suggested order, each with tests before the module is called complete:
 
 1. Supplier profile and brands, including the rule that a brand on an active request cannot be removed
-2. Inbound requirement adapter interface. Mock labeled development-only. No invented Cosmo OS contract
+2. Cosmo inbound contracts only (OSF requirements, company catalogue, product media, purchase history). No Portal ERPNext or Shopify clients
 3. Staff review and confirmation of a draft requirement
 4. Brand-specific requests to all matching or selected suppliers, once matching is defined
 5. Supplier response: multi-item screen, per-item dates, Not Available, bulk actions, autosaved drafts, partial submit, statuses New / Partially Responded / Responded
@@ -62,7 +62,7 @@ Suggested order, each with tests before the module is called complete:
 
 ## 5. Phase 2 — out of scope
 
-Direct ERP stock posting, complex analytics, advanced follow-ups, custom roles, and catalog management.
+Direct ERP stock posting (manual GRN posting in Phase 1), complex analytics, advanced follow-ups, and custom roles. Standing catalogue is Cosmo-sourced on Portal; Shopify/ERP catalogue sync remains Cosmo-owned, not a Portal Phase 2 provider integration.
 
 ## Done means
 

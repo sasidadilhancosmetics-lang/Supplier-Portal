@@ -3,7 +3,6 @@
 import { useActionState, useRef } from "react";
 
 import {
-  createIntegrationAction,
   renameIntegrationAction,
   replaceIntegrationCredentialsAction,
   setIntegrationEnabledAction,
@@ -41,37 +40,6 @@ function TargetFields({ id, configVersion }: ConnectionTarget) {
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="expectedVersion" value={configVersion} />
     </>
-  );
-}
-
-export function CreateIntegrationForm({ provider }: { provider: OutboundProvider }) {
-  const [result, action, pending] = useActionState(createIntegrationAction, undefined);
-  const shopify = provider === "SHOPIFY";
-  return (
-    <form action={action} aria-busy={pending} className="flex min-w-0 flex-col gap-3 rounded-lg border border-border p-4">
-      <h3 className="text-base font-medium">{shopify ? "Add Shopify store" : "Add ERPNext instance"}</h3>
-      <input type="hidden" name="provider" value={provider} />
-      <label className="flex flex-col gap-1 text-sm">
-        Label
-        <input className={fieldClass} name="label" maxLength={100} required disabled={pending} />
-      </label>
-      <label className="flex flex-col gap-1 text-sm">
-        {shopify ? "Store hostname" : "HTTPS origin"}
-        <input
-          className={fieldClass}
-          name="origin"
-          placeholder={shopify ? "store.myshopify.com" : "https://erp.example.com"}
-          inputMode="url"
-          autoCapitalize="none"
-          spellCheck={false}
-          maxLength={270}
-          required
-          disabled={pending}
-        />
-      </label>
-      <Feedback result={result} />
-      <Submit pending={pending}>{shopify ? "Add Shopify store" : "Add ERPNext instance"}</Submit>
-    </form>
   );
 }
 

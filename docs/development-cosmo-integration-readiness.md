@@ -1,6 +1,6 @@
 # Production Cosmo read bindings for Portal development
 
-Status: **proposal only, 25 November 2026**. No token, environment setting, deployment or live lookup was created by this preparation. Cosmo → Portal OSF push stays disabled.
+Status: **proposal only, 25 November 2026**. No token, environment setting, deployment or live lookup was created by this preparation. Cosmo → Portal OSF push stays disabled. Portal’s external boundary remains Cosmo-only; these bindings continue the Cosmo media and purchase-history contracts rather than connecting Portal to Shopify or ERPNext.
 
 ## Verified identities and current configuration
 
@@ -38,7 +38,7 @@ PORTAL_COSMO_PRODUCT_MEDIA_JSON={"cmwbze3sbdec61b9a38ebfb8f":{"origin":"https://
 PORTAL_COSMO_PURCHASE_HISTORY_JSON={"cmwbze3sbdec61b9a38ebfb8f":{"origin":"https://os.cosmetics.lk","approvedOrigin":"https://os.cosmetics.lk","companyId":"cmn2xcas1002crl5xtgoq28f5","token":"<HISTORY_TOKEN>"}}
 ```
 
-The two bearer tokens must differ and remain outside source control, docs, logs and browser responses; only their distinct lowercase SHA-256 hashes belong in Cosmo. Propose a 72-hour UTC expiry from activation. Shopify location ID `70434062401` belongs to the selected `CompanyLocation` and is checked through that record; it is **not** a field in the strict media binding schema. Never add it to the JSON. No Shopify Admin credential is needed for Cosmo-stored photos.
+The two bearer tokens must differ and remain outside source control, docs, logs and browser responses; only their distinct lowercase SHA-256 hashes belong in Cosmo. Propose a 72-hour UTC expiry from activation. Shopify location ID `70434062401` belongs to the selected `CompanyLocation` and is checked through that record; it is **not** a field in the strict media binding schema. Never add it to the JSON. No Shopify Admin credential is needed for Cosmo-stored photos. Portal never configures direct ERPNext or Shopify provider credentials for media or purchase history; Cosmo owns those upstream reads.
 
 ## Execution gates after explicit approval
 

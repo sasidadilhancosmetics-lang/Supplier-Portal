@@ -4,7 +4,7 @@ Recorded from the foundation brief. Items below are requirements to implement la
 
 ## Goal
 
-Build a secure, mobile-responsive supplier procurement portal integrated with an existing Cosmo OS / OSF process and, later, ERP.
+Build a secure, mobile-responsive supplier procurement portal integrated with Cosmo OS (OSF, standing catalogue, media and purchase-history contracts). Shopify and ERP remain Cosmo upstream systems; Portal does not integrate with them directly. Phase 1 ERP stock posting after GRN stays manual.
 
 Phase 1 stack: Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, PostgreSQL, Prisma, and Neon.
 
@@ -123,14 +123,14 @@ Implement only after core transactions are stable.
 - A UI mock is not a working backend. Do not silently substitute fake data for a completed feature.
 - UI is accessible and responsive. Supplier flows use as few steps and fields as possible.
 - Business logic and critical workflow transitions need tests before a module is called complete.
-- Cosmo OS / OSF and ERP contracts are not confirmed. Future work uses documented adapters. Development-only mocks must be labeled as such. Do not invent API contracts.
+- Portal’s external boundary is Cosmo-only. Use documented Cosmo contracts; do not invent Shopify or ERPNext APIs on Portal. Development-only mocks must be labeled as such and must not be treated as unfinished provider integrations.
 
 ## Unresolved
 
 These details change data model, permissions, or integration behavior. They are not decided in this foundation.
 
-- Cosmo OS / OSF payload shape, authentication, push vs pull, and idempotency key.
-- Which ERP is in use, and what "manual stock posting" means operationally in Phase 1.
+- Cosmo unattended catalogue publisher cadence and reconciliation (Portal receives only).
+- What "manual stock posting" means operationally in Phase 1 after immutable GRN.
 - ~~Whether the portal is single-company or multi-company.~~ **Decided (Stage 2A):** single purchasing company; many suppliers.
 - How supplier users map to a supplier company when multiple logins exist. **Partially decided (Stage 2A):** multiple users per supplier, scoped by `supplierId`. Auth library still open.
 - The staff permission list and which actions each permission allows (`StaffPermissionCode` is provisional in the schema).

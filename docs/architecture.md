@@ -42,9 +42,18 @@ Keep modules small and put authorization on the server. Separate:
 
 Critical state changes (response submit, reserve, allocate, confirm, cancel, deliver, issue GRN) should run in Prisma transactions and be idempotent. Staff availability must not be writable as if it were supplier availability.
 
-External systems get adapters with explicit interfaces. Until Cosmo OS / OSF publishes a contract, the adapter stays a documented interface plus a development-only mock. The mock must not be wired up as if it were production, and it must not be presented as real supplier or stock data.
+### External boundary (Cosmo-only)
 
-ERP stock posting is Phase 2. Phase 1 stops at an immutable GRN that a person can post manually in the ERP.
+Portal’s only live external system is Cosmo OS. Shopify and ERP1/ERP2 sync into Cosmo; Portal never calls those providers for catalogue, photos, prices, OSF quantities, stock snapshots, or purchase history.
+
+| Direction | Contract / path | Purpose |
+| --- | --- | --- |
+| Cosmo → Portal | `cosmo-osf-push.v1` / requirement-imports | Draft purchasing requirements + optional stock snapshot |
+| Cosmo → Portal | `cosmo-company-catalogue.v1` | Standing catalogue, company prices, optional photo mapping |
+| Portal → Cosmo | `cosmo-product-media.v1` | Refresh approved Shopify CDN photos from Cosmo-stored mappings |
+| Portal → Cosmo | `cosmo-purchase-history.v1` | Optional Staff decision support (Cosmo may proxy live ERP reads) |
+
+Use only documented Cosmo contracts. Do not invent provider APIs or treat Admin ERPNext/Shopify mock settings as unfinished product work. ERP stock posting is Phase 2. Phase 1 stops at an immutable GRN that a person can post manually in the ERP.
 
 ## Tenancy and access (Phase 1)
 

@@ -46,10 +46,15 @@ export default async function IntegrationDetailPage({ params, searchParams }: {
         <Link href="/admin/settings/integrations" className={buttonVariants({ variant: "outline", className: "min-h-11" })}>Back to integrations</Link>
       </header>
 
+      <p role="status" className="rounded-lg border border-dashed border-border bg-muted/40 p-4 text-sm text-muted-foreground">
+        Not used. Portal integrates only through Cosmo OS. This {provider} mock connection does not supply catalogue, photos, OSF or purchase history. Prefer Cosmo catalogue and inbound credentials on the integrations page.
+      </p>
+
       <section aria-labelledby="status-heading" className="space-y-3 rounded-lg border border-border p-4">
         <h2 id="status-heading" className="text-lg font-medium">Connection status</h2>
         <div className="flex flex-wrap gap-2">
           <Badge variant="outline">{connection.enabled ? "Configuration enabled" : "Configuration disabled"}</Badge>
+          <Badge variant="outline">Not used</Badge>
           <Badge variant="outline">Live connectivity unverified</Badge>
         </div>
         <MockTestStatus result={lastMock} configVersion={connection.configVersion} />

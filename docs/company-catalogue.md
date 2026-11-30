@@ -1,6 +1,6 @@
 # Standing company catalogue
 
-The company catalogue is separate from purchasing requirements. A catalogue import stores Cosmo product identity, company prices and an optional Shopify photo. It creates no requirement, supplier request or purchase order.
+The company catalogue is separate from purchasing requirements. A catalogue import stores Cosmo product identity, company prices and an optional Shopify photo. It creates no requirement, supplier request or purchase order. Portal receives catalogue data only from Cosmo; Shopify and ERP remain Cosmo upstream feeds.
 
 ## Admin and supplier access
 
@@ -8,6 +8,17 @@ The company catalogue is separate from purchasing requirements. A catalogue impo
 - Admin assigns and reviews catalogue brands from each supplier's **Manage catalogue brand access** page.
 - An active supplier can request a brand from **Catalogue → Manage catalogue brands**. Approved grants allow the supplier to view its products and edit their own prices. Pending requests, existing procurement brand selections and All Brands confer no standing catalogue access.
 - Supplier catalogue reads project product details, approved photos and the requesting supplier's latest price. They exclude company prices. Existing SKU exclusions and supplier price revisions still apply.
+
+## Continue Cosmo contracts (not Portal provider integrations)
+
+Keep Portal work on these Cosmo paths only:
+
+- Standing catalogue ingest (`cosmo-company-catalogue.v1`)
+- OSF requirement ingest (`cosmo-osf-push.v1`, push still gated until approved)
+- Product media refresh (`cosmo-product-media.v1`)
+- Optional purchase history (`cosmo-purchase-history.v1`)
+
+Do not add Portal ERPNext or Shopify clients for the same data. Cosmo owns Shopify webhooks, ERP item/price/stock sync and any unattended catalogue publisher.
 
 ## Cosmo import contract
 
@@ -19,6 +30,8 @@ An optional `photo` contains the Cosmo `locationId`, `storeHostname`, numeric `s
 
 ## Rollout
 
+### One-time transfer
+
 An Admin can export the catalogue from Cosmo **Product Items → Export Supplier Portal catalogue**. Cosmo pages through active items across the signed-in company. If a SKU is present at several locations, an explicitly selected location supplies the preferred record. Cosmo flags conflicting or incomplete entries for review and leaves them out of the export. Cosmo supplies its stored Standard Selling amount and separate available OGF, GCC, discount and compare-at fields.
 
 Keep the exported JSON in a protected local location because it contains company prices. Preview it with `node scripts/import-cosmo-catalogue.mjs --file <export>`. Preview validates the source, SKU uniqueness and completion of the export without calling Portal.
@@ -28,3 +41,11 @@ For the approved development import, generate a one-hour catalogue credential in
 For the two-item development pilot, verify `ANU03_1` and `ORD002_1` in the Cosmetics.lk location. Cosmo's authenticated Product Items response supplies the SKU, item ID, vendor, variant and photo. Cosmo's authenticated OSF Profiles response includes the OGF amount for a SKU. Preserve a Standard Selling amount and a promotional amount as independent fields when the source identifies both. Collect GCC from the corresponding price-list record when available. The two catalogue items can be submitted without any OSF reorder or requirement data.
 
 The migration adds empty catalogue product and supplier grant tables. Existing OSF and purchasing records keep their current workflow. Existing procurement brand selections need explicit Admin catalogue approval before granting access to standing catalogue products. Applying the migration, deploying Portal and sending the first real snapshot require separate approval.
+
+### Automatic sync design
+
+**Cosmo is the only catalogue source for Portal.** Shopify supplies Cosmo with product/variant mapping, images and compare-at prices. ERP1 and ERP2 supply Cosmo with mapped items and price-list data (Standard Selling, OGF, GCC). Cosmo owns company, brand and location mapping and keeps each price field explicit. Portal does not connect to Shopify or ERPNext for catalogue data.
+
+A dedicated company-bound Cosmo publisher should send authenticated catalogue batches to Portal. First load the catalogue, then send changes to items, photos and prices from Cosmo’s source records. A resumed run should use a durable checkpoint and preserve the original timestamps when retrying. Use a periodic reconciliation to find missed changes. Handle source deactivation explicitly and preserve purchasing history, supplier brand grants and supplier price revisions. Track last successful sync and unresolved SKU conflicts on Integrations (Cosmo catalogue status).
+
+Cosmo’s Shopify webhook and ERP sync handlers exist in Cosmo source. Verify their hosted configuration and refresh cadence in Cosmo before enabling automated Portal sync. The existing Portal catalogue receiver, one-time Cosmo export and Portal status page are available. The unattended Cosmo sender, upstream freshness checks and scheduling are still pending. Live Cosmo credentials, scheduled execution and hosted rollout require approval.

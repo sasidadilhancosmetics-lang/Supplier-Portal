@@ -68,8 +68,13 @@ Preserve these; do not weaken them in new work:
 
 - Never trust client `supplierId` / `companyId`. Cross-supplier → `NOT_FOUND`.
 
+### External boundary
+
+Portal’s only live external system is **Cosmo OS**. Shopify and ERP1/ERP2 sync into Cosmo; Portal does not call those providers for catalogue, photos, prices, OSF, stock snapshots, or purchase history. Continue Cosmo contracts only (`cosmo-company-catalogue.v1`, `cosmo-osf-push.v1`, `cosmo-product-media.v1`, `cosmo-purchase-history.v1`). Admin ERPNext/Shopify mock settings are not product work.
+
 ### Still out of scope unless explicitly approved
 
+- Direct Portal ERPNext or Shopify provider integrations
 - ERP stock posting / Cosmo ERP write-back beyond current ingest contracts
 - Performance penalties / auto-scoring enforcement
 - Auto-reallocation after cancel
