@@ -7,7 +7,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
 import { config } from "dotenv";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { COSMO_OSF_CONTRACT_VERSION } from "./constants";
 import { hashIntegrationToken, integrationTokenPrefix } from "./crypto";
@@ -26,7 +26,8 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
   let Prisma: typeof import("@/generated/prisma/client").Prisma;
   let ingestCosmoOsfRequirementImport: typeof import("./ingest").ingestCosmoOsfRequirementImport;
 
-  const tag = `c1_${Date.now().toString(36)}`;
+  // A recorded run tag lets the approved harness verify fixture-only cleanup.
+  const tag = process.env.OSF_INGEST_TEST_TAG ?? `c1_${Date.now().toString(36)}`;
   const ids = {
     company: `${tag}_co`,
     companyOther: `${tag}_co2`,
@@ -800,7 +801,7 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
     ).toBe(1);
   }, 60_000);
 
-  it("rolls back the whole import when the transaction cannot complete", async () => {
+  it("rejects a conflicting existing import without adding lines or drafts", async () => {
     const key = `key-rollback-${tag}`;
     const body = payload({
       key,
@@ -858,6 +859,36 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
 
     // Cleanup seed so afterAll can delete by company imports list
     await prisma.osfImport.delete({ where: { id: `${tag}_seed_imp` } });
+  }, 60_000);
+
+  it("rolls back new references, drafts, lines and audit after a late transaction failure", async () => {
+    const audit = await import("./audit");
+    const originalAudit = audit.writeCosmoIntegrationAudit;
+    const counts = async () => Promise.all([
+      prisma.brand.count({ where: { companyId: ids.company } }),
+      prisma.product.count({ where: { companyId: ids.company } }),
+      prisma.osfImport.count({ where: { companyId: ids.company } }),
+      prisma.osfImportLine.count({ where: { companyId: ids.company } }),
+      prisma.requirement.count({ where: { companyId: ids.company } }),
+      prisma.requirementItem.count({ where: { requirement: { companyId: ids.company } } }),
+      prisma.auditLog.count({ where: { afterJson: { path: ["integrationCredentialId"], equals: ids.cred } } }),
+    ]);
+    const before = await counts();
+    const credentialBefore = await prisma.integrationCredential.findUniqueOrThrow({ where: { id: ids.cred }, select: { lastUsedAt: true } });
+    const spy = vi.spyOn(audit, "writeCosmoIntegrationAudit").mockImplementation(async (args) => {
+      if (args.entityType === "OsfImport") throw new Error("Synthetic late import failure");
+      return originalAudit(args);
+    });
+    try {
+      await expect(ingest({ token: tokenActive, body: payload({
+        key: `key-late-rollback-${tag}`,
+        items: [{ lineKey: "ROLLBACK", sku: `${tag}-ROLLBACK`, brandName: `Rollback ${tag}`, qty: 2 }],
+      }) })).rejects.toThrow("Synthetic late import failure");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await counts()).toEqual(before);
+    expect(await prisma.integrationCredential.findUniqueOrThrow({ where: { id: ids.cred }, select: { lastUsedAt: true } })).toEqual(credentialBefore);
   }, 60_000);
 
   it("persists optional requestSuggestions with mapping and no side effects (F2A)", async () => {
@@ -996,9 +1027,6 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
       select: { id: true, status: true, version: true },
     });
     expect(protectedAfter).toEqual(protectedBefore);
-    if (protectedAfter[0]) {
-      expect(protectedAfter[0].status).toBe("CONFIRMED");
-    }
 
     // Same-key replay: no duplicate suggestions; staff-style qty edit preserved
     await prisma.osfImportLine.update({

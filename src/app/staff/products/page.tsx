@@ -2,11 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { createBrandAction } from "@/app/staff/products/actions";
-import { CreateBrandForm } from "@/components/staff/create-brand-form";
+import { ProductPhoto } from "@/components/staff/product-photo";
 import { ProductMasterBadge } from "@/components/staff/product-status-badge";
 import { buttonVariants } from "@/components/ui/button";
-import { listBrandsForCompany } from "@/lib/brands/queries";
+import { rethrowPageAuthError } from "@/lib/auth/page";
 import { isProductDomainError } from "@/lib/products/errors";
 import { listProducts } from "@/lib/products/queries";
 import { cn } from "@/lib/utils";
@@ -34,15 +33,12 @@ async function ProductList({
 }) {
   const params = await searchParams;
   let result: Awaited<ReturnType<typeof listProducts>> | null = null;
-  let brands: { id: string; name: string }[] = [];
   let errorMessage: string | null = null;
 
   try {
-    [result, brands] = await Promise.all([
-      listProducts(params),
-      listBrandsForCompany(),
-    ]);
+    result = await listProducts(params);
   } catch (error) {
+    rethrowPageAuthError(error);
     errorMessage = isProductDomainError(error)
       ? error.message
       : "Unable to load products.";
@@ -61,14 +57,10 @@ async function ProductList({
 
   return (
     <div className="flex flex-col gap-6">
-      {brands.length === 0 ? (
-        <CreateBrandForm action={createBrandAction} />
-      ) : null}
-
       <form
         method="get"
         action="/staff/products"
-        className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[1fr_auto_auto_auto]"
+        className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto_auto] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto_auto]"
       >
         <input type="hidden" name="page" value="1" />
         <label className="flex flex-col gap-1.5">
@@ -85,10 +77,11 @@ async function ProductList({
           <select
             name="brandId"
             defaultValue={result.brandId ?? ""}
-            className="min-h-11 rounded-lg border border-border bg-background px-3 text-sm"
+            disabled={result.brands.length === 0}
+            className="min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-60"
           >
-            <option value="">All</option>
-            {brands.map((brand) => (
+            <option value="">{result.brands.length ? "All brands" : "No product brands yet"}</option>
+            {result.brands.map((brand) => (
               <option key={brand.id} value={brand.id}>
                 {brand.name}
               </option>
@@ -119,7 +112,9 @@ async function ProductList({
 
       {result.items.length === 0 ? (
         <div className="rounded-lg border bg-muted px-4 py-6 text-sm">
-          No products match. Product references arrive through Cosmo OSF imports.
+          {result.brands.length
+            ? "No products match these filters."
+            : "No products yet. Brands and products appear after a Cosmo OSF import."}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border">
@@ -138,17 +133,22 @@ async function ProductList({
               {result.items.map((product) => (
                 <tr key={product.id} className="border-b last:border-0">
                   <td className="px-3 py-3">
-                    <Link
-                      href={`/staff/products/${product.id}`}
-                      className="font-medium underline-offset-4 hover:underline"
-                    >
-                      {product.name}
-                    </Link>
-                    {!product.isActive ? (
-                      <span className="ml-2 text-muted-foreground">
-                        (inactive)
-                      </span>
-                    ) : null}
+                    <div className="flex items-center gap-3">
+                      <ProductPhoto url={product.photo?.url} />
+                      <div className="min-w-28 [overflow-wrap:anywhere]">
+                        <Link
+                          href={`/staff/products/${product.id}`}
+                          className="font-medium underline-offset-4 hover:underline"
+                        >
+                          {product.name}
+                        </Link>
+                        {!product.isActive ? (
+                          <span className="ml-2 text-muted-foreground">
+                            (inactive)
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
                   </td>
                   <td className="px-3 py-3 text-muted-foreground">
                     {product.brand.name}
@@ -224,7 +224,7 @@ export default function ProductsPage({ searchParams }: PageProps) {
         <div className="flex max-w-2xl flex-col gap-2">
           <h1 className="text-3xl font-semibold tracking-tight">Products</h1>
           <p className="text-base leading-7 text-muted-foreground">
-            Product references arrive from Cosmo OSF imports. Review an import
+            Brands and products come from Cosmo OSF imports. Review an import
             before confirming it for supplier access.
           </p>
         </div>

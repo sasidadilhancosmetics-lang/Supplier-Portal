@@ -41,6 +41,8 @@ export async function refreshCataloguePhotoAction(_: State, form: FormData): Pro
   }
   const result = await refreshCataloguePhoto(productId.data, candidate?.data);
   revalidatePath("/admin/suppliers/[id]", "page");
+  revalidatePath("/staff/products");
+  revalidatePath(`/staff/products/${encodeURIComponent(productId.data)}`);
   revalidatePath("/supplier/catalogue", "layout");
   return {
     error: result.outcome !== "APPROVED",
@@ -65,6 +67,8 @@ export async function refreshCataloguePhotoBatchAction(_: State, form: FormData)
   }
   const { results, next } = await refreshCataloguePhotoBatch(after.data);
   revalidatePath("/admin/suppliers/[id]", "page");
+  revalidatePath("/staff/products");
+  revalidatePath("/staff/products/[id]", "page");
   revalidatePath("/supplier/catalogue", "layout");
   if (results.some(({ outcome }) => outcome === "UNCONFIGURED")) {
     return { message: "Photo enrichment is not configured.", error: true };

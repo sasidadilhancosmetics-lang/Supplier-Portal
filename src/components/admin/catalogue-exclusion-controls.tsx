@@ -9,7 +9,6 @@ export function CatalogueExclusionControls({ supplierId, productId, hidden, need
   supplierId: string; productId: string; hidden: boolean; needsReview: boolean;
 }) {
   const [state, update, saving] = useActionState(updateCatalogueExclusionAction, {});
-  const [photoState, refreshPhoto, refreshing] = useActionState(refreshCataloguePhotoAction, {});
   return (
     <div className="w-full space-y-2 sm:w-auto">
       <form action={update}>
@@ -21,7 +20,18 @@ export function CatalogueExclusionControls({ supplierId, productId, hidden, need
         </Button>
         {state.message ? <p role={state.error ? "alert" : "status"} className="text-sm">{state.message}</p> : null}
       </form>
-      <form action={refreshPhoto} className="flex flex-wrap items-end gap-2">
+      <CataloguePhotoControl productId={productId} needsReview={needsReview} />
+    </div>
+  );
+}
+
+export function CataloguePhotoControl({ productId, needsReview }: {
+  productId: string; needsReview: boolean;
+}) {
+  const [photoState, refreshPhoto, refreshing] = useActionState(refreshCataloguePhotoAction, {});
+  return (
+    <div className="space-y-2">
+      <form action={refreshPhoto} aria-busy={refreshing} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="productId" value={productId} />
         <Button type="submit" variant="outline" disabled={refreshing} className="min-h-11">
           {refreshing ? "Refreshing…" : needsReview ? "Check photo candidates" : "Refresh photo"}

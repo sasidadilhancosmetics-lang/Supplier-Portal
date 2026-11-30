@@ -6,7 +6,7 @@ The existing authenticated importer provisions OSF-owned brand/product reference
 
 The fixture [osf-product-import.example.json](fixtures/osf-product-import.example.json) contains one synthetic vendor/brand and two synthetic SKUs with quantities 2 and 3. Its source company is deliberately synthetic; it must match a separately approved development test credential binding. It contains no bearer token or production records.
 
-Route tests mock the ingest service. Provisioning, mapping, payload validation, replay and permission tests exercise their respective services with synthetic dependencies. These checks do not establish database-backed or hosted acceptance. The existing PostgreSQL ingest regression suite must pass on an explicitly authorized test target before live OSF acceptance; it remains pending. Local PostgreSQL authentication remains parked.
+Route tests mock the ingest service. Provisioning, mapping, payload validation, replay and permission tests exercise their respective services with synthetic dependencies. These checks do not establish database-backed or hosted acceptance. The PostgreSQL ingest suite passed 12/12 tests on 28 November on the explicitly authorized Neon development branch using recorded synthetic fixture companies. It covers authentication/company binding, automatic references/Drafts, replay/conflict, concurrent duplicates, suggestions and a real late-failure rollback. Fixture cleanup and existing-data/migration/constraint preservation passed. The earlier failing run exposed a stale test assumption about an existing PO status; application behavior was unchanged. Local PostgreSQL authentication remains parked.
 
 ## Existing endpoint
 

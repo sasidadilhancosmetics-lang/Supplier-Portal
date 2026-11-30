@@ -3,15 +3,30 @@ import "server-only";
 import type {
   ProductMasterStatus,
   ProductPriorityStatus,
+  ProductCatalogueMedia,
 } from "@/generated/prisma/client";
 import { Prisma } from "@/generated/prisma/client";
 
 import { requireStaffPermission } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
+import { catalogueImageUrl } from "@/lib/supplier/catalogue-image";
 
 import { PRODUCT_PAGE_SIZE } from "./constants";
 import { ProductDomainError } from "./errors";
 import { productListQuerySchema } from "./schema";
+
+const cataloguePhoto = {
+  select: { status: true, mappedSku: true, imageUrl: true, imageAlt: true },
+} as const;
+
+type CataloguePhotoFields = Pick<ProductCatalogueMedia, keyof typeof cataloguePhoto.select>;
+type ProductPhoto = { url: string; alt: string | null };
+
+function approvedPhoto(sku: string | null, media: CataloguePhotoFields | null): ProductPhoto | null {
+  if (!sku || media?.status !== "APPROVED" || media.mappedSku !== sku) return null;
+  const url = catalogueImageUrl(media.imageUrl);
+  return url ? { url, alt: media.imageAlt } : null;
+}
 
 export type ProductListItem = {
   id: string;
@@ -25,6 +40,7 @@ export type ProductListItem = {
   isActive: boolean;
   brand: { id: string; name: string };
   createdAt: Date;
+  photo: ProductPhoto | null;
 };
 
 export async function listProducts(rawQuery: {
@@ -54,7 +70,7 @@ export async function listProducts(rawQuery: {
     ];
   }
 
-  const [total, rows] = await prisma.$transaction([
+  const [total, rows, brands] = await prisma.$transaction([
     prisma.product.count({ where }),
     prisma.product.findMany({
       where,
@@ -63,7 +79,13 @@ export async function listProducts(rawQuery: {
       take: PRODUCT_PAGE_SIZE,
       include: {
         brand: { select: { id: true, name: true } },
+        catalogueMedia: cataloguePhoto,
       },
+    }),
+    prisma.brand.findMany({
+      where: { companyId: user.companyId, products: { some: { companyId: user.companyId } } },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
     }),
   ]);
 
@@ -79,10 +101,12 @@ export async function listProducts(rawQuery: {
     isActive: row.isActive,
     brand: row.brand,
     createdAt: row.createdAt,
+    photo: approvedPhoto(row.sku, row.catalogueMedia),
   }));
 
   return {
     items,
+    brands,
     total,
     page,
     pageSize: PRODUCT_PAGE_SIZE,
@@ -97,10 +121,19 @@ export async function getProduct(productId: string) {
   const user = await requireStaffPermission("MANAGE_PRODUCTS");
   const product = await prisma.product.findFirst({
     where: { id: productId, companyId: user.companyId },
-    include: { brand: { select: { id: true, name: true } } },
+    include: {
+      brand: { select: { id: true, name: true } },
+      catalogueMedia: cataloguePhoto,
+    },
   });
   if (!product) {
     throw new ProductDomainError("NOT_FOUND", "Product not found.");
   }
-  return product;
+  const { catalogueMedia, ...details } = product;
+  return {
+    ...details,
+    photo: approvedPhoto(product.sku, catalogueMedia),
+    photoNeedsReview: catalogueMedia?.status === "NEEDS_REVIEW" && catalogueMedia.mappedSku === product.sku,
+    canRefreshPhoto: user.role === "ADMIN",
+  };
 }

@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { updateProductAction } from "@/app/staff/products/actions";
+import { CataloguePhotoControl } from "@/components/admin/catalogue-exclusion-controls";
 import { ProductForm } from "@/components/staff/product-form";
+import { ProductPhoto } from "@/components/staff/product-photo";
 import { ProductMasterBadge } from "@/components/staff/product-status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { listBrandsForCompany } from "@/lib/brands/queries";
@@ -69,6 +71,24 @@ export default async function ProductDetailPage({ params }: PageProps) {
           Back
         </Link>
       </div>
+
+      <section aria-labelledby="product-photo-heading" className="flex flex-col items-start gap-4 rounded-lg border p-4 sm:flex-row">
+        <ProductPhoto url={product.photo?.url} alt={product.photo?.alt || product.name} large />
+        <div className="space-y-2">
+          <h2 id="product-photo-heading" className="font-medium">Product photo</h2>
+          <p className="text-sm text-muted-foreground">
+            Photos come from the Shopify product mapping stored in Cosmo.
+          </p>
+          {product.canRefreshPhoto ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Refresh is available for products in the latest confirmed OSF import.
+              </p>
+              <CataloguePhotoControl productId={product.id} needsReview={product.photoNeedsReview} />
+            </>
+          ) : null}
+        </div>
+      </section>
 
       <ProductForm
         action={updateProductAction}

@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 
 import { isAuthorizationError } from "@/lib/auth/errors";
-import { createBrandForCompany } from "@/lib/brands/queries";
 import {
   isProductDomainError,
   productErrorMessage,
@@ -43,23 +42,6 @@ export async function updateProductAction(
     });
     revalidatePath("/staff/products");
     revalidatePath(`/staff/products/${productId}`);
-    return { ok: true };
-  } catch (error) {
-    return toError(error);
-  }
-}
-
-export async function createBrandAction(
-  _prev: ActionResult | undefined,
-  formData: FormData,
-): Promise<ActionResult> {
-  try {
-    await createBrandForCompany({
-      name: String(formData.get("name") ?? ""),
-    });
-    revalidatePath("/staff/products");
-    revalidatePath("/staff/products/new");
-    revalidatePath("/staff/requirements");
     return { ok: true };
   } catch (error) {
     return toError(error);
