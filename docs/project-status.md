@@ -20,6 +20,8 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- OSF-first Cosmo connection (30 November, local): durable credential no longer asks for a Cosmo company ID. Binding is Portal-scoped with `cosmoCompanyId=*` so Cosmo may push OSF/catalogue from all Cosmetics.lk companies; OSF remains item source of truth. Integrations copy updated.
+
 - OSF-driven Portal ordering implemented locally (30 November): docs (`osf-portal-board.md`), `OsfWorkingItem` + `CosmoSyncState` + `Supplier.cosmoSupplierCode` schema/migration prepared (not applied), durable credential + `cosmo-osf-working-set.v1` ingest route, Staff `/staff/osf` board with filters/allocate/send request, catalogue price default on availability, Integrations sync-first UI. Cosmo publisher design note in cosmo-os docs. Hosted migration, durable credential issue, and Cosmo schedule remain gated.
 
 - Cosmo-driven brand catalogue control (30 November): owner reports migration `20261130160000_catalogue_admin_stock` applied on development, then commit/push/deploy of catalogue work to main (`be0d9ae` on origin/main). Manual catalogue credential path demoted to fallback under OSF board-first model.

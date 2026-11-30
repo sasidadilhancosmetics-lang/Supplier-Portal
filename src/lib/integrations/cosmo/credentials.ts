@@ -7,6 +7,9 @@ import { prisma } from "@/lib/db";
 import { hashIntegrationToken } from "./crypto";
 import { CosmoIngestError } from "./errors";
 
+/** Credential accepts any Cosmo company in the payload (OSF-first / multi-company Cosmetics.lk). */
+export const COSMO_COMPANY_ANY = "*";
+
 export type AuthenticatedIntegrationCredential = {
   id: string;
   companyId: string;
@@ -86,11 +89,15 @@ export async function authenticateIntegrationCredential(args: {
   };
 }
 
-/** Body cosmoCompanyId must match the credential binding. Never trust for writes. */
+/**
+ * Body cosmoCompanyId must match the credential binding, unless the credential
+ * is OSF-first org-wide (`COSMO_COMPANY_ANY`). Never trust body for Portal companyId.
+ */
 export function assertCosmoCompanyBinding(
   credential: AuthenticatedIntegrationCredential,
   bodyCosmoCompanyId: string,
 ) {
+  if (credential.cosmoCompanyId === COSMO_COMPANY_ANY) return;
   if (credential.cosmoCompanyId !== bodyCosmoCompanyId) {
     throw new CosmoIngestError(
       "COMPANY_MISMATCH",

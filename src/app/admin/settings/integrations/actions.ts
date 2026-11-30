@@ -55,7 +55,6 @@ export async function createDurableCredentialAction(
 ): Promise<DurableCredentialState> {
   try {
     const result = await createDurableCosmoCredential({
-      cosmoCompanyId: form.get("cosmoCompanyId"),
       purpose: form.get("purpose"),
     });
     if (result.status === "CREATED") {
@@ -64,9 +63,9 @@ export async function createDurableCredentialAction(
     }
     return {
       error: {
-        INVALID: "Enter a valid Cosmo company ID and purpose.",
+        INVALID: "Choose what to sync.",
         UNAVAILABLE: "The company is unavailable.",
-        ACTIVE_EXISTS: "An active durable credential already exists for this Cosmo company and purpose. Revoke it before creating another.",
+        ACTIVE_EXISTS: "An active durable credential already exists for this sync type. Revoke it before creating another.",
       }[result.status],
     };
   } catch (error) {

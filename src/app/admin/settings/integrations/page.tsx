@@ -29,7 +29,7 @@ export default async function IntegrationsPage() {
         <p className="text-sm text-muted-foreground">Settings</p>
         <h1 className="text-3xl font-semibold tracking-tight">Integrations</h1>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Cosmo OS is Portal&apos;s only live external system. Prefer durable Cosmo push sync for the OSF board and catalogue. Shopify and ERP sync stay in Cosmo.
+          Cosmo OS is Portal&apos;s only live external system. OSF is the source of truth for items — connect Cosmo once without picking a Cosmo company. Shopify and ERP sync stay in Cosmo.
         </p>
       </header>
 
@@ -37,7 +37,8 @@ export default async function IntegrationsPage() {
         <div className="space-y-1">
           <h2 id="sync-heading" className="text-lg font-medium">Cosmo sync status</h2>
           <p className="text-sm text-muted-foreground">
-            Always-on Cosmo → Portal updates. Hosted Cosmo publisher scheduling still needs separate approval.
+            Always-on Cosmo → Portal updates for all Cosmetics.lk Cosmo companies into this Portal.
+            Hosted Cosmo publisher scheduling still needs separate approval.
           </p>
         </div>
         <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
