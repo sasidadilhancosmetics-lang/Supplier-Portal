@@ -3,12 +3,14 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 
 import { createId } from "@/lib/id";
+import { catalogueImageUrl } from "@/lib/supplier/catalogue-image";
 
 import type { MappedLine } from "./mapping";
 import type { CosmoOsfItem } from "./schema";
 
 const PURPOSE = "OSF_WORKING_SET";
 const UPDATE_CHUNK = 40;
+const PUSH_PHOTO_SOURCE = "cosmo-osf-push";
 
 function decimalText(value: number | string | null | undefined): string | null {
   if (value == null) return null;
@@ -149,6 +151,54 @@ export async function syncOsfBoardFromOsfPush(
           },
         }),
       ),
+    );
+  }
+
+  const photos: Array<{ productId: string; sku: string; imageUrl: string }> = [];
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index]!;
+    const productId = mapped[index]?.productId;
+    const safeUrl = catalogueImageUrl(item.imageUrl ?? null);
+    if (!productId || !safeUrl) continue;
+    photos.push({ productId, sku: item.sku, imageUrl: safeUrl });
+  }
+  for (const batch of chunk(photos, UPDATE_CHUNK)) {
+    await Promise.all(
+      batch.map(async (photo) => {
+        let storeHostname = "cdn.shopify.com";
+        try {
+          storeHostname = new URL(photo.imageUrl).hostname;
+        } catch {
+          return;
+        }
+        await tx.productCatalogueMedia.upsert({
+          where: {
+            companyId_productId: { companyId, productId: photo.productId },
+          },
+          create: {
+            companyId,
+            productId: photo.productId,
+            sourceCompanyId: companyId,
+            sourceLocationId: PUSH_PHOTO_SOURCE,
+            storeHostname,
+            mappedSku: photo.sku,
+            imageUrl: photo.imageUrl,
+            status: "APPROVED",
+            sourceUpdatedAt,
+            lastSuccessfulRefreshAt: new Date(),
+          },
+          update: {
+            sourceLocationId: PUSH_PHOTO_SOURCE,
+            storeHostname,
+            mappedSku: photo.sku,
+            imageUrl: photo.imageUrl,
+            status: "APPROVED",
+            sourceUpdatedAt,
+            lastSuccessfulRefreshAt: new Date(),
+            refreshFailedAt: null,
+          },
+        });
+      }),
     );
   }
 

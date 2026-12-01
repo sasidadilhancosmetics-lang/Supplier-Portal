@@ -20,6 +20,8 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- Cosmo Send 641 lines / Portal board stuck at 81 (1 December): Draft `OsfImport` landed, but `after(() => { void refresh… })` did not await board sync so `OsfWorkingItem` never filled and `ProductCatalogueMedia` stayed empty (Send had no imageUrl). Fixed `after(async () => await …)`, board sync outside interactive txn, optional `imageUrl` on push + media upsert. Development board backfilled to 648 from latest import. Redeploy Portal + Cosmo; re-Send for photos.
+
 - Cosmo Send “Database timed out or was busy during OSF ingest” (1 December): full Main OSF (~600+ lines) exceeded the 60s interactive txn while provisioning products one-by-one. Portal now batches brand/product createMany + chunked name updates and raises ingest txn timeout to 120s; Cosmo client abort raised to 180s; Generate hub copy clarifies Send is push-only. Deploy Portal then Cosmo, then retry Send.
 
 - Cosmo Send “Unexpected ingest failure” (1 December): Portal `poolQueryViaFetch` broke Prisma interactive `$transaction` used by OSF ingest. Reverted to WebSocket pool sessions; map txn/pool Prisma codes to retryable TEMPORARY_UNAVAILABLE. Deploy Portal, then retry Send.

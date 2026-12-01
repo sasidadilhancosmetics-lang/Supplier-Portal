@@ -53,26 +53,26 @@ export async function refreshOsfBoardBestEffort(
   args: OsfBoardRefreshJob,
 ): Promise<void> {
   try {
-    await prisma.$transaction(async (tx) => {
-      let mapped = args.mapped;
-      if (!mapped) {
-        const lookups = await loadMappingLookups(tx, {
-          companyId: args.companyId,
-          items: args.items,
-        });
-        mapped = mapInboundLines({
-          items: args.items,
-          brandsByName: lookups.brandsByName,
-          productsBySku: lookups.productsBySku,
-        });
-      }
-      await syncOsfBoardFromOsfPush(tx, {
+    // Run outside an interactive $transaction: after() often loses Neon WS sessions
+    // once the HTTP response is sent, which left the board stuck at old row counts.
+    let mapped = args.mapped;
+    if (!mapped) {
+      const lookups = await loadMappingLookups(prisma, {
         companyId: args.companyId,
         items: args.items,
-        mapped,
-        sourceUpdatedAt: args.sourceUpdatedAt,
       });
-    }, { maxWait: 15_000, timeout: 120_000 });
+      mapped = mapInboundLines({
+        items: args.items,
+        brandsByName: lookups.brandsByName,
+        productsBySku: lookups.productsBySku,
+      });
+    }
+    await syncOsfBoardFromOsfPush(prisma, {
+      companyId: args.companyId,
+      items: args.items,
+      mapped,
+      sourceUpdatedAt: args.sourceUpdatedAt,
+    });
   } catch (boardError) {
     console.error("osf_board_sync_after_push_failed", {
       event: "osf_board_sync_after_push_failed",

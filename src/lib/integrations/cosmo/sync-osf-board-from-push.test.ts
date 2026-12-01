@@ -1,21 +1,33 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/id", () => ({ createId: vi.fn(() => "generated") }));
+
 import { syncOsfBoardFromOsfPush } from "./sync-osf-board-from-push";
 
-const tx = {
-  osfWorkingItem: { findUnique: vi.fn(), upsert: vi.fn() },
-  cosmoSyncState: { upsert: vi.fn() },
-};
-
-beforeEach(() => {
-  vi.resetAllMocks();
-  tx.osfWorkingItem.findUnique.mockResolvedValue(null);
-  tx.osfWorkingItem.upsert.mockResolvedValue({});
-  tx.cosmoSyncState.upsert.mockResolvedValue({});
-});
+function client() {
+  return {
+    osfWorkingItem: {
+      findMany: vi.fn(),
+      createMany: vi.fn(),
+      update: vi.fn(),
+    },
+    productCatalogueMedia: { upsert: vi.fn() },
+    cosmoSyncState: { upsert: vi.fn() },
+  };
+}
 
 describe("syncOsfBoardFromOsfPush", () => {
-  it("upserts board rows from the existing OSF push payload", async () => {
+  const tx = client();
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    tx.osfWorkingItem.findMany.mockResolvedValue([]);
+    tx.osfWorkingItem.createMany.mockResolvedValue({ count: 0 });
+    tx.cosmoSyncState.upsert.mockResolvedValue({});
+    tx.productCatalogueMedia.upsert.mockResolvedValue({});
+  });
+
+  it("creates board rows from the OSF push payload", async () => {
     const sentAt = new Date("2026-11-30T12:00:00.000Z");
     const updated = await syncOsfBoardFromOsfPush(tx as never, {
       companyId: "portal",
@@ -29,6 +41,7 @@ describe("syncOsfBoardFromOsfPush", () => {
         priorities: { erp1: "High", erp2: null },
         quantity: { totalOrderQty: 107 },
         snapshot: { totalStock: 40, totalRop: 200 },
+        imageUrl: "https://cdn.shopify.com/photo.png",
       }],
       mapped: [{
         sourceIndex: 0,
@@ -48,26 +61,39 @@ describe("syncOsfBoardFromOsfPush", () => {
     });
 
     expect(updated).toBe(1);
-    expect(tx.osfWorkingItem.upsert).toHaveBeenCalledWith(expect.objectContaining({
-      create: expect.objectContaining({
-        sku: "ANU03_1",
-        reorderQty: "107",
-        stockOnHand: "40",
-        rop: "200",
-        brandId: "brand",
-        productId: "product",
-        sourceUpdatedAt: sentAt,
+    expect(tx.osfWorkingItem.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          sku: "ANU03_1",
+          reorderQty: "107",
+          stockOnHand: "40",
+          rop: "200",
+          brandId: "brand",
+          productId: "product",
+          sourceUpdatedAt: sentAt,
+        }),
+      ],
+    });
+    expect(tx.productCatalogueMedia.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          productId: "product",
+          imageUrl: "https://cdn.shopify.com/photo.png",
+          status: "APPROVED",
+        }),
       }),
-    }));
+    );
     expect(tx.cosmoSyncState.upsert).toHaveBeenCalledWith(expect.objectContaining({
       where: { companyId_purpose: { companyId: "portal", purpose: "OSF_WORKING_SET" } },
     }));
   });
 
   it("skips older snapshots", async () => {
-    tx.osfWorkingItem.findUnique.mockResolvedValue({
+    tx.osfWorkingItem.findMany.mockResolvedValue([{
+      id: "existing",
+      sku: "A",
       sourceUpdatedAt: new Date("2026-12-01T00:00:00.000Z"),
-    });
+    }]);
     const updated = await syncOsfBoardFromOsfPush(tx as never, {
       companyId: "portal",
       sourceUpdatedAt: new Date("2026-11-30T12:00:00.000Z"),
@@ -96,6 +122,7 @@ describe("syncOsfBoardFromOsfPush", () => {
       }],
     });
     expect(updated).toBe(0);
-    expect(tx.osfWorkingItem.upsert).not.toHaveBeenCalled();
+    expect(tx.osfWorkingItem.createMany).not.toHaveBeenCalled();
+    expect(tx.osfWorkingItem.update).not.toHaveBeenCalled();
   });
 });

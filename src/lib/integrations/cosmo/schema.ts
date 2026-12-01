@@ -98,6 +98,13 @@ export const cosmoOsfItemSchema = z.object({
     totalOrderQty: totalOrderQtySchema,
   }),
   snapshot: osfStockSnapshotSchema.optional(),
+  /** Optional Shopify CDN product image from Cosmo ProductItem (board photos). */
+  imageUrl: z
+    .string()
+    .trim()
+    .max(2000)
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : undefined)),
   hints: z
     .object({
       latestSupplierName: optionalTrimmed,
@@ -246,6 +253,7 @@ export function canonicalOsfPushPayload(
             ...(item.snapshot.columns ? { columns: item.snapshot.columns } : {}),
           }
         : null,
+      imageUrl: item.imageUrl ?? null,
       hints: item.hints
         ? { latestSupplierName: item.hints.latestSupplierName ?? null }
         : null,

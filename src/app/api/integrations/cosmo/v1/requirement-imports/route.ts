@@ -35,8 +35,10 @@ export async function POST(request: Request) {
 
     if (result.boardRefresh) {
       const job = result.boardRefresh;
-      after(() => {
-        void refreshOsfBoardBestEffort(job);
+      // Must await inside after() or Vercel ends the isolate before board upserts finish
+      // (Send 201 with 641 lines while OsfWorkingItem stayed at 81).
+      after(async () => {
+        await refreshOsfBoardBestEffort(job);
       });
     }
 
