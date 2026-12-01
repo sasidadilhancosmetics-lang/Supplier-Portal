@@ -36,9 +36,13 @@ async function Board({
     model = await listOsfBoard(params);
   } catch (error) {
     rethrowPageAuthError(error);
+    console.error("osf_board_page_load_failed", {
+      event: "osf_board_page_load_failed",
+      type: error instanceof Error ? error.name : "unknown",
+    });
     return (
       <p role="alert" className="text-sm text-destructive">
-        Unable to load the OSF board.
+        Unable to load the OSF board. Try Reload, or open OSF Imports.
       </p>
     );
   }

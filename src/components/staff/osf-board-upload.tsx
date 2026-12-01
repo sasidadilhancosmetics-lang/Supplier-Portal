@@ -1,25 +1,58 @@
 "use client";
 
-import { useActionState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition, type FormEvent } from "react";
 
-import {
-  importOsfXlsxAction,
-  type OsfXlsxImportState,
-} from "@/app/staff/osf/upload-actions";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+type UploadResult = {
+  ok?: boolean;
+  error?: string;
+  updated?: number;
+  skippedNonPositiveQty?: number;
+  asOfDate?: string | null;
+};
+
+/**
+ * Uploads via /api/staff/osf/upload (Node) — does not import server actions or exceljs.
+ */
 export function OsfBoardUpload() {
-  const [state, action, pending] = useActionState(
-    importOsfXlsxAction,
-    {} as OsfXlsxImportState,
-  );
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<UploadResult | null>(null);
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setError(null);
+    setResult(null);
+    startTransition(async () => {
+      try {
+        const response = await fetch("/api/staff/osf/upload", {
+          method: "POST",
+          body: data,
+        });
+        const json = (await response.json().catch(() => null)) as UploadResult | null;
+        if (!response.ok || !json?.ok) {
+          setError(json?.error ?? `Upload failed (${response.status}).`);
+          return;
+        }
+        setResult(json);
+        form.reset();
+        router.refresh();
+      } catch {
+        setError("Unable to reach the upload endpoint.");
+      }
+    });
+  };
 
   return (
     <form
-      action={action}
+      onSubmit={handleSubmit}
       className="space-y-3 rounded-lg border border-dashed p-4"
-      encType="multipart/form-data"
     >
       <div className="space-y-1">
         <h2 className="font-medium">Upload Cosmo OSF spreadsheet</h2>
@@ -46,15 +79,15 @@ export function OsfBoardUpload() {
       >
         {pending ? "Importing…" : "Import to OSF board"}
       </button>
-      {state.error ? (
-        <p role="alert" className="text-sm text-destructive">{state.error}</p>
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">{error}</p>
       ) : null}
-      {state.ok ? (
+      {result?.ok ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Imported {state.updated} reorder line{state.updated === 1 ? "" : "s"}
-          {state.asOfDate ? ` · as of ${state.asOfDate}` : ""}
-          {state.skippedNonPositiveQty
-            ? ` · skipped ${state.skippedNonPositiveQty} with no order qty`
+          Imported {result.updated} reorder line{result.updated === 1 ? "" : "s"}
+          {result.asOfDate ? ` · as of ${result.asOfDate}` : ""}
+          {result.skippedNonPositiveQty
+            ? ` · skipped ${result.skippedNonPositiveQty} with no order qty`
             : ""}
           . Filter and send requests below.
         </p>

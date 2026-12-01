@@ -20,7 +20,7 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
-- Manual OSF .xlsx → board (1 December, local): Staff `/staff/osf` upload of Cosmo OSF workbook. Owner hosted `/staff/osf` returned server error after deploy — exceljs was pulled into the page action graph. Fix: isolate upload server action, dynamic-import exceljs, `serverExternalPackages: ["exceljs"]`. Redeploy required. Parser unit test previously PASS; smoke parse 495 reorder lines.
+- OSF board empty / page crash (1 December): Neon development has 0 `OsfWorkingItem` rows; Cosmo token never used. Hosted `/staff/osf` still crashed while upload lived in the RSC/action graph with exceljs. Follow-up: upload moved to `POST /api/staff/osf/upload` (Node); board page client form uses fetch only — no server-action/exceljs import on `/staff/osf`. Redeploy Portal required, then upload again.
 
 - Navigation slowness (30 November, local): each staff page hit Auth0 + user lookup + permissions + notification count + lastLogin writes multiple times (header, layout, page). Memoized `getAuthState`, staff permissions, and unread counts per request; lastLogin touch throttled to 15 minutes; Prisma client reused on warm serverless. Auth session tests 23 PASS. Hosted feel still depends on Neon wake after idle and Cosmo/Auth0 latency. Deploy required for effect.
 
