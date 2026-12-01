@@ -1,6 +1,6 @@
 # Supplier Portal and Cosmo OS status
 
-Updated 30 November 2026. Refresh this record after meaningful work. Prior results are evidence from the named run, not a guarantee about a later working tree.
+Updated 1 December 2026. Refresh this record after meaningful work. Prior results are evidence from the named run, not a guarantee about a later working tree.
 
 ## Working agreement
 
@@ -20,7 +20,9 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
-- OSF board empty / page crash (1 December): Neon development has 0 `OsfWorkingItem` rows; Cosmo token never used. Hosted `/staff/osf` still crashed while upload lived in the RSC/action graph with exceljs. Follow-up: upload moved to `POST /api/staff/osf/upload` (Node); board page client form uses fetch only — no server-action/exceljs import on `/staff/osf`. Redeploy Portal required, then upload again.
+- Cosmo OSF send line cap (1 December): Portal `COSMO_OSF_MAX_ITEMS` and Cosmo Generate send guard raised 500 → 2000 so full Main OSF (~646 reorder lines) can push without narrowing filters. Deploy Portal before Cosmo (or together).
+
+- Cosmo Generate workbook → Send to Supplier Portal (1 December, Cosmo local): new button + `POST /api/admin/osf/generate/send-to-portal` pushes reorder-positive lines (filters from Generate) via existing `cosmo-osf-push.v1` / integration token. No supplier allocation required. One-shot only — always-on auto sync remains gated. Deploy Cosmo required. Portal board/upload crash fix still needs Portal redeploy separately.
 
 - Navigation slowness (30 November, local): each staff page hit Auth0 + user lookup + permissions + notification count + lastLogin writes multiple times (header, layout, page). Memoized `getAuthState`, staff permissions, and unread counts per request; lastLogin touch throttled to 15 minutes; Prisma client reused on warm serverless. Auth session tests 23 PASS. Hosted feel still depends on Neon wake after idle and Cosmo/Auth0 latency. Deploy required for effect.
 

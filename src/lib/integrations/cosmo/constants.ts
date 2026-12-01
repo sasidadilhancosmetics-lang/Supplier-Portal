@@ -1,6 +1,7 @@
 export const COSMO_OSF_CONTRACT_VERSION = "cosmo-osf-push.v1" as const;
 
-export const COSMO_OSF_MAX_ITEMS = 500;
+/** Soft cap for one cosmo-osf-push.v1 body (full OSF workbooks often exceed 500). */
+export const COSMO_OSF_MAX_ITEMS = 2000;
 
 /** Bounded max Cosmo availability-request suggestions per push (F2A). */
 export const COSMO_OSF_MAX_REQUEST_SUGGESTIONS = 2000;

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { COSMO_OSF_MAX_REQUEST_SUGGESTIONS } from "./constants";
+import {
+  COSMO_OSF_MAX_ITEMS,
+  COSMO_OSF_MAX_REQUEST_SUGGESTIONS,
+} from "./constants";
 import { CosmoIngestError } from "./errors";
 import {
   assertContractHeaders,
@@ -141,8 +144,8 @@ describe("cosmo-osf-push.v1 schema", () => {
     expect(payload.items[0]!.quantity.totalOrderQty).toBe(0);
   });
 
-  it("rejects more than 500 items", () => {
-    const items = Array.from({ length: 501 }, (_, i) => ({
+  it("rejects more than COSMO_OSF_MAX_ITEMS", () => {
+    const items = Array.from({ length: COSMO_OSF_MAX_ITEMS + 1 }, (_, i) => ({
       lineKey: `L${i}`,
       sku: `S${i}`,
       description: "x",
