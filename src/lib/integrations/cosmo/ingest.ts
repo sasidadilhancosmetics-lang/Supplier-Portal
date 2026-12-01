@@ -553,6 +553,21 @@ export async function ingestCosmoOsfRequirementImport(args: {
       }
       return replayExisting(raced.id);
     }
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      // Interactive txn timeout / connection pool exhaustion on large OSF pushes.
+      if (
+        error.code === "P2028" ||
+        error.code === "P1001" ||
+        error.code === "P1017" ||
+        error.code === "P2024"
+      ) {
+        throw new CosmoIngestError(
+          "TEMPORARY_UNAVAILABLE",
+          "Database timed out or was busy during OSF ingest. Retry the send.",
+          { retryable: true, details: { code: error.code } },
+        );
+      }
+    }
     throw error;
   }
 }

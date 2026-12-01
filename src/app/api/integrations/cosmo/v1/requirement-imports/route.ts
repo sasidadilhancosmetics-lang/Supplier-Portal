@@ -51,13 +51,17 @@ export async function POST(request: Request) {
     const errorType = error instanceof Error && allowedErrorTypes.has(error.name) ? error.name : "UnknownError";
     const code = error != null && typeof error === "object" && "code" in error &&
       typeof error.code === "string" && /^P\d{4}$/.test(error.code) ? error.code : "UNCLASSIFIED";
-    console.error("cosmo osf ingest failed", { errorType, code });
+    const message =
+      error instanceof Error ? error.message.slice(0, 240) : "Unexpected ingest failure.";
+    console.error("cosmo osf ingest failed", { errorType, code, message });
     return NextResponse.json(
       cosmoErrorResponse(
         new CosmoIngestError(
           "TEMPORARY_UNAVAILABLE",
-          "Unexpected ingest failure.",
-          { retryable: true },
+          code !== "UNCLASSIFIED"
+            ? `OSF ingest failed (${code}). Retry the send.`
+            : "Unexpected ingest failure. Retry the send.",
+          { retryable: true, details: { code, errorType } },
         ),
       ),
       { status: 503 },

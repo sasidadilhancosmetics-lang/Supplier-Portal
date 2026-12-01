@@ -20,6 +20,8 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- Cosmo Send “Unexpected ingest failure” (1 December): Portal `poolQueryViaFetch` broke Prisma interactive `$transaction` used by OSF ingest. Reverted to WebSocket pool sessions; map txn/pool Prisma codes to retryable TEMPORARY_UNAVAILABLE. Deploy Portal, then retry Send.
+
 - OSF board photos (1 December): xlsx import parsed Cosmo `Image Src` but never wrote `ProductCatalogueMedia` (table empty → “No photo”). Import now upserts approved Shopify CDN photos. Re-upload OSF .xlsx after deploy to backfill. Cosmo Send still needs catalogue media sync for photos without xlsx.
 
 - OSF spreadsheet upload moved to `/staff/osf-imports` (1 December): board page keeps filters/allocate only; successful import redirects to `/staff/osf`. Deploy Portal required.
