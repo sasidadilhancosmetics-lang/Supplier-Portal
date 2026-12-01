@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Keep Flight headers visible so the proxy can reject background logout.
   skipProxyUrlNormalize: true,
+  // exceljs is Node-heavy; keep it out of the RSC/client bundle graph.
+  serverExternalPackages: ["exceljs"],
   turbopack: {
     rules: {
       "*.css": {

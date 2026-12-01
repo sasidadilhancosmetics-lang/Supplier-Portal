@@ -1,6 +1,6 @@
 import "server-only";
 
-import ExcelJS from "exceljs";
+import type { CellValue, Buffer as ExcelBuffer } from "exceljs";
 
 export type ParsedOsfXlsxRow = {
   sku: string;
@@ -32,7 +32,7 @@ const REQUIRED = [
   "TOTAL ORDER QTY",
 ] as const;
 
-function cellText(value: ExcelJS.CellValue): string {
+function cellText(value: CellValue): string {
   if (value == null) return "";
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
     return String(value).trim();
@@ -42,12 +42,12 @@ function cellText(value: ExcelJS.CellValue): string {
     return value.text.trim();
   }
   if (typeof value === "object" && "result" in value) {
-    return cellText(value.result as ExcelJS.CellValue);
+    return cellText(value.result as CellValue);
   }
   return "";
 }
 
-function cellNumber(value: ExcelJS.CellValue): number | null {
+function cellNumber(value: CellValue): number | null {
   const text = cellText(value);
   if (!text) return null;
   const n = Number(text);
@@ -62,13 +62,15 @@ function decimalString(value: number | null): string | null {
 /**
  * Parse Cosmo OSF workbook (Main + optional Info).
  * Keeps rows with TOTAL ORDER QTY > 0 for the Staff ordering board.
+ * exceljs is loaded only when parsing (not on every OSF board page render).
  */
 export async function parseOsfXlsxBuffer(buffer: ArrayBuffer | Buffer): Promise<ParsedOsfXlsx> {
+  const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
   const data = buffer instanceof ArrayBuffer
     ? Buffer.from(buffer)
     : Buffer.from(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-  await workbook.xlsx.load(data as unknown as ExcelJS.Buffer);
+  await workbook.xlsx.load(data as unknown as ExcelBuffer);
 
   const main = workbook.getWorksheet("Main");
   if (!main) {

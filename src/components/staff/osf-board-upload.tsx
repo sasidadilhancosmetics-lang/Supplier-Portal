@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import {
   importOsfXlsxAction,
   type OsfXlsxImportState,
-} from "@/app/staff/osf/actions";
+} from "@/app/staff/osf/upload-actions";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 

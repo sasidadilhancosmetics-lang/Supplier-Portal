@@ -20,7 +20,7 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
-- Manual OSF .xlsx → board (1 December, local): Staff `/staff/osf` upload of Cosmo OSF workbook (Main sheet). Imports rows with TOTAL ORDER QTY > 0 into `OsfWorkingItem` + Brand/Product links so allocate/send purchasing works without Cosmo Vercel. Priority filter is dropdown (`Top` / `Low` / `Newly added` / `Discontinue`). Smoke parse of owner `OSF-2026-12-01.xlsx`: 495 reorder lines / 2347 skipped zero qty. Parser unit test PASS; exceljs added. Deploy required before hosted upload.
+- Manual OSF .xlsx → board (1 December, local): Staff `/staff/osf` upload of Cosmo OSF workbook. Owner hosted `/staff/osf` returned server error after deploy — exceljs was pulled into the page action graph. Fix: isolate upload server action, dynamic-import exceljs, `serverExternalPackages: ["exceljs"]`. Redeploy required. Parser unit test previously PASS; smoke parse 495 reorder lines.
 
 - Navigation slowness (30 November, local): each staff page hit Auth0 + user lookup + permissions + notification count + lastLogin writes multiple times (header, layout, page). Memoized `getAuthState`, staff permissions, and unread counts per request; lastLogin touch throttled to 15 minutes; Prisma client reused on warm serverless. Auth session tests 23 PASS. Hosted feel still depends on Neon wake after idle and Cosmo/Auth0 latency. Deploy required for effect.
 
