@@ -20,6 +20,8 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- OSF board photos (1 December): xlsx import parsed Cosmo `Image Src` but never wrote `ProductCatalogueMedia` (table empty → “No photo”). Import now upserts approved Shopify CDN photos. Re-upload OSF .xlsx after deploy to backfill. Cosmo Send still needs catalogue media sync for photos without xlsx.
+
 - OSF spreadsheet upload moved to `/staff/osf-imports` (1 December): board page keeps filters/allocate only; successful import redirects to `/staff/osf`. Deploy Portal required.
 
 - Cosmo Send socket close (1 December): Portal ingest returned after board N+1 upserts (~600 lines), Cosmo saw `UND_ERR_SOCKET` / other side closed. Portal now responds after Draft import and runs board refresh via `after()`; board sync batched; route `maxDuration` 300. Cosmo client timeout 120s + one retry. Deploy Portal then Cosmo.

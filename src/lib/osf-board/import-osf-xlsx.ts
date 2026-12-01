@@ -6,11 +6,88 @@ import { requireStaffPermission } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { createId } from "@/lib/id";
 import { lockCompanyCatalogue } from "@/lib/osf-imports/catalogue-lock";
+import { catalogueImageUrl } from "@/lib/supplier/catalogue-image";
 
 import { parseOsfXlsxBuffer, type ParsedOsfXlsxRow } from "./parse-osf-xlsx";
 
 const PURPOSE = "OSF_WORKING_SET";
 const CHUNK = 40;
+const MANUAL_PHOTO_SOURCE = "manual-osf-xlsx";
+
+/**
+ * Persist Cosmo OSF "Image Src" onto ProductCatalogueMedia so the board can show photos.
+ * Does not overwrite an existing APPROVED image from another source.
+ */
+async function upsertOsfImportPhoto(
+  tx: Prisma.TransactionClient,
+  args: {
+    companyId: string;
+    productId: string;
+    sku: string;
+    imageUrl: string | null;
+    sourceUpdatedAt: Date;
+  },
+) {
+  const safeUrl = catalogueImageUrl(args.imageUrl);
+  if (!safeUrl) return;
+
+  let storeHostname = "cdn.shopify.com";
+  try {
+    storeHostname = new URL(safeUrl).hostname;
+  } catch {
+    return;
+  }
+
+  const existing = await tx.productCatalogueMedia.findUnique({
+    where: {
+      companyId_productId: {
+        companyId: args.companyId,
+        productId: args.productId,
+      },
+    },
+    select: { imageUrl: true, status: true, sourceLocationId: true },
+  });
+
+  if (
+    existing?.status === "APPROVED" &&
+    existing.imageUrl &&
+    existing.sourceLocationId !== MANUAL_PHOTO_SOURCE
+  ) {
+    return;
+  }
+
+  await tx.productCatalogueMedia.upsert({
+    where: {
+      companyId_productId: {
+        companyId: args.companyId,
+        productId: args.productId,
+      },
+    },
+    create: {
+      companyId: args.companyId,
+      productId: args.productId,
+      sourceCompanyId: args.companyId,
+      sourceLocationId: MANUAL_PHOTO_SOURCE,
+      storeHostname,
+      mappedSku: args.sku,
+      imageUrl: safeUrl,
+      status: "APPROVED",
+      sourceUpdatedAt: args.sourceUpdatedAt,
+      lastSuccessfulRefreshAt: new Date(),
+    },
+    update: {
+      sourceCompanyId: args.companyId,
+      sourceLocationId: MANUAL_PHOTO_SOURCE,
+      storeHostname,
+      mappedSku: args.sku,
+      imageUrl: safeUrl,
+      status: "APPROVED",
+      sourceUpdatedAt: args.sourceUpdatedAt,
+      lastSuccessfulRefreshAt: new Date(),
+      refreshFailedAt: null,
+    },
+  });
+}
 
 async function provisionChunk(
   tx: Prisma.TransactionClient,
@@ -166,6 +243,15 @@ export async function importOsfXlsxToBoard(file: File) {
               sourceUpdatedAt,
             },
           });
+          if (link?.productId) {
+            await upsertOsfImportPhoto(tx, {
+              companyId,
+              productId: link.productId,
+              sku: row.sku,
+              imageUrl: row.imageUrl,
+              sourceUpdatedAt,
+            });
+          }
           updated++;
         }
       }, { timeout: 30_000 });
