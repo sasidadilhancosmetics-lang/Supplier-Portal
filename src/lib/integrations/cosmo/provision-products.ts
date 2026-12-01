@@ -4,6 +4,14 @@ import { createId } from "@/lib/id";
 
 import type { CosmoOsfItem } from "./schema";
 
+const UPDATE_CHUNK = 40;
+
+function chunk<T>(rows: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < rows.length; i += size) out.push(rows.slice(i, i + size));
+  return out;
+}
+
 /** Create or refresh OSF-owned references before mapping lines. The caller holds the company lock. */
 export async function provisionOsfProducts(
   tx: Prisma.TransactionClient,
@@ -28,13 +36,13 @@ export async function provisionOsfProducts(
     select: { id: true, name: true },
   });
   const brandIds = new Map(brands.map((brand) => [brand.name, brand.id]));
-  for (const name of names) {
-    if (brandIds.has(name)) continue;
-    const brand = await tx.brand.create({
-      data: { id: createId(), companyId, name },
-      select: { id: true, name: true },
-    });
-    brandIds.set(brand.name, brand.id);
+  const brandsToCreate = names
+    .filter((name) => !brandIds.has(name))
+    .map((name) => ({ id: createId(), companyId, name }));
+  if (brandsToCreate.length > 0) {
+    // One round-trip instead of N brand.create calls (large OSF pushes).
+    await tx.brand.createMany({ data: brandsToCreate });
+    for (const brand of brandsToCreate) brandIds.set(brand.name, brand.id);
   }
 
   const skus = [...new Set(items.filter((item) => item.quantity.totalOrderQty > 0).map((item) => item.sku))];
@@ -50,6 +58,16 @@ export async function provisionOsfProducts(
     byBrandSku.set(productKey, [...(byBrandSku.get(productKey) ?? []), product]);
   }
   const processed = new Set<string>();
+  const productsToCreate: Array<{
+    id: string;
+    companyId: string;
+    brandId: string;
+    sku: string;
+    name: string;
+    isActive: boolean;
+  }> = [];
+  const nameUpdates: Array<{ id: string; name: string }> = [];
+
   for (const item of items) {
     if (item.quantity.totalOrderQty <= 0 || ambiguousBrands.has(item.brand.name)) continue;
     const brandId = brandIds.get(item.brand.name);
@@ -61,18 +79,36 @@ export async function provisionOsfProducts(
     const name = item.description.trim() || item.sku;
     if (candidates.length === 1 && candidates[0]!.isActive) {
       if (candidates[0]!.name !== name) {
-        await tx.product.update({ where: { id: candidates[0]!.id }, data: { name } });
+        nameUpdates.push({ id: candidates[0]!.id, name });
       }
       continue;
     }
     // Inactive or duplicate legacy references need review; do not reactivate or
     // silently choose one. Never create a second reference for the same pair.
     if (candidates.length > 0) continue;
-    const product = await tx.product.create({
-      data: { id: createId(), companyId, brandId, sku: item.sku, name, isActive: true },
-      select: { id: true, brandId: true, sku: true, name: true, isActive: true },
-    });
+    const product = {
+      id: createId(),
+      companyId,
+      brandId,
+      sku: item.sku,
+      name,
+      isActive: true,
+    };
+    productsToCreate.push(product);
     byBrandSku.set(productKey, [product]);
   }
+
+  if (productsToCreate.length > 0) {
+    await tx.product.createMany({ data: productsToCreate });
+  }
+
+  for (const group of chunk(nameUpdates, UPDATE_CHUNK)) {
+    await Promise.all(
+      group.map((row) =>
+        tx.product.update({ where: { id: row.id }, data: { name: row.name } }),
+      ),
+    );
+  }
+
   return ambiguousBrands;
 }

@@ -18,8 +18,8 @@ function item(sku: string, brand = "Brand A", vendor = "vendor-a", qty = 2): Cos
 
 function client() {
   return {
-    brand: { findMany: vi.fn(), create: vi.fn() },
-    product: { findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
+    brand: { findMany: vi.fn(), createMany: vi.fn() },
+    product: { findMany: vi.fn(), createMany: vi.fn(), update: vi.fn() },
   };
 }
 
@@ -28,22 +28,29 @@ describe("OSF-owned product references", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     tx.brand.findMany.mockResolvedValue([]);
-    tx.brand.create.mockImplementation(async ({ data }) => ({ id: data.id, name: data.name }));
+    tx.brand.createMany.mockResolvedValue({ count: 0 });
     tx.product.findMany.mockResolvedValue([]);
-    tx.product.create.mockImplementation(async ({ data }) => ({ ...data }));
+    tx.product.createMany.mockResolvedValue({ count: 0 });
   });
 
   it("creates one brand and product for a new exact SKU and reuses it across OSF lines", async () => {
     const ambiguous = await provisionOsfProducts(tx as never, "company-a", [item("SKU-1"), item("SKU-1")]);
     expect(ambiguous.size).toBe(0);
-    expect(tx.brand.create).toHaveBeenCalledTimes(1);
-    expect(tx.brand.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: { id: "generated", companyId: "company-a", name: "Brand A" },
-    }));
-    expect(tx.product.create).toHaveBeenCalledTimes(1);
-    expect(tx.product.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ companyId: "company-a", sku: "SKU-1", name: "Title SKU-1" }),
-    }));
+    expect(tx.brand.createMany).toHaveBeenCalledTimes(1);
+    expect(tx.brand.createMany).toHaveBeenCalledWith({
+      data: [{ id: "generated", companyId: "company-a", name: "Brand A" }],
+    });
+    expect(tx.product.createMany).toHaveBeenCalledTimes(1);
+    expect(tx.product.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          companyId: "company-a",
+          sku: "SKU-1",
+          name: "Title SKU-1",
+          isActive: true,
+        }),
+      ],
+    });
   });
 
   it("updates the OSF title on a unique active reference without replacing its identity", async () => {
@@ -51,7 +58,7 @@ describe("OSF-owned product references", () => {
     tx.product.findMany.mockResolvedValue([{ id: "product-a", brandId: "brand-a", sku: "SKU-1", name: "Old", isActive: true }]);
     await provisionOsfProducts(tx as never, "company-a", [item("SKU-1")]);
     expect(tx.product.update).toHaveBeenCalledWith({ where: { id: "product-a" }, data: { name: "Title SKU-1" } });
-    expect(tx.product.create).not.toHaveBeenCalled();
+    expect(tx.product.createMany).not.toHaveBeenCalled();
   });
 
   it("leaves inactive and duplicate legacy references for review", async () => {
@@ -60,7 +67,7 @@ describe("OSF-owned product references", () => {
       { id: "inactive", brandId: "brand-a", sku: "SKU-1", name: "Old", isActive: false },
     ]);
     await provisionOsfProducts(tx as never, "company-a", [item("SKU-1")]);
-    expect(tx.product.create).not.toHaveBeenCalled();
+    expect(tx.product.createMany).not.toHaveBeenCalled();
     expect(tx.product.update).not.toHaveBeenCalled();
 
     tx.product.findMany.mockResolvedValue([
@@ -68,7 +75,7 @@ describe("OSF-owned product references", () => {
       { id: "second", brandId: "brand-a", sku: "SKU-1", name: "Second", isActive: true },
     ]);
     await provisionOsfProducts(tx as never, "company-a", [item("SKU-1")]);
-    expect(tx.product.create).not.toHaveBeenCalled();
+    expect(tx.product.createMany).not.toHaveBeenCalled();
     expect(tx.product.update).not.toHaveBeenCalled();
   });
 
@@ -79,7 +86,7 @@ describe("OSF-owned product references", () => {
       item("ZERO", "Brand B", "vendor-c", 0),
     ]);
     expect([...ambiguous]).toEqual(["Brand A"]);
-    expect(tx.brand.create).not.toHaveBeenCalled();
-    expect(tx.product.create).not.toHaveBeenCalled();
+    expect(tx.brand.createMany).not.toHaveBeenCalled();
+    expect(tx.product.createMany).not.toHaveBeenCalled();
   });
 });

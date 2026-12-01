@@ -192,36 +192,44 @@ async function createImportGraph(
 
   const requirementIdByBrand = new Map<string, string>();
   const itemIdByLineKey = new Map<string, string>();
+  const requirementsToCreate: Prisma.RequirementCreateManyInput[] = [];
+  const itemsToCreate: Prisma.RequirementItemCreateManyInput[] = [];
 
   for (const [brandId, lines] of matchedByBrand) {
     const requirementId = createId();
     requirementIdByBrand.set(brandId, requirementId);
-
-    const brandName =
-      lines[0]?.brandNameSnapshot ?? brandId;
-    await tx.requirement.create({
-      data: {
-        id: requirementId,
-        companyId,
-        brandId,
-        osfImportId: importId,
-        status: "DRAFT",
-        title: `OSF import — ${brandName}`,
-        items: {
-          create: lines.map((line) => {
-            const itemId = createId();
-            itemIdByLineKey.set(line.lineKey, itemId);
-            return {
-              id: itemId,
-              productId: line.productId!,
-              quantityPlanned: new Prisma.Decimal(line.quantityPlanned),
-              externalLineId: line.lineKey,
-            };
-          }),
-        },
-      },
+    const brandName = lines[0]?.brandNameSnapshot ?? brandId;
+    requirementsToCreate.push({
+      id: requirementId,
+      companyId,
+      brandId,
+      osfImportId: importId,
+      status: "DRAFT",
+      title: `OSF import — ${brandName}`,
     });
+    for (const line of lines) {
+      const itemId = createId();
+      itemIdByLineKey.set(line.lineKey, itemId);
+      itemsToCreate.push({
+        id: itemId,
+        requirementId,
+        productId: line.productId!,
+        quantityPlanned: new Prisma.Decimal(line.quantityPlanned),
+        externalLineId: line.lineKey,
+      });
+    }
+  }
 
+  if (requirementsToCreate.length > 0) {
+    await tx.requirement.createMany({ data: requirementsToCreate });
+  }
+  if (itemsToCreate.length > 0) {
+    await tx.requirementItem.createMany({ data: itemsToCreate });
+  }
+
+  // One audit per draft requirement (same semantics as nested create path).
+  for (const [brandId, requirementId] of requirementIdByBrand) {
+    const itemCount = matchedByBrand.get(brandId)?.length ?? 0;
     await writeCosmoIntegrationAudit({
       tx,
       entityType: "Requirement",
@@ -233,7 +241,7 @@ async function createImportGraph(
         brandId,
         status: "DRAFT",
         osfImportId: importId,
-        itemCount: lines.length,
+        itemCount,
         origin: "OSF_IMPORT",
       },
     });
@@ -497,8 +505,10 @@ export async function ingestCosmoOsfRequirementImport(args: {
         };
       },
       {
-        maxWait: 15_000,
-        timeout: 60_000,
+        // Large Main OSF (~600+ lines) needs headroom for lock + provision + graph.
+        // Board sync runs after the HTTP response via `after()`.
+        maxWait: 20_000,
+        timeout: 120_000,
       },
     );
     // Board sync is scheduled by the route via next/server `after()` so Cosmo
