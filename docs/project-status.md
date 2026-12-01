@@ -20,6 +20,10 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- Portal Vercel deploy failed on `c5a562a` (1 December): Zod `imageUrl` optional+transform typed as required → tsc failed. Made `imageUrl` a plain optional string and redeployed.
+
+- Cosmo Main OSF ~2844 SKUs vs Portal board ~648 (1 December): **by design**. Cosmo **Send to Supplier Portal** only pushes lines with **TOTAL ORDER QTY > 0** (live Cosmo ROP − ERP stock). Full workbook/catalog count is not the board working set. Latest successful import had 641 lines; board backfilled to 648.
+
 - Cosmo Send 641 lines / Portal board stuck at 81 (1 December): Draft `OsfImport` landed, but `after(() => { void refresh… })` did not await board sync so `OsfWorkingItem` never filled and `ProductCatalogueMedia` stayed empty (Send had no imageUrl). Fixed `after(async () => await …)`, board sync outside interactive txn, optional `imageUrl` on push + media upsert. Development board backfilled to 648 from latest import. Redeploy Portal + Cosmo; re-Send for photos.
 
 - Cosmo Send “Database timed out or was busy during OSF ingest” (1 December): full Main OSF (~600+ lines) exceeded the 60s interactive txn while provisioning products one-by-one. Portal now batches brand/product createMany + chunked name updates and raises ingest txn timeout to 120s; Cosmo client abort raised to 180s; Generate hub copy clarifies Send is push-only. Deploy Portal then Cosmo, then retry Send.
