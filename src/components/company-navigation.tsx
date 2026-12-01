@@ -70,7 +70,7 @@ function SidebarLinks({ groups, current, compact, onNavigate, id, label }: {
             {links.map((item) => {
               const active = item.href === current;
               const link = (
-                <Link href={item.href} aria-label={compact ? item.label : undefined}
+                <Link href={item.href} prefetch={false} aria-label={compact ? item.label : undefined}
                   aria-current={active ? "page" : undefined} onNavigate={onNavigate}
                   className={cn(
                     "flex min-h-11 items-center gap-3 rounded-lg text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-ring",
@@ -182,7 +182,7 @@ export function WorkspaceNavigation({ auth, navItems, pathname, homeHref, worksp
     <>
       <aside data-collapsed={collapsed} className="company-sidebar fixed inset-y-0 start-0 z-30 flex-col border-e border-sidebar-border bg-sidebar">
         <div className={cn("flex shrink-0 border-b border-sidebar-border p-2", collapsed ? "flex-col items-center" : "items-center justify-between gap-1")}>
-          <Link href={homeHref} aria-label="Supplier Portal home"
+          <Link href={homeHref} prefetch={false} aria-label="Supplier Portal home"
             className={cn(buttonClass, collapsed ? "" : "w-auto min-w-0 flex-1 justify-start px-1")}>
             <BrandLogo variant={collapsed ? "mark" : "full"} size="sm" decorative />
           </Link>
@@ -220,7 +220,8 @@ export function WorkspaceNavigation({ auth, navItems, pathname, homeHref, worksp
           <span title={context} className="min-w-0 flex-1 truncate text-sm font-semibold sm:text-base">{context}</span>
 
           {notifications ? (
-            <Link href={notifications.href} aria-current={active === notifications ? "page" : undefined}
+            <Link href={notifications.href} prefetch={false}
+              aria-current={active === notifications ? "page" : undefined}
               aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
               title="Notifications"
               className={cn(buttonClass, "relative", active === notifications && "bg-secondary text-primary")}>

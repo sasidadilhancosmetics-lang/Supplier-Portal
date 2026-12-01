@@ -8,6 +8,8 @@ import { Prisma, PrismaClient } from "@/generated/prisma/client";
 
 // Neon serverless driver needs an explicit WebSocket constructor in Node.js.
 neonConfig.webSocketConstructor = ws;
+// Prefer HTTP fetch for Pool.query — lower cold-start latency than WS handshake.
+neonConfig.poolQueryViaFetch = true;
 
 /**
  * Fingerprint generated client scalar fields so a long-lived Next.js process

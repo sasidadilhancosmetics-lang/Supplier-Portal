@@ -13,20 +13,22 @@ import { countUnreadNotificationsForUser } from "@/lib/notifications";
 
 export async function SiteHeaderAsync() {
   const auth = await getAuthState();
-  const staffPermissions: ReadonlySet<StaffPermissionCode> =
-    auth.status === "provisioned" && auth.user.role === "STAFF"
-      ? await loadStaffPermissionCodes(auth.user.id)
-      : new Set<StaffPermissionCode>();
+  if (auth.status !== "provisioned") {
+    return <SiteHeader auth={auth} navItems={navItemsForAuth(auth)} />;
+  }
+
+  const [staffPermissions, unread] = await Promise.all([
+    auth.user.role === "STAFF"
+      ? loadStaffPermissionCodes(auth.user.id)
+      : Promise.resolve(new Set<StaffPermissionCode>()),
+    countUnreadNotificationsForUser(auth.user.id),
+  ]);
 
   let navItems = navItemsForAuth(auth, staffPermissions);
-
-  if (auth.status === "provisioned") {
-    const unread = await countUnreadNotificationsForUser(auth.user.id);
-    if (auth.user.role === "SUPPLIER") {
-      navItems = withSupplierNotificationBadge(navItems, unread);
-    } else if (auth.user.role === "ADMIN" || auth.user.role === "STAFF") {
-      navItems = withCompanyNotificationBadge(navItems, unread);
-    }
+  if (auth.user.role === "SUPPLIER") {
+    navItems = withSupplierNotificationBadge(navItems, unread);
+  } else if (auth.user.role === "ADMIN" || auth.user.role === "STAFF") {
+    navItems = withCompanyNotificationBadge(navItems, unread);
   }
 
   return <SiteHeader auth={auth} navItems={navItems} />;

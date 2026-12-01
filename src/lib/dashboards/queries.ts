@@ -1,7 +1,9 @@
 import "server-only";
 
+import type { StaffPermissionCode } from "@/generated/prisma/client";
+
 import { requireAdmin, requireStaffAreaPage, requireSupplier } from "@/lib/auth/guards";
-import { canStaffPermission } from "@/lib/auth/guards";
+import { loadStaffPermissionCodes } from "@/lib/auth/permissions";
 import { formatCalendarDate, formatDateTime } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { loadSupplierResponseDashboard } from "@/lib/dashboards/supplier-responses";
@@ -336,19 +338,18 @@ export async function getStaffDashboard() {
   const user = await requireStaffAreaPage();
   const companyId = user.companyId;
   const isAdmin = user.role === "ADMIN";
+  const staffCodes = isAdmin
+    ? null
+    : await loadStaffPermissionCodes(user.id);
+  const has = (code: StaffPermissionCode) =>
+    isAdmin || Boolean(staffCodes?.has(code));
 
-  const canProducts =
-    isAdmin || (await canStaffPermission("MANAGE_PRODUCTS"));
-  const canRequests =
-    isAdmin || (await canStaffPermission("SEND_SUPPLIER_REQUEST"));
-  const canOrders = isAdmin || (await canStaffPermission("ALLOCATE_ORDER"));
-  const canDeliveries =
-    isAdmin || (await canStaffPermission("VERIFY_DELIVERY"));
+  const canProducts = has("MANAGE_PRODUCTS");
+  const canRequests = has("SEND_SUPPLIER_REQUEST");
+  const canOrders = has("ALLOCATE_ORDER");
+  const canDeliveries = has("VERIFY_DELIVERY");
   const canRequirements =
-    isAdmin ||
-    (await canStaffPermission("MANAGE_REQUIREMENTS")) ||
-    (await canStaffPermission("CONFIRM_REQUIREMENT")) ||
-    canRequests;
+    has("MANAGE_REQUIREMENTS") || has("CONFIRM_REQUIREMENT") || canRequests;
 
   const deadline = nearDeadlineCutoff();
   const now = new Date();
