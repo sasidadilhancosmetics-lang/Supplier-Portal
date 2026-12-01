@@ -5,17 +5,21 @@ import { CatalogueCredentialForm } from "@/components/admin/integrations/catalog
 import { DurableCredentialForm } from "@/components/admin/integrations/durable-credential-form";
 import { MockTestStatus } from "@/components/admin/integrations/mock-test-status";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/dates";
 import { listAdminIntegrations } from "@/lib/integrations/outbound/admin";
+import { cn } from "@/lib/utils";
+
+import { revokeCosmoCredentialAction } from "./actions";
 
 export const metadata: Metadata = { title: "Integrations" };
 export const instant = false;
 
 const providerName = { ERP_NEXT: "ERPNext", SHOPIFY: "Shopify" } as const;
 const purposeLabel: Record<string, string> = {
-  OSF_WORKING_SET: "OSF board",
-  COMPANY_CATALOGUE: "Catalogue",
-  OSF_REQUIREMENTS: "OSF Draft requirements",
+  OSF_REQUIREMENTS: "Cosmo OS",
+  OSF_WORKING_SET: "Cosmo OS (legacy board publisher)",
+  COMPANY_CATALOGUE: "Catalogue (optional)",
 };
 
 export default async function IntegrationsPage() {
@@ -35,10 +39,10 @@ export default async function IntegrationsPage() {
 
       <section aria-labelledby="sync-heading" className="space-y-4 rounded-lg border p-4 sm:p-5">
         <div className="space-y-1">
-          <h2 id="sync-heading" className="text-lg font-medium">Cosmo sync status</h2>
+          <h2 id="sync-heading" className="text-lg font-medium">Cosmo OS</h2>
           <p className="text-sm text-muted-foreground">
-            Cosmo <strong>Send to Supplier Portal</strong> (existing integration token) also fills the OSF board.
-            No Cosmo Vercel change needed. Optional durable always-on publisher remains separate.
+            One connection to Cosmo. Cosmo <strong>Send to Supplier Portal</strong> uses the token below.
+            Until Cosmo env is updated, upload the OSF spreadsheet on the OSF board instead.
           </p>
         </div>
         <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -90,9 +94,9 @@ export default async function IntegrationsPage() {
       </section>
 
       <section aria-labelledby="cosmo-heading" className="space-y-3">
-        <h2 id="cosmo-heading" className="text-lg font-medium">Cosmo OS inbound credentials</h2>
+        <h2 id="cosmo-heading" className="text-lg font-medium">Cosmo connection tokens</h2>
         <p className="text-sm text-muted-foreground">
-          Durable credentials do not expire. Short-lived catalogue tokens are fallback only.
+          The Cosmo OS token does not expire. Creating a new connection rotates the previous one.
         </p>
         {cosmo.length === 0 ? <p className="text-sm text-muted-foreground">No inbound credentials configured.</p> : (
           <ul className="grid gap-3 sm:grid-cols-2">
@@ -112,6 +116,17 @@ export default async function IntegrationsPage() {
                 <p className="text-sm text-muted-foreground">
                   Expires {credential.expiresAt ? formatDateTime(credential.expiresAt) : "Never"}
                 </p>
+                {credential.status === "Active" ? (
+                  <form action={revokeCosmoCredentialAction} className="mt-3">
+                    <input type="hidden" name="credentialId" value={credential.id} />
+                    <button
+                      type="submit"
+                      className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
+                    >
+                      Revoke
+                    </button>
+                  </form>
+                ) : null}
               </li>
             ))}
           </ul>

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import type { Prisma } from "@/generated/prisma/client";
 
 import {
@@ -69,11 +71,18 @@ export async function upsertUnreadEntityNotification(args: {
   return createUserNotification(args);
 }
 
-export async function countUnreadNotificationsForUser(userId: string) {
+async function countUnreadNotificationsUncached(userId: string) {
   return prisma.notification.count({
     where: { userId, status: "UNREAD" },
   });
 }
+
+/** Per-request memo so header badge and page loaders share one count. */
+export const countUnreadNotificationsForUser: (
+  userId: string,
+) => Promise<number> = process.env.VITEST
+  ? countUnreadNotificationsUncached
+  : cache(countUnreadNotificationsUncached);
 
 export type NotificationAudience = "supplier" | "company";
 

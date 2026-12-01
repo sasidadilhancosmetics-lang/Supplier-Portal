@@ -6,6 +6,10 @@ import { createDurableCredentialAction, type DurableCredentialState } from "@/ap
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+/**
+ * One Cosmo OS connection for Portal.
+ * Creates the OSF_REQUIREMENTS token Cosmo Send expects (also fills the OSF board).
+ */
 export function DurableCredentialForm() {
   const [state, action, pending] = useActionState(
     createDurableCredentialAction,
@@ -15,33 +19,30 @@ export function DurableCredentialForm() {
   return (
     <form action={action} className="space-y-3 rounded-lg border border-dashed p-4">
       <div className="space-y-1">
-        <h3 className="font-medium">Durable Cosmo sync credential</h3>
+        <h3 className="font-medium">Connect Cosmo OS</h3>
         <p className="text-sm text-muted-foreground">
-          Connects Cosmo OS to this Portal. OSF is the source of truth for items — you do not pick a Cosmo company.
-          Cosmo may push from all Cosmetics.lk companies into this Portal. Rotate by revoking the old credential first.
+          One connection for Cosmo → this Portal. Put the token in Cosmo as{" "}
+          <code>SUPPLIER_PORTAL_INTEGRATION_TOKEN</code>. Cosmo Send fills Draft imports and the OSF board.
+          You do not pick a Cosmo company here.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Until Cosmo env is available, Staff can also upload the OSF <code>.xlsx</code> on the OSF board.
         </p>
       </div>
-      <label className="grid gap-1 text-sm">
-        What to sync
-        <select name="purpose" defaultValue="OSF_WORKING_SET" className="min-h-11 rounded-md border bg-background px-3">
-          <option value="OSF_WORKING_SET">OSF board (items to order)</option>
-          <option value="COMPANY_CATALOGUE">Standing catalogue (prices and photos)</option>
-          <option value="OSF_REQUIREMENTS">OSF Draft requirements (legacy)</option>
-        </select>
-      </label>
+      <input type="hidden" name="purpose" value="OSF_REQUIREMENTS" />
       <button
         type="submit"
         disabled={pending}
         className={cn(buttonVariants({ className: "min-h-11" }))}
       >
-        {pending ? "Creating…" : "Create durable credential"}
+        {pending ? "Connecting…" : "Create Cosmo connection token"}
       </button>
       {state.error ? <p role="alert" className="text-sm text-destructive">{state.error}</p> : null}
       {state.token ? (
         <div className="space-y-1" role="status">
           <p className="text-sm font-medium">Copy this token now. It is shown once.</p>
           <p className="text-sm text-muted-foreground">
-            Give it to Cosmo as the Supplier Portal sync token. No Cosmo company ID is required on this Portal side.
+            Set it on Cosmo as <code>SUPPLIER_PORTAL_INTEGRATION_TOKEN</code>, then redeploy Cosmo and use Send to Supplier Portal.
           </p>
           <code className="block break-all rounded-md bg-muted p-3 text-xs">{state.token}</code>
         </div>

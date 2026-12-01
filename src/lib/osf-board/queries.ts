@@ -10,6 +10,7 @@ import {
   coverageLabel,
 } from "@/lib/osf-imports/stock-coverage";
 import { catalogueImageUrl } from "@/lib/supplier/catalogue-image";
+import { isOsfPriorityStatus } from "@/lib/osf-board/osf-priorities";
 
 export async function listOsfBoard(raw: {
   q?: string;
@@ -22,7 +23,8 @@ export async function listOsfBoard(raw: {
   const { companyId } = user;
   const search = typeof raw.q === "string" ? raw.q.trim().slice(0, 100) : "";
   const brandId = typeof raw.brandId === "string" ? raw.brandId.trim().slice(0, 128) : "";
-  const priority = typeof raw.priority === "string" ? raw.priority.trim().slice(0, 64) : "";
+  const priorityRaw = typeof raw.priority === "string" ? raw.priority.trim().slice(0, 64) : "";
+  const priority = isOsfPriorityStatus(priorityRaw) ? priorityRaw : "";
   const coverageThreshold = parseCoverageThreshold(raw.coveragePct ?? "");
   const pageNum = Number(raw.page);
   const page = Number.isSafeInteger(pageNum) ? Math.min(500, Math.max(1, pageNum)) : 1;

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { getAuth0Session } from "@/lib/auth/auth0-session";
 import { prisma } from "@/lib/db";
 import { reportAuthDiagnostic } from "./diagnostics";
@@ -7,6 +9,8 @@ import { reportAuthDiagnostic } from "./diagnostics";
 import type { AuthState, ProvisionedAppUser } from "./types";
 
 const AUTH0_PROVIDER = "auth0";
+/** Avoid Neon write storms: header + layout + page each used to touch lastLoginAt. */
+const LAST_LOGIN_TOUCH_MS = 15 * 60 * 1000;
 
 function toAppUser(user: {
   id: string;
@@ -35,8 +39,10 @@ function toAppUser(user: {
  * Auth0 session reads are request-bound (cookie + expiry uses wall-clock time).
  * With Cache Components, getAuth0Session() defers past the static shell.
  * Callers in shared layouts must wrap this behind <Suspense>.
+ *
+ * Memoized once per request so header, layout, and page share one Auth0 + DB round-trip.
  */
-export async function getAuthState(): Promise<AuthState> {
+async function resolveAuthState(): Promise<AuthState> {
   // Session-read failures are operational errors, not proof of logout. Keep
   // Next.js request/prerender control flow outside an anonymous fallback too.
   const session = await getAuth0Session();
@@ -91,23 +97,33 @@ export async function getAuthState(): Promise<AuthState> {
     return pending();
   }
 
-  // Touch last login timestamps (best-effort; ignore failures).
+  // Touch last login sparingly (best-effort). Every navigation used to write twice.
   const now = new Date();
-  void prisma.externalIdentity
-    .update({
-      where: { id: identity.id },
-      data: { lastLoginAt: now },
-    })
-    .catch(() => undefined);
-  void prisma.user
-    .update({
-      where: { id: identity.userId },
-      data: { lastLoginAt: now },
-    })
-    .catch(() => undefined);
+  const lastTouched = Math.min(
+    identity.user.lastLoginAt?.getTime() ?? 0,
+    identity.lastLoginAt?.getTime() ?? 0,
+  );
+  if (lastTouched === 0 || now.getTime() - lastTouched >= LAST_LOGIN_TOUCH_MS) {
+    void prisma.externalIdentity
+      .update({
+        where: { id: identity.id },
+        data: { lastLoginAt: now },
+      })
+      .catch(() => undefined);
+    void prisma.user
+      .update({
+        where: { id: identity.userId },
+        data: { lastLoginAt: now },
+      })
+      .catch(() => undefined);
+  }
 
   return {
     status: "provisioned",
     user: toAppUser(identity.user),
   };
 }
+
+export const getAuthState: () => Promise<AuthState> = process.env.VITEST
+  ? resolveAuthState
+  : cache(resolveAuthState);

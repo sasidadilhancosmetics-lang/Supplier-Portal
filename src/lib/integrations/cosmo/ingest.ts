@@ -36,6 +36,64 @@ import {
 } from "./suggestion-mapping";
 import { provisionOsfProducts } from "./provision-products";
 import { syncOsfBoardFromOsfPush } from "./sync-osf-board-from-push";
+import type { CosmoOsfItem } from "./schema";
+
+/**
+ * Best-effort OSF board refresh from the same Cosmo Send payload.
+ * Never throws to the Cosmo caller — Draft import / replay must stay reliable.
+ */
+async function refreshOsfBoardBestEffort(args: {
+  companyId: string;
+  items: CosmoOsfItem[];
+  mapped?: MappedLine[];
+  sourceUpdatedAt: Date;
+}): Promise<void> {
+  try {
+    await prisma.$transaction(async (tx) => {
+      let mapped = args.mapped;
+      if (!mapped) {
+        const lookups = await loadMappingLookups(tx, {
+          companyId: args.companyId,
+          items: args.items,
+        });
+        mapped = mapInboundLines({
+          items: args.items,
+          brandsByName: lookups.brandsByName,
+          productsBySku: lookups.productsBySku,
+        });
+      }
+      await syncOsfBoardFromOsfPush(tx, {
+        companyId: args.companyId,
+        items: args.items,
+        mapped,
+        sourceUpdatedAt: args.sourceUpdatedAt,
+      });
+    }, { timeout: 20_000 });
+  } catch (boardError) {
+    console.error("osf_board_sync_after_push_failed", {
+      event: "osf_board_sync_after_push_failed",
+      type: boardError instanceof Error ? boardError.name : "unknown",
+    });
+    await prisma.cosmoSyncState.upsert({
+      where: {
+        companyId_purpose: {
+          companyId: args.companyId,
+          purpose: "OSF_WORKING_SET",
+        },
+      },
+      create: {
+        companyId: args.companyId,
+        purpose: "OSF_WORKING_SET",
+        lastAttemptAt: new Date(),
+        lastErrorCode: "BOARD_SYNC_FAILED",
+      },
+      update: {
+        lastAttemptAt: new Date(),
+        lastErrorCode: "BOARD_SYNC_FAILED",
+      },
+    }).catch(() => undefined);
+  }
+}
 
 async function loadSuccessFromImport(
   tx: Prisma.TransactionClient,
@@ -326,6 +384,13 @@ export async function ingestCosmoOsfRequirementImport(args: {
       companyId: credential.companyId,
       replay: true,
     });
+    // Replays still refresh the board so a Send after deploy fills OsfWorkingItem
+    // even when Cosmo retries the same idempotency key.
+    await refreshOsfBoardBestEffort({
+      companyId: credential.companyId,
+      items: payload.items,
+      sourceUpdatedAt: new Date(payload.source.sentAt),
+    });
     return { status: 200 as const, body };
   }
 
@@ -417,12 +482,7 @@ export async function ingestCosmoOsfRequirementImport(args: {
         return {
           httpStatus: 201 as const,
           body,
-          boardSync: {
-            companyId: credential.companyId,
-            items: payload.items,
-            mapped,
-            sourceUpdatedAt: new Date(payload.source.sentAt),
-          },
+          mapped,
         };
       },
       {
@@ -432,35 +492,19 @@ export async function ingestCosmoOsfRequirementImport(args: {
     );
     // After a successful Draft import, refresh the OSF board with the same Cosmo token payload.
     // Kept outside the import txn so a missing board migration cannot block Send to Supplier Portal.
-    if ("boardSync" in result && result.boardSync) {
-      try {
-        await prisma.$transaction(async (tx) => {
-          await syncOsfBoardFromOsfPush(tx, result.boardSync!);
-        }, { timeout: 20_000 });
-      } catch (boardError) {
-        console.error("osf_board_sync_after_push_failed", {
-          event: "osf_board_sync_after_push_failed",
-          type: boardError instanceof Error ? boardError.name : "unknown",
-        });
-        await prisma.cosmoSyncState.upsert({
-          where: {
-            companyId_purpose: {
-              companyId: result.boardSync.companyId,
-              purpose: "OSF_WORKING_SET",
-            },
-          },
-          create: {
-            companyId: result.boardSync.companyId,
-            purpose: "OSF_WORKING_SET",
-            lastAttemptAt: new Date(),
-            lastErrorCode: "BOARD_SYNC_FAILED",
-          },
-          update: {
-            lastAttemptAt: new Date(),
-            lastErrorCode: "BOARD_SYNC_FAILED",
-          },
-        }).catch(() => undefined);
-      }
+    if (result.httpStatus === 201 && "mapped" in result && result.mapped) {
+      await refreshOsfBoardBestEffort({
+        companyId: credential.companyId,
+        items: payload.items,
+        mapped: result.mapped,
+        sourceUpdatedAt: new Date(payload.source.sentAt),
+      });
+    } else if (result.httpStatus === 200) {
+      await refreshOsfBoardBestEffort({
+        companyId: credential.companyId,
+        items: payload.items,
+        sourceUpdatedAt: new Date(payload.source.sentAt),
+      });
     }
     return { status: result.httpStatus, body: result.body };
   } catch (error) {

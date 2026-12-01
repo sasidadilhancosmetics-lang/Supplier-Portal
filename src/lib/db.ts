@@ -48,10 +48,9 @@ function getPrismaClient(): PrismaClient {
   }
 
   const client = createPrismaClient();
-  if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.__supplierPortalPrisma = client;
-    globalForPrisma.__supplierPortalPrismaFingerprint = PRISMA_CLIENT_FINGERPRINT;
-  }
+  // Reuse across warm serverless invokes and Next HMR (Neon WS adapter).
+  globalForPrisma.__supplierPortalPrisma = client;
+  globalForPrisma.__supplierPortalPrismaFingerprint = PRISMA_CLIENT_FINGERPRINT;
   return client;
 }
 

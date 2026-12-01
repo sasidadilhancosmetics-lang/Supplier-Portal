@@ -20,7 +20,11 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
-- Reuse Cosmo Send to Supplier Portal for OSF board (30 November, local): existing `cosmo-osf-push.v1` ingest (current `SUPPLIER_PORTAL_INTEGRATION_TOKEN`) also upserts `OsfWorkingItem` + sync health after a successful Draft import. Board sync runs in a separate transaction so a missing board migration cannot block Cosmo Send. No Cosmo Vercel change. Focused sync helper tests + tsc verified locally. Owner reports follow-up steps done; **board-sync wiring is still uncommitted/unpushed** (`sync-osf-board-from-push.ts` + ingest hook), so hosted Send will not fill `/staff/osf` until commit, push, and Portal deploy.
+- Manual OSF .xlsx → board (1 December, local): Staff `/staff/osf` upload of Cosmo OSF workbook (Main sheet). Imports rows with TOTAL ORDER QTY > 0 into `OsfWorkingItem` + Brand/Product links so allocate/send purchasing works without Cosmo Vercel. Priority filter is dropdown (`Top` / `Low` / `Newly added` / `Discontinue`). Smoke parse of owner `OSF-2026-12-01.xlsx`: 495 reorder lines / 2347 skipped zero qty. Parser unit test PASS; exceljs added. Deploy required before hosted upload.
+
+- Navigation slowness (30 November, local): each staff page hit Auth0 + user lookup + permissions + notification count + lastLogin writes multiple times (header, layout, page). Memoized `getAuthState`, staff permissions, and unread counts per request; lastLogin touch throttled to 15 minutes; Prisma client reused on warm serverless. Auth session tests 23 PASS. Hosted feel still depends on Neon wake after idle and Cosmo/Auth0 latency. Deploy required for effect.
+
+- Reuse Cosmo Send to Supplier Portal for OSF board (30 November): Cosmo Send returns **401** — Portal rejected `SUPPLIER_PORTAL_INTEGRATION_TOKEN`. OSF Imports shows no send after 28 Nov (acceptance fixture only). Board empty is a consequence of auth failure, not filters/migration. Fix: Admin Integrations → create durable credential purpose **OSF_REQUIREMENTS** (Cosmo Send token), put plaintext into Cosmo `SUPPLIER_PORTAL_INTEGRATION_TOKEN`, redeploy Cosmo, then Send again. Form default/labels clarified so OSF_WORKING_SET is not mistaken for the Send token.
 
 - OSF-first Cosmo connection (30 November, local): durable credential no longer asks for a Cosmo company ID. Binding is Portal-scoped with `cosmoCompanyId=*` so Cosmo may push OSF/catalogue from all Cosmetics.lk companies; OSF remains item source of truth. Integrations copy updated.
 

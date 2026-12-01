@@ -14,9 +14,9 @@ import { hashIntegrationToken } from "./crypto";
 const purposeSchema = z.enum(["OSF_WORKING_SET", "COMPANY_CATALOGUE", "OSF_REQUIREMENTS"]);
 
 /**
- * Long-lived Cosmo → Portal credential (rotatable).
- * OSF-first: does not target one Cosmo company. Token is bound to this Portal company only;
- * Cosmo may push OSF/catalogue for any of its Cosmetics.lk companies into that Portal tenant.
+ * Long-lived Cosmo → Portal credential.
+ * Primary Admin path uses OSF_REQUIREMENTS (Cosmo Send token + OSF board).
+ * Creating OSF_REQUIREMENTS rotates any existing active token for that purpose.
  */
 export async function createDurableCosmoCredential(raw: unknown) {
   const admin = await requireAdmin();
@@ -26,10 +26,11 @@ export async function createDurableCosmoCredential(raw: unknown) {
   if (!parsed.success) return { status: "INVALID" } as const;
 
   const { companyId } = admin;
+  const purpose = parsed.data.purpose;
   const scope = {
     companyId,
     cosmoCompanyId: COSMO_COMPANY_ANY,
-    purpose: parsed.data.purpose,
+    purpose,
   };
 
   return prisma.$transaction(async (tx) => {
@@ -40,20 +41,35 @@ export async function createDurableCosmoCredential(raw: unknown) {
     const existing = await tx.integrationCredential.findFirst({
       where: {
         companyId,
-        purpose: parsed.data.purpose,
+        purpose,
         isActive: true,
         revokedAt: null,
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
       },
       select: { id: true },
     });
-    if (existing) return { status: "ACTIVE_EXISTS" } as const;
+
+    // Always rotate: Admin should never be blocked by "already exists".
+    if (existing) {
+      await tx.integrationCredential.update({
+        where: { id: existing.id },
+        data: { isActive: false, revokedAt: now },
+      });
+      await writeAuditLog({
+        tx,
+        actorUserId: admin.id,
+        entityType: "IntegrationCredential",
+        entityId: existing.id,
+        action: "DURABLE_COSMO_CREDENTIAL_REVOKED",
+        afterJson: { purpose, reason: "rotated_for_new_cosmo_connection" },
+      });
+    }
 
     const token = randomBytes(32).toString("base64url");
     const label =
-      parsed.data.purpose === "OSF_WORKING_SET" ? "Cosmo OSF sync (all companies)" :
-      parsed.data.purpose === "COMPANY_CATALOGUE" ? "Cosmo catalogue sync (all companies)" :
-      "Cosmo OSF Draft sync (all companies)";
+      purpose === "COMPANY_CATALOGUE" ? "Cosmo catalogue (optional)" :
+      purpose === "OSF_WORKING_SET" ? "Cosmo OSF board (legacy publisher)" :
+      "Cosmo OS connection";
     const { id } = await tx.integrationCredential.create({
       data: {
         ...scope,
@@ -73,6 +89,6 @@ export async function createDurableCosmoCredential(raw: unknown) {
       action: "DURABLE_COSMO_CREDENTIAL_CREATED",
       afterJson: { ...scope, binding: "OSF_FIRST_ANY_COSMO_COMPANY" },
     });
-    return { status: "CREATED", token, purpose: parsed.data.purpose } as const;
+    return { status: "CREATED", token, purpose } as const;
   });
 }

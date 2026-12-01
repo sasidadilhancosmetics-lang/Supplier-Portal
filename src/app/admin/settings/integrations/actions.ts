@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { isAuthorizationError } from "@/lib/auth/errors";
 import { createCompanyCatalogueCredential } from "@/lib/integrations/cosmo/catalogue-credential-admin";
 import { createDurableCosmoCredential } from "@/lib/integrations/cosmo/durable-credential-admin";
+import { revokeCosmoCredential } from "@/lib/integrations/cosmo/revoke-credential-admin";
 import {
   createAdminIntegration,
   testAdminIntegration,
@@ -55,7 +56,7 @@ export async function createDurableCredentialAction(
 ): Promise<DurableCredentialState> {
   try {
     const result = await createDurableCosmoCredential({
-      purpose: form.get("purpose"),
+      purpose: form.get("purpose") ?? "OSF_REQUIREMENTS",
     });
     if (result.status === "CREATED") {
       revalidatePath(listing);
@@ -63,14 +64,21 @@ export async function createDurableCredentialAction(
     }
     return {
       error: {
-        INVALID: "Choose what to sync.",
+        INVALID: "Unable to create the Cosmo connection.",
         UNAVAILABLE: "The company is unavailable.",
-        ACTIVE_EXISTS: "An active durable credential already exists for this sync type. Revoke it before creating another.",
+        ACTIVE_EXISTS: "Unable to rotate the Cosmo connection. Try again.",
       }[result.status],
     };
   } catch (error) {
     if (isAuthorizationError(error)) return { error: "You do not have permission to do that." };
     return { error: "The durable credential could not be created." };
+  }
+}
+
+export async function revokeCosmoCredentialAction(form: FormData): Promise<void> {
+  const result = await revokeCosmoCredential(form.get("credentialId"));
+  if (result.status === "REVOKED" || result.status === "ALREADY_REVOKED") {
+    revalidatePath(listing);
   }
 }
 
