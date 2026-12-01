@@ -38,16 +38,20 @@ import { provisionOsfProducts } from "./provision-products";
 import { syncOsfBoardFromOsfPush } from "./sync-osf-board-from-push";
 import type { CosmoOsfItem } from "./schema";
 
-/**
- * Best-effort OSF board refresh from the same Cosmo Send payload.
- * Never throws to the Cosmo caller — Draft import / replay must stay reliable.
- */
-async function refreshOsfBoardBestEffort(args: {
+export type OsfBoardRefreshJob = {
   companyId: string;
   items: CosmoOsfItem[];
   mapped?: MappedLine[];
   sourceUpdatedAt: Date;
-}): Promise<void> {
+};
+
+/**
+ * Best-effort OSF board refresh from the same Cosmo Send payload.
+ * Never throws to the Cosmo caller — Draft import / replay must stay reliable.
+ */
+export async function refreshOsfBoardBestEffort(
+  args: OsfBoardRefreshJob,
+): Promise<void> {
   try {
     await prisma.$transaction(async (tx) => {
       let mapped = args.mapped;
@@ -68,7 +72,7 @@ async function refreshOsfBoardBestEffort(args: {
         mapped,
         sourceUpdatedAt: args.sourceUpdatedAt,
       });
-    }, { timeout: 20_000 });
+    }, { maxWait: 15_000, timeout: 120_000 });
   } catch (boardError) {
     console.error("osf_board_sync_after_push_failed", {
       event: "osf_board_sync_after_push_failed",
@@ -354,7 +358,11 @@ export async function ingestCosmoOsfRequirementImport(args: {
   idempotencyKeyHeader: string | null;
   body: unknown;
   now?: Date;
-}): Promise<{ status: 200 | 201; body: CosmoIngestSuccessResponse }> {
+}): Promise<{
+  status: 200 | 201;
+  body: CosmoIngestSuccessResponse;
+  boardRefresh: OsfBoardRefreshJob | null;
+}> {
   const now = args.now ?? new Date();
   const credential = await authenticateIntegrationCredential({
     authorizationHeader: args.authorizationHeader,
@@ -386,12 +394,15 @@ export async function ingestCosmoOsfRequirementImport(args: {
     });
     // Replays still refresh the board so a Send after deploy fills OsfWorkingItem
     // even when Cosmo retries the same idempotency key.
-    await refreshOsfBoardBestEffort({
-      companyId: credential.companyId,
-      items: payload.items,
-      sourceUpdatedAt: new Date(payload.source.sentAt),
-    });
-    return { status: 200 as const, body };
+    return {
+      status: 200 as const,
+      body,
+      boardRefresh: {
+        companyId: credential.companyId,
+        items: payload.items,
+        sourceUpdatedAt: new Date(payload.source.sentAt),
+      },
+    };
   }
 
   // Fast path outside a write txn (safe under unique (companyId, idempotencyKey)).
@@ -486,27 +497,31 @@ export async function ingestCosmoOsfRequirementImport(args: {
         };
       },
       {
-        maxWait: 10_000,
-        timeout: 30_000,
+        maxWait: 15_000,
+        timeout: 60_000,
       },
     );
-    // After a successful Draft import, refresh the OSF board with the same Cosmo token payload.
-    // Kept outside the import txn so a missing board migration cannot block Send to Supplier Portal.
-    if (result.httpStatus === 201 && "mapped" in result && result.mapped) {
-      await refreshOsfBoardBestEffort({
-        companyId: credential.companyId,
-        items: payload.items,
-        mapped: result.mapped,
-        sourceUpdatedAt: new Date(payload.source.sentAt),
-      });
-    } else if (result.httpStatus === 200) {
-      await refreshOsfBoardBestEffort({
-        companyId: credential.companyId,
-        items: payload.items,
-        sourceUpdatedAt: new Date(payload.source.sentAt),
-      });
-    }
-    return { status: result.httpStatus, body: result.body };
+    // Board sync is scheduled by the route via next/server `after()` so Cosmo
+    // gets 201 before N-line upserts can close the socket (UND_ERR_SOCKET).
+    return {
+      status: result.httpStatus,
+      body: result.body,
+      boardRefresh:
+        result.httpStatus === 201 && "mapped" in result && result.mapped
+          ? {
+              companyId: credential.companyId,
+              items: payload.items,
+              mapped: result.mapped,
+              sourceUpdatedAt: new Date(payload.source.sentAt),
+            }
+          : result.httpStatus === 200
+            ? {
+                companyId: credential.companyId,
+                items: payload.items,
+                sourceUpdatedAt: new Date(payload.source.sentAt),
+              }
+            : null,
+    };
   } catch (error) {
     // Postgres aborts the interactive transaction after a unique violation, so
     // concurrent losers must be handled outside the failed txn.

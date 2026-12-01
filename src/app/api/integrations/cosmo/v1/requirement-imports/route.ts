@@ -1,7 +1,13 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { CosmoIngestError, cosmoErrorResponse } from "@/lib/integrations/cosmo/errors";
-import { ingestCosmoOsfRequirementImport } from "@/lib/integrations/cosmo/ingest";
+import {
+  ingestCosmoOsfRequirementImport,
+  refreshOsfBoardBestEffort,
+} from "@/lib/integrations/cosmo/ingest";
+
+/** Full OSF pushes (~600+ lines) need headroom beyond the default serverless limit. */
+export const maxDuration = 300;
 
 const allowedErrorTypes = new Set([
   "Error", "TypeError", "RangeError", "ReferenceError",
@@ -26,6 +32,13 @@ export async function POST(request: Request) {
       idempotencyKeyHeader: request.headers.get("idempotency-key"),
       body,
     });
+
+    if (result.boardRefresh) {
+      const job = result.boardRefresh;
+      after(() => {
+        void refreshOsfBoardBestEffort(job);
+      });
+    }
 
     return NextResponse.json(result.body, { status: result.status });
   } catch (error) {

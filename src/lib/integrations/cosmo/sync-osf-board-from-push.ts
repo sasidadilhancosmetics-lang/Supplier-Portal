@@ -2,20 +2,28 @@ import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
 
+import { createId } from "@/lib/id";
+
 import type { MappedLine } from "./mapping";
 import type { CosmoOsfItem } from "./schema";
 
 const PURPOSE = "OSF_WORKING_SET";
+const UPDATE_CHUNK = 40;
 
 function decimalText(value: number | string | null | undefined): string | null {
   if (value == null) return null;
   return String(value);
 }
 
+function chunk<T>(rows: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < rows.length; i += size) out.push(rows.slice(i, i + size));
+  return out;
+}
+
 /**
  * Refresh the Staff OSF board from an existing Cosmo OSF push (cosmo-osf-push.v1).
- * Uses the same SUPPLIER_PORTAL_INTEGRATION_TOKEN / OSF_REQUIREMENTS ingest path —
- * no separate Cosmo credential or Vercel env change.
+ * Batches reads/writes so a full Main OSF (~600+ lines) does not N+1 timeout.
  */
 export async function syncOsfBoardFromOsfPush(
   tx: Prisma.TransactionClient,
@@ -27,7 +35,46 @@ export async function syncOsfBoardFromOsfPush(
   },
 ): Promise<number> {
   const { companyId, items, mapped, sourceUpdatedAt } = args;
-  let updated = 0;
+  if (items.length === 0) {
+    await tx.cosmoSyncState.upsert({
+      where: { companyId_purpose: { companyId, purpose: PURPOSE } },
+      create: {
+        companyId,
+        purpose: PURPOSE,
+        lastSuccessAt: new Date(),
+        lastAttemptAt: new Date(),
+        lastItemCount: 0,
+      },
+      update: {
+        lastSuccessAt: new Date(),
+        lastAttemptAt: new Date(),
+        lastItemCount: 0,
+        lastErrorCode: null,
+      },
+    });
+    return 0;
+  }
+
+  const skus = items.map((item) => item.sku);
+  const existing = await tx.osfWorkingItem.findMany({
+    where: { companyId, sku: { in: skus } },
+    select: { id: true, sku: true, sourceUpdatedAt: true },
+  });
+  const bySku = new Map(existing.map((row) => [row.sku, row]));
+
+  const toCreate: Prisma.OsfWorkingItemCreateManyInput[] = [];
+  const toUpdate: Array<{
+    id: string;
+    name: string;
+    brandName: string;
+    brandId: string | null;
+    productId: string | null;
+    erp1Priority: string | null;
+    erp2Priority: string | null;
+    rop: string | null;
+    reorderQty: string;
+    stockOnHand: string | null;
+  }> = [];
 
   for (let index = 0; index < items.length; index++) {
     const item = items[index]!;
@@ -35,45 +82,77 @@ export async function syncOsfBoardFromOsfPush(
     const stock = decimalText(item.snapshot?.totalStock);
     const rop = decimalText(item.snapshot?.totalRop);
     const reorderQty = String(item.quantity.totalOrderQty);
-
-    const current = await tx.osfWorkingItem.findUnique({
-      where: { companyId_sku: { companyId, sku: item.sku } },
-      select: { sourceUpdatedAt: true },
-    });
+    const name = item.description.trim() || item.sku;
+    const brandName = item.brand.name;
+    const brandId = line?.brandId ?? null;
+    const productId = line?.productId ?? null;
+    const erp1Priority = item.priorities?.erp1 ?? null;
+    const erp2Priority = item.priorities?.erp2 ?? null;
+    const current = bySku.get(item.sku);
     if (current && current.sourceUpdatedAt >= sourceUpdatedAt) continue;
 
-    await tx.osfWorkingItem.upsert({
-      where: { companyId_sku: { companyId, sku: item.sku } },
-      create: {
+    if (!current) {
+      toCreate.push({
+        id: createId(),
         companyId,
         sku: item.sku,
-        name: item.description.trim() || item.sku,
-        brandName: item.brand.name,
-        brandId: line?.brandId ?? null,
-        productId: line?.productId ?? null,
-        erp1Priority: item.priorities?.erp1 ?? null,
-        erp2Priority: item.priorities?.erp2 ?? null,
+        name,
+        brandName,
+        brandId,
+        productId,
+        erp1Priority,
+        erp2Priority,
         rop,
         reorderQty,
         stockOnHand: stock,
         sourceUpdatedAt,
-      },
-      update: {
-        name: item.description.trim() || item.sku,
-        brandName: item.brand.name,
-        brandId: line?.brandId ?? null,
-        productId: line?.productId ?? null,
-        erp1Priority: item.priorities?.erp1 ?? null,
-        erp2Priority: item.priorities?.erp2 ?? null,
-        rop,
-        reorderQty,
-        stockOnHand: stock,
-        sourceUpdatedAt,
-      },
+      });
+      continue;
+    }
+
+    toUpdate.push({
+      id: current.id,
+      name,
+      brandName,
+      brandId,
+      productId,
+      erp1Priority,
+      erp2Priority,
+      rop,
+      reorderQty,
+      stockOnHand: stock,
     });
-    updated++;
   }
 
+  if (toCreate.length > 0) {
+    for (const batch of chunk(toCreate, 200)) {
+      await tx.osfWorkingItem.createMany({ data: batch });
+    }
+  }
+
+  for (const batch of chunk(toUpdate, UPDATE_CHUNK)) {
+    await Promise.all(
+      batch.map((row) =>
+        tx.osfWorkingItem.update({
+          where: { id: row.id },
+          data: {
+            name: row.name,
+            brandName: row.brandName,
+            brandId: row.brandId,
+            productId: row.productId,
+            erp1Priority: row.erp1Priority,
+            erp2Priority: row.erp2Priority,
+            rop: row.rop,
+            reorderQty: row.reorderQty,
+            stockOnHand: row.stockOnHand,
+            sourceUpdatedAt,
+          },
+        }),
+      ),
+    );
+  }
+
+  const updated = toCreate.length + toUpdate.length;
   await tx.cosmoSyncState.upsert({
     where: { companyId_purpose: { companyId, purpose: PURPOSE } },
     create: {
