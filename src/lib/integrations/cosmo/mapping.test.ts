@@ -74,7 +74,7 @@ describe("mapInboundLines", () => {
     expect(line!.productId).toBeNull();
   });
 
-  it("preserves zero-quantity lines as REJECTED_ZERO_QTY", () => {
+  it("preserves zero-quantity lines as REJECTED_ZERO_QTY but still resolves product", () => {
     const productsBySku = new Map([
       ["Z", [{ id: "p1", brandId: "br_a", sku: "Z" }]],
     ]);
@@ -84,7 +84,8 @@ describe("mapInboundLines", () => {
       productsBySku,
     });
     expect(line!.mappingStatus).toBe("REJECTED_ZERO_QTY");
-    expect(line!.productId).toBeNull();
+    expect(line!.brandId).toBe("br_a");
+    expect(line!.productId).toBe("p1");
     expect(line!.quantityProposed).toBe(0);
   });
 

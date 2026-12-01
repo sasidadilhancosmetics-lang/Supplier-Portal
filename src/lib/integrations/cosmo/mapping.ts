@@ -63,21 +63,11 @@ export function mapInboundLines(args: {
       quantityPlanned: qty,
     };
 
-    if (qty === 0) {
-      const brand = args.brandsByName.get(item.brand.name) ?? null;
-      return {
-        ...base,
-        mappingStatus: "REJECTED_ZERO_QTY" as const,
-        brandId: brand?.brandId ?? null,
-        productId: null,
-      };
-    }
-
     const brand = args.brandsByName.get(item.brand.name);
     if (!brand) {
       return {
         ...base,
-        mappingStatus: "UNKNOWN_BRAND" as const,
+        mappingStatus: qty === 0 ? ("REJECTED_ZERO_QTY" as const) : ("UNKNOWN_BRAND" as const),
         brandId: null,
         productId: null,
       };
@@ -89,7 +79,8 @@ export function mapInboundLines(args: {
     if (onBrand.length === 0) {
       return {
         ...base,
-        mappingStatus: "UNKNOWN_SKU" as const,
+        // Zero-qty still keeps brand for board display; product stays unresolved.
+        mappingStatus: qty === 0 ? ("REJECTED_ZERO_QTY" as const) : ("UNKNOWN_SKU" as const),
         brandId: brand.brandId,
         productId: null,
       };
@@ -97,9 +88,20 @@ export function mapInboundLines(args: {
     if (onBrand.length > 1) {
       return {
         ...base,
-        mappingStatus: "AMBIGUOUS_SKU" as const,
+        mappingStatus: qty === 0 ? ("REJECTED_ZERO_QTY" as const) : ("AMBIGUOUS_SKU" as const),
         brandId: brand.brandId,
         productId: null,
+      };
+    }
+
+    // Resolve product even when qty is 0 so the OSF board can show/filter/photos.
+    // Draft requirements still require quantityPlanned > 0 in createImportGraph.
+    if (qty === 0) {
+      return {
+        ...base,
+        mappingStatus: "REJECTED_ZERO_QTY" as const,
+        brandId: brand.brandId,
+        productId: onBrand[0]!.id,
       };
     }
 

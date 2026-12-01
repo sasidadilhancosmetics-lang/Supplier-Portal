@@ -79,14 +79,28 @@ describe("OSF-owned product references", () => {
     expect(tx.product.update).not.toHaveBeenCalled();
   });
 
-  it("does not merge two source vendors under one brand name or create zero-quantity products", async () => {
+  it("does not merge two source vendors under one brand name", async () => {
     const ambiguous = await provisionOsfProducts(tx as never, "company-a", [
       item("SKU-1", "Brand A", "vendor-a"),
       item("SKU-2", "Brand A", "vendor-b"),
       item("ZERO", "Brand B", "vendor-c", 0),
     ]);
     expect([...ambiguous]).toEqual(["Brand A"]);
-    expect(tx.brand.createMany).not.toHaveBeenCalled();
-    expect(tx.product.createMany).not.toHaveBeenCalled();
+    expect(tx.brand.createMany).toHaveBeenCalledWith({
+      data: [{ id: "generated", companyId: "company-a", name: "Brand B" }],
+    });
+    expect(tx.product.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({ sku: "ZERO", name: "Title ZERO", isActive: true }),
+      ],
+    });
+  });
+
+  it("provisions zero-quantity SKUs so the board can show the full OSF set", async () => {
+    await provisionOsfProducts(tx as never, "company-a", [item("ZERO", "Brand Z", "vendor-z", 0)]);
+    expect(tx.brand.createMany).toHaveBeenCalledTimes(1);
+    expect(tx.product.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ sku: "ZERO", isActive: true })],
+    });
   });
 });

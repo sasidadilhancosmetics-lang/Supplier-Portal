@@ -505,10 +505,10 @@ export async function ingestCosmoOsfRequirementImport(args: {
         };
       },
       {
-        // Large Main OSF (~600+ lines) needs headroom for lock + provision + graph.
+        // Full Main OSF (~3k lines) needs headroom for lock + provision + graph.
         // Board sync runs after the HTTP response via `after()`.
         maxWait: 20_000,
-        timeout: 120_000,
+        timeout: 180_000,
       },
     );
     // Board sync is scheduled by the route via next/server `after()` so Cosmo

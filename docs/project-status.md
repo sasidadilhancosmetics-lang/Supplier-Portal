@@ -20,6 +20,8 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- Cosmo Send full OSF set (1 December): owner wants all filtered OSF SKUs on Portal (~2844), not only TOTAL ORDER QTY > 0. Cosmo Send no longer drops zero-qty lines; Portal max items 2000→5000; provision/mapping resolve zero-qty products for board/photos; Draft requirements still require qty > 0. Deploy Portal then Cosmo, then Send again.
+
 - Portal Vercel deploy failed on `c5a562a` (1 December): Zod `imageUrl` optional+transform typed as required → tsc failed. Made `imageUrl` a plain optional string and redeployed.
 
 - Cosmo Main OSF ~2844 SKUs vs Portal board ~648 (1 December): **by design**. Cosmo **Send to Supplier Portal** only pushes lines with **TOTAL ORDER QTY > 0** (live Cosmo ROP − ERP stock). Full workbook/catalog count is not the board working set. Latest successful import had 641 lines; board backfilled to 648.

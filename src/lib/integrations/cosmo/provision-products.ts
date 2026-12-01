@@ -20,7 +20,6 @@ export async function provisionOsfProducts(
 ): Promise<Set<string>> {
   const vendorsByBrand = new Map<string, Set<string>>();
   for (const item of items) {
-    if (item.quantity.totalOrderQty <= 0) continue;
     const vendors = vendorsByBrand.get(item.brand.name) ?? new Set<string>();
     vendors.add(item.brand.cosmoVendorId);
     vendorsByBrand.set(item.brand.name, vendors);
@@ -45,7 +44,8 @@ export async function provisionOsfProducts(
     for (const brand of brandsToCreate) brandIds.set(brand.name, brand.id);
   }
 
-  const skus = [...new Set(items.filter((item) => item.quantity.totalOrderQty > 0).map((item) => item.sku))];
+  // Include zero-qty SKUs so the Portal board can show the full Cosmo OSF set.
+  const skus = [...new Set(items.map((item) => item.sku))];
   const products = await tx.product.findMany({
     where: { companyId, sku: { in: skus } },
     select: { id: true, brandId: true, sku: true, name: true, isActive: true },
@@ -69,7 +69,7 @@ export async function provisionOsfProducts(
   const nameUpdates: Array<{ id: string; name: string }> = [];
 
   for (const item of items) {
-    if (item.quantity.totalOrderQty <= 0 || ambiguousBrands.has(item.brand.name)) continue;
+    if (ambiguousBrands.has(item.brand.name)) continue;
     const brandId = brandIds.get(item.brand.name);
     if (!brandId) continue;
     const productKey = key(brandId, item.sku);
