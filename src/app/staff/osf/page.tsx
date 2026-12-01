@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { OsfBoardClient } from "@/components/staff/osf-board-client";
-import { OsfBoardUpload } from "@/components/staff/osf-board-upload";
 import { ProductPhoto } from "@/components/staff/product-photo";
 import { formatCataloguePrice } from "@/lib/supplier/catalogue-price-format";
 import { formatDateTime } from "@/lib/dates";
@@ -67,7 +66,7 @@ async function Board({
             </p>
           ) : (
             <p className="text-sm text-muted-foreground" role="status">
-              Upload a Cosmo OSF .xlsx below, or use Cosmo Send when the integration token works.
+              Board is empty. Upload a Cosmo OSF .xlsx on OSF Imports, or use Cosmo Send.
             </p>
           )}
           {model.sync?.lastErrorCode ? (
@@ -77,11 +76,9 @@ async function Board({
           ) : null}
         </div>
         <Link href="/staff/osf-imports" className="inline-flex min-h-11 items-center text-sm underline">
-          OSF Imports
+          Upload / OSF Imports
         </Link>
       </div>
-
-      <OsfBoardUpload />
 
       <form method="get" action="/staff/osf" className="flex flex-wrap items-end gap-3 rounded-lg border p-4">
         <label className="grid gap-1 text-sm">
@@ -127,7 +124,7 @@ async function Board({
         <p role="status">
           {model.sync?.lastSuccessAt
             ? "No OSF board items match these filters. Clear Max stock / ROP % or Priority and try again."
-            : "Board is empty. Upload the Cosmo OSF .xlsx to load reorder lines."}
+            : "Board is empty. Open Upload / OSF Imports to load a Cosmo OSF .xlsx."}
         </p>
       ) : (
         <ul className="space-y-4">
@@ -201,7 +198,7 @@ export default function OsfBoardPage({
       <header className="space-y-2">
         <h1 className="text-3xl font-semibold tracking-tight">OSF board</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">
-          Upload Cosmo OSF, filter by brand / OSF priority / stock coverage, allocate to mapped suppliers, and send Portal requests. Purchasing continues from this board (requests → PO → delivery → receipt).
+          Filter by brand / OSF priority / stock coverage, allocate to mapped suppliers, and send Portal requests. Upload Cosmo OSF spreadsheets from OSF Imports. Purchasing continues from this board (requests → PO → delivery → receipt).
         </p>
       </header>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading OSF board…</p>}>

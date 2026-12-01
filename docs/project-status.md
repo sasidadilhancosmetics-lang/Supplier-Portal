@@ -20,6 +20,8 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- OSF spreadsheet upload moved to `/staff/osf-imports` (1 December): board page keeps filters/allocate only; successful import redirects to `/staff/osf`. Deploy Portal required.
+
 - Cosmo Send socket close (1 December): Portal ingest returned after board N+1 upserts (~600 lines), Cosmo saw `UND_ERR_SOCKET` / other side closed. Portal now responds after Draft import and runs board refresh via `after()`; board sync batched; route `maxDuration` 300. Cosmo client timeout 120s + one retry. Deploy Portal then Cosmo.
 
 - Portal navigation perf round 2 (1 December, local): OSF board SQL-paginates (no full-table hydrate); company sidebar `prefetch={false}`; header permissions + unread in parallel; Neon `poolQueryViaFetch`; staff dashboard loads permission codes once. Auth memoization / 15‑min lastLogin / Prisma reuse from round 1 kept. Hosted feel still depends on Neon wake after idle. Deploy Portal required. No Cosmo changes in this round.

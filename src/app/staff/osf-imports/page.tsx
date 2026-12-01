@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { OsfBoardUpload } from "@/components/staff/osf-board-upload";
 import { OsfImportStatusBadge } from "@/components/staff/osf-import-status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { listOsfImportsForCompany } from "@/lib/osf-imports/queries";
@@ -21,14 +22,24 @@ export default async function OsfImportsListPage() {
       <div className="flex max-w-2xl flex-col gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">OSF imports</h1>
         <p className="text-base leading-7 text-muted-foreground">
-          Unified review for Cosmo OSF pushes. Open an import to map brands and
-          products, edit planned quantities, and exclude lines — all on one page.
+          Unified review for Cosmo OSF pushes. Upload a Cosmo OSF spreadsheet to
+          fill the ordering board, or open an import to map brands and products,
+          edit planned quantities, and exclude lines.
         </p>
+      </div>
+
+      <OsfBoardUpload />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold tracking-tight">Cosmo Send imports</h2>
+        <Link href="/staff/osf" className="inline-flex min-h-11 items-center text-sm underline">
+          Open OSF board
+        </Link>
       </div>
 
       {imports.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No OSF imports yet. Cosmo pushes appear here after ingest.
+          No Cosmo Send imports yet. Upload a spreadsheet above, or wait for Cosmo Send.
         </p>
       ) : (
         <ul className="flex flex-col gap-3">

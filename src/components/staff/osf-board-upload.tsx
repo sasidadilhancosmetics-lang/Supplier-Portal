@@ -42,6 +42,7 @@ export function OsfBoardUpload() {
         }
         setResult(json);
         form.reset();
+        router.push("/staff/osf");
         router.refresh();
       } catch {
         setError("Unable to reach the upload endpoint.");
@@ -58,7 +59,7 @@ export function OsfBoardUpload() {
         <h2 className="font-medium">Upload Cosmo OSF spreadsheet</h2>
         <p className="text-sm text-muted-foreground">
           Use the Cosmo OSF <code>.xlsx</code> (Main sheet). Rows with TOTAL ORDER QTY &gt; 0
-          fill this board so you can filter, allocate, and send supplier requests without Cosmo Send.
+          fill the OSF board so purchasing can filter, allocate, and send supplier requests without Cosmo Send.
         </p>
       </div>
       <label className="grid gap-1 text-sm">
@@ -89,7 +90,7 @@ export function OsfBoardUpload() {
           {result.skippedNonPositiveQty
             ? ` · skipped ${result.skippedNonPositiveQty} with no order qty`
             : ""}
-          . Filter and send requests below.
+          . Opening the OSF board…
         </p>
       ) : null}
     </form>
