@@ -18,6 +18,7 @@ import {
   sendOsfBoardBulkAllocationAction,
   type RecentSupplierRow,
 } from "@/app/staff/osf/actions";
+import { OsfSupplierQtyDialog } from "@/components/staff/osf-supplier-qty-dialog";
 import { buttonVariants } from "@/components/ui/button";
 import {
   clearOsfBoardBucket,
@@ -31,6 +32,9 @@ import {
 import { cn } from "@/lib/utils";
 
 const BUCKET_HREF = "/staff/osf/bucket";
+
+const actionButtonClass =
+  "h-11 min-h-11 w-full justify-center px-3 text-center text-xs leading-tight transition-colors duration-150 sm:text-sm";
 
 type ItemSupplierState = {
   suppliers: RecentSupplierRow[] | null;
@@ -177,17 +181,12 @@ export function OsfBoardAddButton({ item }: { item: OsfBoardBucketItem }) {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-2">
       <button
         type="button"
         onClick={handleAdd}
         aria-pressed={inBucket}
-        className={cn(
-          buttonVariants({
-            className:
-              "h-auto min-h-11 w-full justify-end whitespace-normal px-3 text-right text-xs leading-tight transition-colors duration-150",
-          }),
-        )}
+        className={cn(buttonVariants({ className: actionButtonClass }))}
       >
         {inBucket ? "Added" : "ADD"}
       </button>
@@ -199,7 +198,12 @@ export function OsfBoardAddButton({ item }: { item: OsfBoardBucketItem }) {
       {inBucket ? (
         <Link
           href={BUCKET_HREF}
-          className="inline-flex min-h-8 w-full items-center justify-center text-xs underline"
+          className={cn(
+            buttonVariants({
+              variant: "outline",
+              className: "h-9 min-h-9 w-full justify-center text-xs no-underline transition-colors duration-150",
+            }),
+          )}
         >
           View bucket
         </Link>
@@ -235,7 +239,12 @@ export function OsfBoardBucketView() {
   const { bucket, hydrated, removeFromBucket, clearBucket } = useBucketContext();
   const [pending, startTransition] = useTransition();
   const [supplierState, setSupplierState] = useState<Record<string, ItemSupplierState>>({});
-  const [applySupplierId, setApplySupplierId] = useState("");
+  const [selectValueByItem, setSelectValueByItem] = useState<Record<string, string>>({});
+  const [dialog, setDialog] = useState<{
+    workingItemId: string;
+    supplier: RecentSupplierRow;
+    defaultQty: string;
+  } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -249,17 +258,7 @@ export function OsfBoardBucketView() {
     });
   }, [bucket]);
 
-  const knownSuppliers = useMemo(() => {
-    const byId = new Map<string, RecentSupplierRow>();
-    for (const state of Object.values(supplierState)) {
-      for (const row of state.suppliers ?? []) {
-        byId.set(row.supplierId, row);
-      }
-    }
-    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [supplierState]);
-
-  const handleLoadSuppliers = (item: OsfBoardBucketItem) => {
+  const loadSuppliersForItem = (item: OsfBoardBucketItem) => {
     setSupplierState((prev) => ({
       ...prev,
       [item.workingItemId]: {
@@ -283,11 +282,6 @@ export function OsfBoardBucketView() {
           };
         }
         const qtyBySupplier = { ...current.qtyBySupplier };
-        for (const row of result.suppliers) {
-          if (qtyBySupplier[row.supplierId] === undefined) {
-            qtyBySupplier[row.supplierId] = "";
-          }
-        }
         return {
           ...prev,
           [item.workingItemId]: {
@@ -301,71 +295,58 @@ export function OsfBoardBucketView() {
     });
   };
 
-  const handleQtyChange = (workingItemId: string, supplierId: string, value: string) => {
+  const handleSelectSupplier = (item: OsfBoardBucketItem, supplierId: string) => {
+    setSelectValueByItem((prev) => ({ ...prev, [item.workingItemId]: "" }));
+    if (!supplierId) return;
+    const state = supplierState[item.workingItemId];
+    const supplier = state?.suppliers?.find((row) => row.supplierId === supplierId);
+    if (!supplier) return;
+    setDialog({
+      workingItemId: item.workingItemId,
+      supplier,
+      defaultQty: (state?.qtyBySupplier[supplierId] ?? "").trim() || item.reorderQty,
+    });
+  };
+
+  const handleConfirmQty = (quantity: string) => {
+    if (!dialog) return;
     setSupplierState((prev) => {
-      const current = prev[workingItemId] ?? emptySupplierState();
+      const current = prev[dialog.workingItemId] ?? emptySupplierState();
       return {
         ...prev,
-        [workingItemId]: {
+        [dialog.workingItemId]: {
           ...current,
-          qtyBySupplier: { ...current.qtyBySupplier, [supplierId]: value },
+          qtyBySupplier: {
+            ...current.qtyBySupplier,
+            [dialog.supplier.supplierId]: quantity,
+          },
         },
       };
     });
+    setDialog(null);
   };
 
-  const ensureSupplierOnItem = (
-    state: ItemSupplierState,
-    supplier: RecentSupplierRow,
-    defaultQty: string,
-  ): ItemSupplierState => {
-    const suppliers = state.suppliers ?? [];
-    const hasSupplier = suppliers.some((row) => row.supplierId === supplier.supplierId);
-    const nextSuppliers = hasSupplier ? suppliers : [...suppliers, supplier];
-    const qtyBySupplier = { ...state.qtyBySupplier };
-    if (!(qtyBySupplier[supplier.supplierId] ?? "").trim()) {
-      qtyBySupplier[supplier.supplierId] = defaultQty;
-    }
-    return {
-      ...state,
-      suppliers: nextSuppliers,
-      qtyBySupplier,
-    };
-  };
-
-  const handleApplySupplierToAll = () => {
-    const supplier = knownSuppliers.find((row) => row.supplierId === applySupplierId);
+  const handleEditLine = (item: OsfBoardBucketItem, supplierId: string) => {
+    const state = supplierState[item.workingItemId];
+    const supplier = state?.suppliers?.find((row) => row.supplierId === supplierId);
     if (!supplier) return;
-    setSupplierState((prev) => {
-      const next = { ...prev };
-      for (const item of bucket) {
-        const current = next[item.workingItemId] ?? emptySupplierState();
-        next[item.workingItemId] = ensureSupplierOnItem(current, supplier, item.reorderQty);
-      }
-      return next;
+    setDialog({
+      workingItemId: item.workingItemId,
+      supplier,
+      defaultQty: (state?.qtyBySupplier[supplierId] ?? "").trim() || item.reorderQty,
     });
-    setMessage(`Applied ${supplier.name} to all bucket items. Adjust qty per item as needed.`);
-    setError(null);
   };
 
-  const handleApplySupplierToItemLine = (
-    sourceItemId: string,
-    supplier: RecentSupplierRow,
-  ) => {
+  const handleRemoveLine = (workingItemId: string, supplierId: string) => {
     setSupplierState((prev) => {
-      const next = { ...prev };
-      for (const item of bucket) {
-        const current = next[item.workingItemId] ?? emptySupplierState();
-        const defaultQty =
-          item.workingItemId === sourceItemId
-            ? (current.qtyBySupplier[supplier.supplierId] ?? item.reorderQty)
-            : item.reorderQty;
-        next[item.workingItemId] = ensureSupplierOnItem(current, supplier, defaultQty);
-      }
-      return next;
+      const current = prev[workingItemId] ?? emptySupplierState();
+      const qtyBySupplier = { ...current.qtyBySupplier };
+      delete qtyBySupplier[supplierId];
+      return {
+        ...prev,
+        [workingItemId]: { ...current, qtyBySupplier },
+      };
     });
-    setMessage(`Applied ${supplier.name} to all bucket items.`);
-    setError(null);
   };
 
   const buildAllocations = () => {
@@ -391,11 +372,11 @@ export function OsfBoardBucketView() {
     setError(null);
     setMessage(null);
     if (!allocations.length) {
-      setError("Enter at least one quantity for a supplier before sending.");
+      setError("Choose a supplier and enter qty for at least one item before sending.");
       return;
     }
     if (allocations.length > OSF_BOARD_BUCKET_MAX_ALLOCATIONS) {
-      setError(`Too many allocations (max ${OSF_BOARD_BUCKET_MAX_ALLOCATIONS}). Remove some qty lines.`);
+      setError(`Too many allocations (max ${OSF_BOARD_BUCKET_MAX_ALLOCATIONS}). Remove some lines.`);
       return;
     }
     startTransition(async () => {
@@ -406,7 +387,6 @@ export function OsfBoardBucketView() {
       }
       clearBucket();
       setSupplierState({});
-      setApplySupplierId("");
       setMessage(`Sent ${result.requestCount ?? allocations.length} supplier request(s).`);
       router.refresh();
     });
@@ -415,7 +395,6 @@ export function OsfBoardBucketView() {
   const handleClear = () => {
     clearBucket();
     setSupplierState({});
-    setApplySupplierId("");
     setMessage(null);
     setError(null);
   };
@@ -432,12 +411,12 @@ export function OsfBoardBucketView() {
             Request bucket ({bucket.length})
           </h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Assign one supplier to all items, or different suppliers per item. Multiple suppliers on one SKU are fine.
+            For each item, select a supplier, enter qty (recent price and date shown), then send. You can add more than one supplier per item.
           </p>
         </div>
         <Link
           href="/staff/osf"
-          className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
+          className={cn(buttonVariants({ variant: "outline", className: "min-h-11 justify-center" }))}
         >
           Back to OSF board
         </Link>
@@ -452,48 +431,15 @@ export function OsfBoardBucketView() {
         </p>
       ) : (
         <div className="space-y-6">
-          {knownSuppliers.length ? (
-            <div className="space-y-2 rounded-lg border p-4">
-              <p className="text-sm font-medium">Apply one supplier to all items</p>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                <label className="grid min-w-0 flex-1 gap-1 text-sm">
-                  Supplier
-                  <select
-                    value={applySupplierId}
-                    onChange={(event) => setApplySupplierId(event.target.value)}
-                    className="min-h-11 w-full rounded-md border bg-background px-3"
-                  >
-                    <option value="">Select supplier</option>
-                    {knownSuppliers.map((row) => (
-                      <option key={row.supplierId} value={row.supplierId}>
-                        {row.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  disabled={pending || !applySupplierId}
-                  onClick={handleApplySupplierToAll}
-                  className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
-                >
-                  Apply to all
-                </button>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Uses reorder qty as the starting qty per item. Edit any line before send.
-              </p>
-            </div>
-          ) : null}
-
           <ul className="space-y-4">
             {bucket.map((item) => {
               const state = supplierState[item.workingItemId] ?? emptySupplierState();
+              const lines = Object.entries(state.qtyBySupplier).filter(([, qty]) => qty.trim());
               return (
-                <li key={item.workingItemId} className="space-y-3 rounded-lg border p-4">
+                <li key={item.workingItemId} className="space-y-3 rounded-xl border bg-card p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium [overflow-wrap:anywhere]">{item.name}</p>
+                      <p className="text-sm font-semibold [overflow-wrap:anywhere]">{item.name}</p>
                       <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                         {item.brandName} · {item.sku} · Reorder {item.reorderQty}
                       </p>
@@ -501,21 +447,46 @@ export function OsfBoardBucketView() {
                     <button
                       type="button"
                       onClick={() => removeFromBucket(item.workingItemId)}
-                      className={cn(buttonVariants({ variant: "ghost", className: "min-h-11 shrink-0" }))}
+                      className={cn(
+                        buttonVariants({
+                          variant: "ghost",
+                          className: "min-h-11 shrink-0 justify-center",
+                        }),
+                      )}
                     >
                       Remove
                     </button>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={pending || state.loading}
-                    aria-busy={state.loading || undefined}
-                    onClick={() => handleLoadSuppliers(item)}
-                    className={cn(buttonVariants({ variant: "outline", className: "min-h-11 w-full" }))}
-                  >
-                    {state.suppliers ? "Refresh suppliers" : "Load suppliers"}
-                  </button>
+                  {!state.suppliers ? (
+                    <button
+                      type="button"
+                      disabled={pending || state.loading}
+                      aria-busy={state.loading || undefined}
+                      onClick={() => loadSuppliersForItem(item)}
+                      className={cn(buttonVariants({ className: actionButtonClass }))}
+                    >
+                      {state.loading ? "Loading…" : "Select supplier"}
+                    </button>
+                  ) : (
+                    <label className="grid gap-1 text-sm">
+                      <span className="text-muted-foreground">Select supplier</span>
+                      <select
+                        value={selectValueByItem[item.workingItemId] ?? ""}
+                        disabled={pending}
+                        onChange={(event) => handleSelectSupplier(item, event.target.value)}
+                        className="min-h-11 w-full rounded-md border border-primary bg-primary px-3 text-sm font-medium text-primary-foreground"
+                      >
+                        <option value="">Select supplier</option>
+                        {state.suppliers.map((row) => (
+                          <option key={row.supplierId} value={row.supplierId}>
+                            {row.name}
+                            {row.unitPrice ? ` · LKR ${row.unitPrice}` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
 
                   {state.error ? (
                     <p role="alert" className="text-sm text-destructive">{state.error}</p>
@@ -527,45 +498,45 @@ export function OsfBoardBucketView() {
                     </p>
                   ) : null}
 
-                  {state.suppliers?.length ? (
+                  {lines.length ? (
                     <ul className="space-y-2">
-                      {state.suppliers.map((row) => (
-                        <li key={row.supplierId} className="space-y-2 rounded-md border p-3">
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium [overflow-wrap:anywhere]">{row.name}</p>
-                            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                              {row.cosmoSupplierCode ? `${row.cosmoSupplierCode} · ` : ""}
-                              {row.source === "catalogue" && row.unitPrice
-                                ? `Last catalogue LKR ${row.unitPrice}${row.moq ? ` · MOQ ${row.moq}` : ""}`
-                                : "Registered supplier"}
-                            </p>
-                          </div>
-                          <label className="grid gap-1 text-sm">
-                            Qty
-                            <input
-                              inputMode="decimal"
-                              value={state.qtyBySupplier[row.supplierId] ?? ""}
-                              onChange={(event) =>
-                                handleQtyChange(
-                                  item.workingItemId,
-                                  row.supplierId,
-                                  event.target.value,
-                                )
-                              }
-                              className="min-h-11 w-full rounded-md border bg-background px-3"
-                            />
-                          </label>
-                          <button
-                            type="button"
-                            disabled={pending}
-                            onClick={() => handleApplySupplierToItemLine(item.workingItemId, row)}
-                            className={cn(buttonVariants({ variant: "ghost", className: "min-h-11 w-full" }))}
+                      {lines.map(([supplierId, quantity]) => {
+                        const supplier = state.suppliers?.find((row) => row.supplierId === supplierId);
+                        return (
+                          <li
+                            key={supplierId}
+                            className="flex min-h-11 items-center justify-between gap-3 rounded-md border bg-secondary px-3 py-2 text-sm"
                           >
-                            Use this supplier for all items
-                          </button>
-                        </li>
-                      ))}
+                            <span className="min-w-0 truncate font-medium">
+                              {supplier?.name ?? supplierId}
+                            </span>
+                            <div className="flex shrink-0 items-center gap-3">
+                              <span className="tabular-nums">{quantity}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleEditLine(item, supplierId)}
+                                className="text-xs text-muted-foreground transition-colors duration-150 hover:text-foreground"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveLine(item.workingItemId, supplierId)}
+                                className="text-xs text-muted-foreground transition-colors duration-150 hover:text-destructive"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </li>
+                        );
+                      })}
                     </ul>
+                  ) : null}
+
+                  {lines.length && state.suppliers?.length ? (
+                    <p className="text-xs text-muted-foreground">
+                      Pick another supplier from the list to add a second allocation.
+                    </p>
                   ) : null}
                 </li>
               );
@@ -577,7 +548,12 @@ export function OsfBoardBucketView() {
               type="button"
               disabled={pending || !bucket.length}
               onClick={handleClear}
-              className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
+              className={cn(
+                buttonVariants({
+                  variant: "outline",
+                  className: "min-h-11 justify-center",
+                }),
+              )}
             >
               Clear bucket
             </button>
@@ -586,13 +562,24 @@ export function OsfBoardBucketView() {
               disabled={pending || !bucket.length}
               aria-busy={pending || undefined}
               onClick={handleSendAll}
-              className={cn(buttonVariants({ className: "min-h-11 flex-1" }))}
+              className={cn(buttonVariants({ className: "min-h-11 flex-1 justify-center" }))}
             >
               Send requests
             </button>
           </div>
         </div>
       )}
+
+      <OsfSupplierQtyDialog
+        open={Boolean(dialog)}
+        onOpenChange={(open) => {
+          if (!open) setDialog(null);
+        }}
+        supplier={dialog?.supplier ?? null}
+        defaultQty={dialog?.defaultQty ?? ""}
+        confirmLabel="Save qty"
+        onConfirm={handleConfirmQty}
+      />
     </div>
   );
 }

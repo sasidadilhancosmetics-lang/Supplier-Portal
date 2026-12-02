@@ -9,6 +9,7 @@ import {
   type RecentSupplierRow,
 } from "@/app/staff/osf/actions";
 import { OsfBoardAddButton } from "@/components/staff/osf-board-bucket";
+import { OsfSupplierQtyDialog } from "@/components/staff/osf-supplier-qty-dialog";
 import { ProductPhoto } from "@/components/staff/product-photo";
 import { buttonVariants } from "@/components/ui/button";
 import { formatCataloguePrice } from "@/lib/supplier/catalogue-price-format";
@@ -21,6 +22,9 @@ const priceLabels = [
   ["discount", "Discount"],
   ["compareAt", "Compare-at"],
 ] as const;
+
+const actionButtonClass =
+  "h-11 min-h-11 w-full justify-center px-3 text-center text-xs leading-tight transition-colors duration-150 sm:text-sm";
 
 export type OsfBoardCardItem = {
   id: string;
@@ -41,14 +45,24 @@ export type OsfBoardCardItem = {
 export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
   const [pending, startTransition] = useTransition();
   const [suppliers, setSuppliers] = useState<RecentSupplierRow[] | null>(null);
-  const [qtyBySupplier, setQtyBySupplier] = useState<Record<string, string>>({});
+  const [selectValue, setSelectValue] = useState("");
+  const [dialogSupplier, setDialogSupplier] = useState<RecentSupplierRow | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [pendingLine, setPendingLine] = useState<{
+    supplier: RecentSupplierRow;
+    quantity: string;
+  } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const priority = [item.erp1Priority, item.erp2Priority].filter(Boolean).join(" / ");
   const prices = priceLabels.filter(([key]) => item.prices[key] != null);
 
-  const handleLoad = () => {
+  const ensureSuppliers = (onReady?: (rows: RecentSupplierRow[]) => void) => {
+    if (suppliers) {
+      onReady?.(suppliers);
+      return;
+    }
     setError(null);
     setMessage(null);
     startTransition(async () => {
@@ -58,26 +72,46 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
         return;
       }
       setSuppliers(result.suppliers);
-      setQtyBySupplier(Object.fromEntries(result.suppliers.map((row) => [row.supplierId, ""])));
+      onReady?.(result.suppliers);
     });
   };
 
-  const handleSend = (supplierId: string) => {
-    const quantity = (qtyBySupplier[supplierId] ?? "").trim();
+  const handleOpenSupplierPicker = () => {
+    ensureSuppliers();
+  };
+
+  const handleSelectSupplier = (supplierId: string) => {
+    setSelectValue("");
+    if (!supplierId || !suppliers) return;
+    const supplier = suppliers.find((row) => row.supplierId === supplierId);
+    if (!supplier) return;
+    setDialogSupplier(supplier);
+    setDialogOpen(true);
+  };
+
+  const handleConfirmQty = (quantity: string) => {
+    if (!dialogSupplier) return;
+    setPendingLine({ supplier: dialogSupplier, quantity });
+    setMessage(null);
+    setError(null);
+  };
+
+  const handleSend = () => {
+    if (!pendingLine) return;
     setError(null);
     setMessage(null);
     startTransition(async () => {
       const result = await sendOsfBoardAllocationAction({
         workingItemId: item.id,
-        supplierId,
-        quantity,
+        supplierId: pendingLine.supplier.supplierId,
+        quantity: pendingLine.quantity,
       });
       if (!result.ok) {
         setError(result.error ?? "Unable to send request.");
         return;
       }
       setMessage(`Sent ${result.requestCount ?? 1} supplier request(s).`);
-      setQtyBySupplier((prev) => ({ ...prev, [supplierId]: "" }));
+      setPendingLine(null);
     });
   };
 
@@ -143,7 +177,7 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
               buttonVariants({
                 variant: "outline",
                 className:
-                  "h-auto min-h-11 w-full justify-between px-3 text-sm no-underline transition-colors duration-150",
+                  "h-11 min-h-11 w-full justify-between px-3 text-sm no-underline transition-colors duration-150",
               }),
             )}
           >
@@ -153,20 +187,15 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
             </span>
           </Link>
 
-          <div className="grid grid-cols-2 items-stretch gap-2">
+          <div className="grid grid-cols-2 items-start gap-2">
             <button
               type="button"
               disabled={pending}
               aria-busy={pending || undefined}
-              onClick={handleLoad}
-              className={cn(
-                buttonVariants({
-                  className:
-                    "h-auto min-h-11 w-full justify-start whitespace-normal px-3 text-left text-xs leading-tight transition-colors duration-150",
-                }),
-              )}
+              onClick={handleOpenSupplierPicker}
+              className={cn(buttonVariants({ className: actionButtonClass }))}
             >
-              {suppliers ? "Refresh" : "Load Suppliers"}
+              {suppliers ? "Select supplier" : "Load suppliers"}
             </button>
             <OsfBoardAddButton
               item={{
@@ -180,6 +209,45 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
             />
           </div>
 
+          {suppliers?.length ? (
+            <label className="grid gap-1 text-sm">
+              <span className="sr-only">Choose supplier</span>
+              <select
+                value={selectValue}
+                disabled={pending}
+                onChange={(event) => handleSelectSupplier(event.target.value)}
+                className="min-h-11 w-full rounded-md border border-primary bg-primary px-3 text-sm font-medium text-primary-foreground"
+              >
+                <option value="">Select supplier</option>
+                {suppliers.map((row) => (
+                  <option key={row.supplierId} value={row.supplierId}>
+                    {row.name}
+                    {row.unitPrice ? ` · LKR ${row.unitPrice}` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
+          {pendingLine ? (
+            <div className="flex min-h-11 items-center justify-between gap-3 rounded-md border bg-secondary px-3 py-2 text-sm">
+              <span className="min-w-0 truncate font-medium">{pendingLine.supplier.name}</span>
+              <span className="shrink-0 tabular-nums">{pendingLine.quantity}</span>
+            </div>
+          ) : null}
+
+          {pendingLine ? (
+            <button
+              type="button"
+              disabled={pending}
+              aria-busy={pending || undefined}
+              onClick={handleSend}
+              className={cn(buttonVariants({ className: actionButtonClass }))}
+            >
+              Send request
+            </button>
+          ) : null}
+
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
           {message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
 
@@ -188,54 +256,17 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
               No active registered suppliers yet. Approve a supplier on Admin → Suppliers, then try again.
             </p>
           ) : null}
-          {suppliers?.length && suppliers.every((row) => row.source === "registered") ? (
-            <p className="text-sm text-muted-foreground" role="status">
-              No catalogue prices for this SKU yet — showing registered Portal suppliers.
-            </p>
-          ) : null}
-          {suppliers?.length ? (
-            <ul className="space-y-2 border-t pt-3">
-              {suppliers.map((row) => (
-                <li key={row.supplierId} className="space-y-2 rounded-md border p-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium [overflow-wrap:anywhere]">{row.name}</p>
-                    <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                      {row.cosmoSupplierCode ? `${row.cosmoSupplierCode} · ` : ""}
-                      {row.source === "catalogue" && row.unitPrice
-                        ? `Last catalogue LKR ${row.unitPrice}${row.moq ? ` · MOQ ${row.moq}` : ""}`
-                        : "Registered supplier"}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-end gap-2">
-                    <label className="grid min-w-0 flex-1 gap-1 text-sm">
-                      Qty
-                      <input
-                        inputMode="decimal"
-                        value={qtyBySupplier[row.supplierId] ?? ""}
-                        onChange={(event) =>
-                          setQtyBySupplier((prev) => ({
-                            ...prev,
-                            [row.supplierId]: event.target.value,
-                          }))
-                        }
-                        className="min-h-11 w-full rounded-md border bg-background px-3"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      disabled={pending || !(qtyBySupplier[row.supplierId] ?? "").trim()}
-                      onClick={() => handleSend(row.supplierId)}
-                      className={cn(buttonVariants({ className: "min-h-11" }))}
-                    >
-                      Send
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : null}
         </div>
       </div>
+
+      <OsfSupplierQtyDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        supplier={dialogSupplier}
+        defaultQty={item.reorderQty}
+        confirmLabel="Save qty"
+        onConfirm={handleConfirmQty}
+      />
     </article>
   );
 }
