@@ -84,7 +84,7 @@ async function Board({
           </span>
         </p>
         <p className="text-sm text-muted-foreground">
-          Tap ADD to collect items in the top-right bucket, then open it to pick suppliers and qty. Or use Load Suppliers on one card.
+          Tap ADD to collect items, then open the bottom-right bucket icon to pick suppliers and qty. Or select a supplier on one card to send a single request.
         </p>
 
         <Form action="/staff/osf" className="flex flex-wrap items-end gap-3 rounded-lg border p-4">

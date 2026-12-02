@@ -181,7 +181,7 @@ export function OsfBoardAddButton({ item }: { item: OsfBoardBucketItem }) {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="min-w-[5.5rem]">
       <button
         type="button"
         onClick={handleAdd}
@@ -191,22 +191,9 @@ export function OsfBoardAddButton({ item }: { item: OsfBoardBucketItem }) {
         {inBucket ? "Added" : "ADD"}
       </button>
       {flash ? (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="mt-1 text-xs text-destructive">
           {flash}
         </p>
-      ) : null}
-      {inBucket ? (
-        <Link
-          href={BUCKET_HREF}
-          className={cn(
-            buttonVariants({
-              variant: "outline",
-              className: "h-9 min-h-9 w-full justify-center text-xs no-underline transition-colors duration-150",
-            }),
-          )}
-        >
-          View bucket
-        </Link>
       ) : null}
     </div>
   );
@@ -258,42 +245,61 @@ export function OsfBoardBucketView() {
     });
   }, [bucket]);
 
-  const loadSuppliersForItem = (item: OsfBoardBucketItem) => {
-    setSupplierState((prev) => ({
-      ...prev,
-      [item.workingItemId]: {
-        ...(prev[item.workingItemId] ?? emptySupplierState()),
-        loading: true,
-        error: null,
-      },
-    }));
-    startTransition(async () => {
-      const result = await loadRecentSuppliersAction(item.sku);
-      setSupplierState((prev) => {
-        const current = prev[item.workingItemId] ?? emptySupplierState();
-        if (!result.ok || !result.suppliers) {
-          return {
-            ...prev,
-            [item.workingItemId]: {
-              ...current,
-              loading: false,
-              error: result.error ?? "Unable to load suppliers.",
-            },
-          };
-        }
-        const qtyBySupplier = { ...current.qtyBySupplier };
-        return {
-          ...prev,
-          [item.workingItemId]: {
-            suppliers: result.suppliers,
-            qtyBySupplier,
-            loading: false,
-            error: null,
-          },
-        };
-      });
+  useEffect(() => {
+    if (!hydrated || !bucket.length) return;
+    let cancelled = false;
+    const missing = bucket.filter((item) => {
+      const state = supplierState[item.workingItemId];
+      return !state?.suppliers && !state?.loading;
     });
-  };
+    if (!missing.length) return;
+
+    setSupplierState((prev) => {
+      const next = { ...prev };
+      for (const item of missing) {
+        const current = next[item.workingItemId] ?? emptySupplierState();
+        next[item.workingItemId] = { ...current, loading: true, error: null };
+      }
+      return next;
+    });
+
+    void (async () => {
+      await Promise.all(
+        missing.map(async (item) => {
+          const result = await loadRecentSuppliersAction(item.sku);
+          if (cancelled) return;
+          setSupplierState((prev) => {
+            const current = prev[item.workingItemId] ?? emptySupplierState();
+            if (!result.ok || !result.suppliers) {
+              return {
+                ...prev,
+                [item.workingItemId]: {
+                  ...current,
+                  loading: false,
+                  error: result.error ?? "Unable to load suppliers.",
+                },
+              };
+            }
+            return {
+              ...prev,
+              [item.workingItemId]: {
+                suppliers: result.suppliers,
+                qtyBySupplier: { ...current.qtyBySupplier },
+                loading: false,
+                error: null,
+              },
+            };
+          });
+        }),
+      );
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // Intentionally keyed by bucket ids; supplierState reads are for skip-if-loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, bucket.map((item) => item.workingItemId).join("|")]);
 
   const handleSelectSupplier = (item: OsfBoardBucketItem, supplierId: string) => {
     setSelectValueByItem((prev) => ({ ...prev, [item.workingItemId]: "" }));
@@ -458,27 +464,21 @@ export function OsfBoardBucketView() {
                     </button>
                   </div>
 
-                  {!state.suppliers ? (
-                    <button
-                      type="button"
-                      disabled={pending || state.loading}
-                      aria-busy={state.loading || undefined}
-                      onClick={() => loadSuppliersForItem(item)}
-                      className={cn(buttonVariants({ className: actionButtonClass }))}
-                    >
-                      {state.loading ? "Loading…" : "Select supplier"}
-                    </button>
-                  ) : (
-                    <label className="grid gap-1 text-sm">
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)] sm:items-start">
+                    <label className="grid min-w-0 gap-1 text-sm">
                       <span className="text-muted-foreground">Select supplier</span>
                       <select
                         value={selectValueByItem[item.workingItemId] ?? ""}
-                        disabled={pending}
+                        disabled={pending || state.loading || !state.suppliers?.length}
                         onChange={(event) => handleSelectSupplier(item, event.target.value)}
-                        className="min-h-11 w-full rounded-md border border-primary bg-primary px-3 text-sm font-medium text-primary-foreground"
+                        className="min-h-11 w-full rounded-md border border-primary bg-primary px-3 text-center text-sm font-medium text-primary-foreground disabled:opacity-60"
                       >
-                        <option value="">Select supplier</option>
-                        {state.suppliers.map((row) => (
+                        <option value="">
+                          {state.loading || state.suppliers === null
+                            ? "Loading suppliers…"
+                            : "Select supplier"}
+                        </option>
+                        {(state.suppliers ?? []).map((row) => (
                           <option key={row.supplierId} value={row.supplierId}>
                             {row.name}
                             {row.unitPrice ? ` · LKR ${row.unitPrice}` : ""}
@@ -486,7 +486,46 @@ export function OsfBoardBucketView() {
                         ))}
                       </select>
                     </label>
-                  )}
+
+                    {lines.length ? (
+                      <ul className="space-y-2">
+                        {lines.map(([supplierId, quantity]) => {
+                          const supplier = state.suppliers?.find((row) => row.supplierId === supplierId);
+                          return (
+                            <li
+                              key={supplierId}
+                              className="flex min-h-11 items-center justify-between gap-3 rounded-md border bg-secondary px-3 py-2 text-sm"
+                            >
+                              <span className="min-w-0 truncate font-medium">
+                                {supplier?.name ?? supplierId}
+                              </span>
+                              <div className="flex shrink-0 items-center gap-3">
+                                <span className="tabular-nums">{quantity}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleEditLine(item, supplierId)}
+                                  className="text-xs text-muted-foreground transition-colors duration-150 hover:text-foreground"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveLine(item.workingItemId, supplierId)}
+                                  className="text-xs text-muted-foreground transition-colors duration-150 hover:text-destructive"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-muted-foreground sm:pt-7">
+                        Chosen supplier and qty appear here.
+                      </p>
+                    )}
+                  </div>
 
                   {state.error ? (
                     <p role="alert" className="text-sm text-destructive">{state.error}</p>
@@ -498,44 +537,9 @@ export function OsfBoardBucketView() {
                     </p>
                   ) : null}
 
-                  {lines.length ? (
-                    <ul className="space-y-2">
-                      {lines.map(([supplierId, quantity]) => {
-                        const supplier = state.suppliers?.find((row) => row.supplierId === supplierId);
-                        return (
-                          <li
-                            key={supplierId}
-                            className="flex min-h-11 items-center justify-between gap-3 rounded-md border bg-secondary px-3 py-2 text-sm"
-                          >
-                            <span className="min-w-0 truncate font-medium">
-                              {supplier?.name ?? supplierId}
-                            </span>
-                            <div className="flex shrink-0 items-center gap-3">
-                              <span className="tabular-nums">{quantity}</span>
-                              <button
-                                type="button"
-                                onClick={() => handleEditLine(item, supplierId)}
-                                className="text-xs text-muted-foreground transition-colors duration-150 hover:text-foreground"
-                              >
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveLine(item.workingItemId, supplierId)}
-                                className="text-xs text-muted-foreground transition-colors duration-150 hover:text-destructive"
-                              >
-                                Remove
-                              </button>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : null}
-
                   {lines.length && state.suppliers?.length ? (
                     <p className="text-xs text-muted-foreground">
-                      Pick another supplier from the list to add a second allocation.
+                      Pick another supplier to add a second allocation.
                     </p>
                   ) : null}
                 </li>
