@@ -1,5 +1,7 @@
 import "server-only";
 
+import { Prisma } from "@/generated/prisma/client";
+
 import { createId } from "@/lib/id";
 import { prisma } from "@/lib/db";
 
@@ -15,7 +17,8 @@ import {
   cosmoSupplierDirectoryPayloadSchema,
 } from "./supplier-directory-schema";
 
-const CHUNK = 200;
+/** Keep concurrent upserts low — Neon WS + interactive txn on Vercel rejects large Promise.all fans. */
+const UPSERT_CONCURRENCY = 5;
 
 /**
  * Upsert Cosmo company suppliers into the Portal directory.
@@ -71,87 +74,139 @@ export async function ingestCosmoSupplierDirectory(
     seenCodes.add(item.code);
   }
 
-  await prisma.$transaction(async (tx) => {
-    for (let i = 0; i < unique.length; i += CHUNK) {
-      const slice = unique.slice(i, i + CHUNK);
-      await Promise.all(
-        slice.map((item) =>
-          tx.cosmoSupplierDirectoryEntry.upsert({
+  try {
+    await prisma.$transaction(
+      async (tx) => {
+        for (let i = 0; i < unique.length; i += UPSERT_CONCURRENCY) {
+          const slice = unique.slice(i, i + UPSERT_CONCURRENCY);
+          await Promise.all(
+            slice.map((item) =>
+              tx.cosmoSupplierDirectoryEntry.upsert({
+                where: {
+                  companyId_cosmoSupplierId: {
+                    companyId,
+                    cosmoSupplierId: item.cosmoSupplierId,
+                  },
+                },
+                create: {
+                  id: createId(),
+                  companyId,
+                  cosmoSupplierId: item.cosmoSupplierId,
+                  code: item.code,
+                  name: item.name,
+                  contactNumber: item.contactNumber?.trim() || null,
+                  email: item.email?.trim() || null,
+                  address: item.address?.trim() || null,
+                  sourceUpdatedAt: item.sourceUpdatedAt
+                    ? new Date(item.sourceUpdatedAt)
+                    : sentAt,
+                  updatedAt: now,
+                },
+                update: {
+                  code: item.code,
+                  name: item.name,
+                  contactNumber: item.contactNumber?.trim() || null,
+                  email: item.email?.trim() || null,
+                  address: item.address?.trim() || null,
+                  sourceUpdatedAt: item.sourceUpdatedAt
+                    ? new Date(item.sourceUpdatedAt)
+                    : sentAt,
+                  updatedAt: now,
+                },
+              }),
+            ),
+          );
+        }
+
+        // Full replace semantics: drop directory rows not present in this push.
+        if (unique.length === 0) {
+          await tx.cosmoSupplierDirectoryEntry.deleteMany({ where: { companyId } });
+        } else {
+          await tx.cosmoSupplierDirectoryEntry.deleteMany({
             where: {
-              companyId_cosmoSupplierId: {
-                companyId,
-                cosmoSupplierId: item.cosmoSupplierId,
-              },
-            },
-            create: {
-              id: createId(),
               companyId,
-              cosmoSupplierId: item.cosmoSupplierId,
-              code: item.code,
-              name: item.name,
-              contactNumber: item.contactNumber?.trim() || null,
-              email: item.email?.trim() || null,
-              address: item.address?.trim() || null,
-              sourceUpdatedAt: item.sourceUpdatedAt
-                ? new Date(item.sourceUpdatedAt)
-                : sentAt,
+              cosmoSupplierId: { notIn: unique.map((row) => row.cosmoSupplierId) },
             },
-            update: {
-              code: item.code,
-              name: item.name,
-              contactNumber: item.contactNumber?.trim() || null,
-              email: item.email?.trim() || null,
-              address: item.address?.trim() || null,
-              sourceUpdatedAt: item.sourceUpdatedAt
-                ? new Date(item.sourceUpdatedAt)
-                : sentAt,
+          });
+        }
+
+        await tx.cosmoSyncState.upsert({
+          where: {
+            companyId_purpose: {
+              companyId,
+              purpose: COSMO_SUPPLIER_DIRECTORY_PURPOSE,
             },
-          }),
-        ),
+          },
+          create: {
+            companyId,
+            purpose: COSMO_SUPPLIER_DIRECTORY_PURPOSE,
+            lastSuccessAt: now,
+            lastAttemptAt: now,
+            lastItemCount: unique.length,
+            lastErrorCode: null,
+          },
+          update: {
+            lastSuccessAt: now,
+            lastAttemptAt: now,
+            lastItemCount: unique.length,
+            lastErrorCode: null,
+          },
+        });
+
+        await touchCredentialLastUsed({
+          credentialId: credential.id,
+          now,
+          tx,
+        });
+      },
+      { timeout: 60_000, maxWait: 10_000 },
+    );
+  } catch (error) {
+    if (error instanceof CosmoIngestError) throw error;
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2002") {
+        throw new CosmoIngestError(
+          "VALIDATION",
+          "Supplier directory upsert hit a unique constraint (duplicate Cosmo id or code).",
+          { details: { code: error.code, meta: error.meta } },
+        );
+      }
+      if (
+        error.code === "P2021" ||
+        error.code === "P2022" ||
+        /CosmoSupplierDirectoryEntry/i.test(error.message)
+      ) {
+        throw new CosmoIngestError(
+          "TEMPORARY_UNAVAILABLE",
+          "Supplier directory table is missing on this database. Apply migration 20261202050000_cosmo_supplier_directory.",
+          { retryable: false, details: { code: error.code } },
+        );
+      }
+      if (
+        error.code === "P2028" ||
+        error.code === "P1001" ||
+        error.code === "P1017" ||
+        error.code === "P2024"
+      ) {
+        throw new CosmoIngestError(
+          "TEMPORARY_UNAVAILABLE",
+          "Database timed out while updating the supplier directory. Retry the push.",
+          { retryable: true, details: { code: error.code } },
+        );
+      }
+      throw new CosmoIngestError(
+        "TEMPORARY_UNAVAILABLE",
+        `Supplier directory could not be updated (${error.code}). Retry the push.`,
+        { retryable: true, details: { code: error.code, meta: error.meta } },
       );
     }
-
-    // Full replace semantics: drop directory rows not present in this push.
-    if (unique.length === 0) {
-      await tx.cosmoSupplierDirectoryEntry.deleteMany({ where: { companyId } });
-    } else {
-      await tx.cosmoSupplierDirectoryEntry.deleteMany({
-        where: {
-          companyId,
-          cosmoSupplierId: { notIn: unique.map((row) => row.cosmoSupplierId) },
-        },
-      });
-    }
-
-    await tx.cosmoSyncState.upsert({
-      where: {
-        companyId_purpose: {
-          companyId,
-          purpose: COSMO_SUPPLIER_DIRECTORY_PURPOSE,
-        },
-      },
-      create: {
-        companyId,
-        purpose: COSMO_SUPPLIER_DIRECTORY_PURPOSE,
-        lastSuccessAt: now,
-        lastAttemptAt: now,
-        lastItemCount: unique.length,
-        lastErrorCode: null,
-      },
-      update: {
-        lastSuccessAt: now,
-        lastAttemptAt: now,
-        lastItemCount: unique.length,
-        lastErrorCode: null,
-      },
-    });
-
-    await touchCredentialLastUsed({
-      credentialId: credential.id,
-      now,
-      tx,
-    });
-  });
+    const message = error instanceof Error ? error.message : "unknown error";
+    throw new CosmoIngestError(
+      "TEMPORARY_UNAVAILABLE",
+      `Supplier directory could not be updated. Retry the push. (${message.slice(0, 180)})`,
+      { retryable: true },
+    );
+  }
 
   return {
     contractVersion: COSMO_SUPPLIER_DIRECTORY_VERSION,

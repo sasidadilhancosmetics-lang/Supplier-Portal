@@ -15,16 +15,28 @@ export async function POST(request: Request) {
     if (error instanceof CosmoIngestError) {
       return Response.json(cosmoErrorResponse(error), { status: error.httpStatus });
     }
+    const message = error instanceof Error ? error.message : "unknown";
+    const prismaCode =
+      typeof error === "object" &&
+      error &&
+      "code" in error &&
+      typeof (error as { code?: unknown }).code === "string"
+        ? (error as { code: string }).code
+        : undefined;
     console.error("cosmo_supplier_directory_ingest_failed", {
       event: "cosmo_supplier_directory_ingest_failed",
       type: error instanceof Error ? error.name : "unknown",
+      message: message.slice(0, 500),
+      prismaCode,
     });
     return Response.json(
       cosmoErrorResponse(
         new CosmoIngestError(
           "TEMPORARY_UNAVAILABLE",
-          "Supplier directory could not be updated. Retry the push.",
-          { retryable: true },
+          prismaCode
+            ? `Supplier directory could not be updated (${prismaCode}). Retry the push.`
+            : `Supplier directory could not be updated. Retry the push. (${message.slice(0, 160)})`,
+          { retryable: true, details: prismaCode ? { code: prismaCode } : undefined },
         ),
       ),
       { status: 503 },

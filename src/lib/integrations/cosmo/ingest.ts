@@ -74,10 +74,24 @@ export async function refreshOsfBoardBestEffort(
       sourceUpdatedAt: args.sourceUpdatedAt,
     });
   } catch (boardError) {
+    const prismaCode =
+      boardError != null &&
+      typeof boardError === "object" &&
+      "code" in boardError &&
+      typeof boardError.code === "string" &&
+      /^P\d{4}$/.test(boardError.code)
+        ? boardError.code
+        : null;
     console.error("osf_board_sync_after_push_failed", {
       event: "osf_board_sync_after_push_failed",
       type: boardError instanceof Error ? boardError.name : "unknown",
+      code: prismaCode ?? "UNCLASSIFIED",
+      message:
+        boardError instanceof Error ? boardError.message.slice(0, 160) : "unknown",
     });
+    const errorCode = prismaCode
+      ? `BOARD_SYNC_FAILED:${prismaCode}`
+      : "BOARD_SYNC_FAILED";
     await prisma.cosmoSyncState.upsert({
       where: {
         companyId_purpose: {
@@ -89,11 +103,11 @@ export async function refreshOsfBoardBestEffort(
         companyId: args.companyId,
         purpose: "OSF_WORKING_SET",
         lastAttemptAt: new Date(),
-        lastErrorCode: "BOARD_SYNC_FAILED",
+        lastErrorCode: errorCode,
       },
       update: {
         lastAttemptAt: new Date(),
-        lastErrorCode: "BOARD_SYNC_FAILED",
+        lastErrorCode: errorCode,
       },
     }).catch(() => undefined);
   }

@@ -20,7 +20,17 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
-- Cosmo ↔ Portal supplier linking (2 December, local): Cosmo can push all company suppliers into Portal `CosmoSupplierDirectoryEntry` (`cosmo-supplier-directory.v1`, same OSF Send token). Admin registered-supplier detail uses a Cosmo dropdown (sets `externalId` + `cosmoSupplierCode`). Migration `20261202050000_cosmo_supplier_directory` prepared — **not applied** (needs approval). Deploy Cosmo + Portal after migration.
+- OSF board supplier fallback (2 December, local): Load suppliers prefers catalogue-priced suppliers for the SKU; if none, lists ACTIVE registered Portal suppliers (up to 50). Empty state only when no active suppliers exist. Deploy Portal.
+
+- Cosmo supplier directory push 503 (2 December): Cosmo Settings → Push hit Portal `TEMPORARY_UNAVAILABLE` (“Supplier directory could not be updated”). Migration `20261202050000_cosmo_supplier_directory` is applied on development (`holy-art` / `br-morning-glade`); table empty; live GET on directory route returns 405 (route present on `19ebd97`). Local Neon upsert/txn of 33 rows succeeds. Hardened ingest: concurrency 5, explicit `updatedAt`, Prisma codes in toast/logs. Deploy Portal (then retry Push). Cosmo logging improved locally — deploy optional.
+
+- Avoid Discontinue on OSF Send/board (2 December, local): Cosmo `send-to-portal` drops SKUs via `isDiscontinuedForOsf`. Portal `/staff/osf` default priority filter hides the same discontinued pairs; choose **Discontinue** to see them. Deploy Cosmo + Portal, then Send again (stale discontinue rows remain in DB until overwritten but stay hidden by default).
+
+- OSF board photos empty (2 December): `ProductCatalogueMedia` was 0 rows while board had 2884 products — APPROVED CHECK requires `cosmoProductItemId` + Shopify ids, but Cosmo Send / xlsx photo upserts omitted them (also caused `BOARD_SYNC_FAILED`). Portal media upserts now set real or synthetic ids; Cosmo Send includes Shopify ids with `imageUrl`. Deploy Portal + Cosmo, then Send again.
+
+- OSF board BOARD_SYNC_FAILED hardening (2 December, Portal local): item upserts no longer fail the whole refresh on photo media errors or duplicate create races; sync `lastItemCount` is total board rows; error codes may include Prisma `P####`. Deploy Portal, then Cosmo Send again to clear the banner.
+
+- Cosmo ↔ Portal supplier linking (2 December): Cosmo push + Portal directory ingest + Admin dropdown on main. Migration `20261202050000_cosmo_supplier_directory` applied on development 2 December 05:21 UTC. Push still needs the hardened Portal deploy above.
 
 - Cosmo Send is board-only (2 December, Portal local): `cosmo-osf-push.v1` no longer creates Draft Requirements (`OSF import — {brand}`); it records `OsfImport` + lines and refreshes `/staff/osf`. Requirements index excludes `osfImportId != null` so existing Dec 1 drafts leave that page. Cosmo success deep link → `/staff/osf`. Deploy Portal (with Cosmo chunked Send).
 

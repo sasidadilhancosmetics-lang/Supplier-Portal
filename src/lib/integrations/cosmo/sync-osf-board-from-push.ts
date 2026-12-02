@@ -128,7 +128,8 @@ export async function syncOsfBoardFromOsfPush(
 
   if (toCreate.length > 0) {
     for (const batch of chunk(toCreate, 200)) {
-      await tx.osfWorkingItem.createMany({ data: batch });
+      // Concurrent chunked Cosmo Sends can race; never fail the board on duplicates.
+      await tx.osfWorkingItem.createMany({ data: batch, skipDuplicates: true });
     }
   }
 
@@ -154,16 +155,34 @@ export async function syncOsfBoardFromOsfPush(
     );
   }
 
-  const photos: Array<{ productId: string; sku: string; imageUrl: string }> = [];
+  // Photos are enrichment only — never fail OSF board upserts on media errors.
+  // APPROVED rows require cosmoProductItemId + shopifyProductId + shopifyVariantId
+  // (DB CHECK). Prefer Cosmo Shopify ids; fall back to stable synthetic keys.
+  const photos: Array<{
+    productId: string;
+    sku: string;
+    imageUrl: string;
+    cosmoProductItemId: string;
+    shopifyProductId: string;
+    shopifyVariantId: string;
+  }> = [];
   for (let index = 0; index < items.length; index++) {
     const item = items[index]!;
     const productId = mapped[index]?.productId;
     const safeUrl = catalogueImageUrl(item.imageUrl ?? null);
     if (!productId || !safeUrl) continue;
-    photos.push({ productId, sku: item.sku, imageUrl: safeUrl });
+    const synthetic = `osf-push:${item.sku}`.slice(0, 64);
+    photos.push({
+      productId,
+      sku: item.sku,
+      imageUrl: safeUrl,
+      cosmoProductItemId: (item.cosmoProductItemId ?? synthetic).slice(0, 200),
+      shopifyProductId: (item.shopifyProductId ?? synthetic).slice(0, 64),
+      shopifyVariantId: (item.shopifyVariantId ?? synthetic).slice(0, 64),
+    });
   }
   for (const batch of chunk(photos, UPDATE_CHUNK)) {
-    await Promise.all(
+    const results = await Promise.allSettled(
       batch.map(async (photo) => {
         let storeHostname = "cdn.shopify.com";
         try {
@@ -183,6 +202,9 @@ export async function syncOsfBoardFromOsfPush(
             storeHostname,
             mappedSku: photo.sku,
             imageUrl: photo.imageUrl,
+            cosmoProductItemId: photo.cosmoProductItemId,
+            shopifyProductId: photo.shopifyProductId,
+            shopifyVariantId: photo.shopifyVariantId,
             status: "APPROVED",
             sourceUpdatedAt,
             lastSuccessfulRefreshAt: new Date(),
@@ -192,6 +214,9 @@ export async function syncOsfBoardFromOsfPush(
             storeHostname,
             mappedSku: photo.sku,
             imageUrl: photo.imageUrl,
+            cosmoProductItemId: photo.cosmoProductItemId,
+            shopifyProductId: photo.shopifyProductId,
+            shopifyVariantId: photo.shopifyVariantId,
             status: "APPROVED",
             sourceUpdatedAt,
             lastSuccessfulRefreshAt: new Date(),
@@ -200,9 +225,18 @@ export async function syncOsfBoardFromOsfPush(
         });
       }),
     );
+    const photoFailures = results.filter((row) => row.status === "rejected").length;
+    if (photoFailures > 0) {
+      console.error("osf_board_photo_upsert_partial_failure", {
+        event: "osf_board_photo_upsert_partial_failure",
+        companyId,
+        photoFailures,
+        batchSize: batch.length,
+      });
+    }
   }
 
-  const updated = toCreate.length + toUpdate.length;
+  const boardCount = await tx.osfWorkingItem.count({ where: { companyId } });
   await tx.cosmoSyncState.upsert({
     where: { companyId_purpose: { companyId, purpose: PURPOSE } },
     create: {
@@ -210,15 +244,15 @@ export async function syncOsfBoardFromOsfPush(
       purpose: PURPOSE,
       lastSuccessAt: new Date(),
       lastAttemptAt: new Date(),
-      lastItemCount: updated,
+      lastItemCount: boardCount,
     },
     update: {
       lastSuccessAt: new Date(),
       lastAttemptAt: new Date(),
-      lastItemCount: updated,
+      lastItemCount: boardCount,
       lastErrorCode: null,
     },
   });
 
-  return updated;
+  return boardCount;
 }

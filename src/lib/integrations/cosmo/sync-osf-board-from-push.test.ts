@@ -10,6 +10,7 @@ function client() {
       findMany: vi.fn(),
       createMany: vi.fn(),
       update: vi.fn(),
+      count: vi.fn(),
     },
     productCatalogueMedia: { upsert: vi.fn() },
     cosmoSyncState: { upsert: vi.fn() },
@@ -23,6 +24,7 @@ describe("syncOsfBoardFromOsfPush", () => {
     vi.resetAllMocks();
     tx.osfWorkingItem.findMany.mockResolvedValue([]);
     tx.osfWorkingItem.createMany.mockResolvedValue({ count: 0 });
+    tx.osfWorkingItem.count.mockResolvedValue(1);
     tx.cosmoSyncState.upsert.mockResolvedValue({});
     tx.productCatalogueMedia.upsert.mockResolvedValue({});
   });
@@ -73,6 +75,7 @@ describe("syncOsfBoardFromOsfPush", () => {
           sourceUpdatedAt: sentAt,
         }),
       ],
+      skipDuplicates: true,
     });
     expect(tx.productCatalogueMedia.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -80,11 +83,15 @@ describe("syncOsfBoardFromOsfPush", () => {
           productId: "product",
           imageUrl: "https://cdn.shopify.com/photo.png",
           status: "APPROVED",
+          cosmoProductItemId: "osf-push:ANU03_1",
+          shopifyProductId: "osf-push:ANU03_1",
+          shopifyVariantId: "osf-push:ANU03_1",
         }),
       }),
     );
     expect(tx.cosmoSyncState.upsert).toHaveBeenCalledWith(expect.objectContaining({
       where: { companyId_purpose: { companyId: "portal", purpose: "OSF_WORKING_SET" } },
+      update: expect.objectContaining({ lastItemCount: 1, lastErrorCode: null }),
     }));
   });
 
@@ -94,6 +101,7 @@ describe("syncOsfBoardFromOsfPush", () => {
       sku: "A",
       sourceUpdatedAt: new Date("2026-12-01T00:00:00.000Z"),
     }]);
+    tx.osfWorkingItem.count.mockResolvedValue(42);
     const updated = await syncOsfBoardFromOsfPush(tx as never, {
       companyId: "portal",
       sourceUpdatedAt: new Date("2026-11-30T12:00:00.000Z"),
@@ -121,8 +129,47 @@ describe("syncOsfBoardFromOsfPush", () => {
         productId: "p",
       }],
     });
-    expect(updated).toBe(0);
+    expect(updated).toBe(42);
     expect(tx.osfWorkingItem.createMany).not.toHaveBeenCalled();
     expect(tx.osfWorkingItem.update).not.toHaveBeenCalled();
+  });
+
+  it("keeps board success when photo upserts fail", async () => {
+    tx.osfWorkingItem.count.mockResolvedValue(3);
+    tx.productCatalogueMedia.upsert.mockRejectedValue(new Error("media boom"));
+    const updated = await syncOsfBoardFromOsfPush(tx as never, {
+      companyId: "portal",
+      sourceUpdatedAt: new Date("2026-12-02T00:00:00.000Z"),
+      items: [{
+        lineKey: "1",
+        sku: "A",
+        description: "A",
+        barcode: undefined,
+        brand: { cosmoVendorId: "v", name: "B" },
+        quantity: { totalOrderQty: 1 },
+        imageUrl: "https://cdn.shopify.com/a.png",
+      }],
+      mapped: [{
+        sourceIndex: 0,
+        lineKey: "1",
+        sku: "A",
+        descriptionSnapshot: "A",
+        cosmoVendorId: "v",
+        brandNameSnapshot: "B",
+        erp1Priority: null,
+        erp2Priority: null,
+        quantityProposed: 1,
+        quantityPlanned: 1,
+        mappingStatus: "MATCHED_SKU",
+        brandId: "b",
+        productId: "p",
+      }],
+    });
+    expect(updated).toBe(3);
+    expect(tx.cosmoSyncState.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({ lastErrorCode: null, lastItemCount: 3 }),
+      }),
+    );
   });
 });

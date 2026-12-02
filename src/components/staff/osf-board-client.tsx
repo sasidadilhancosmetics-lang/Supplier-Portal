@@ -68,7 +68,7 @@ export function OsfBoardClient({
           onClick={handleLoad}
           className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
         >
-          {suppliers ? "Refresh suppliers" : "Load recent suppliers"}
+          {suppliers ? "Refresh suppliers" : "Load suppliers"}
         </button>
         <span className="text-sm text-muted-foreground">Reorder qty {reorderQty}</span>
       </div>
@@ -76,7 +76,12 @@ export function OsfBoardClient({
       {message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
       {suppliers && !suppliers.length ? (
         <p className="text-sm text-muted-foreground" role="status">
-          No recent catalogue prices for mapped suppliers. Map Cosmo supplier codes on Admin → Suppliers, then ask suppliers to save catalogue prices.
+          No active registered suppliers yet. Approve a supplier on Admin → Suppliers, then try again.
+        </p>
+      ) : null}
+      {suppliers?.length && suppliers.every((row) => row.source === "registered") ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          No catalogue prices for this SKU yet — showing registered Portal suppliers.
         </p>
       ) : null}
       {suppliers?.length ? (
@@ -87,8 +92,9 @@ export function OsfBoardClient({
                 <p className="font-medium">{row.name}</p>
                 <p className="text-sm text-muted-foreground">
                   {row.cosmoSupplierCode ? `${row.cosmoSupplierCode} · ` : ""}
-                  Last catalogue LKR {row.unitPrice}
-                  {row.moq ? ` · MOQ ${row.moq}` : ""}
+                  {row.source === "catalogue" && row.unitPrice
+                    ? `Last catalogue LKR ${row.unitPrice}${row.moq ? ` · MOQ ${row.moq}` : ""}`
+                    : "Registered supplier"}
                 </p>
               </div>
               <label className="grid gap-1 text-sm">

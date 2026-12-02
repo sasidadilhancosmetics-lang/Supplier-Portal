@@ -56,6 +56,8 @@ async function upsertOsfImportPhoto(
     return;
   }
 
+  // APPROVED CHECK requires Shopify identity fields; xlsx has no Cosmo ids.
+  const synthetic = `osf-xlsx:${args.sku}`.slice(0, 64);
   await tx.productCatalogueMedia.upsert({
     where: {
       companyId_productId: {
@@ -71,6 +73,9 @@ async function upsertOsfImportPhoto(
       storeHostname,
       mappedSku: args.sku,
       imageUrl: safeUrl,
+      cosmoProductItemId: synthetic,
+      shopifyProductId: synthetic,
+      shopifyVariantId: synthetic,
       status: "APPROVED",
       sourceUpdatedAt: args.sourceUpdatedAt,
       lastSuccessfulRefreshAt: new Date(),
@@ -81,6 +86,9 @@ async function upsertOsfImportPhoto(
       storeHostname,
       mappedSku: args.sku,
       imageUrl: safeUrl,
+      cosmoProductItemId: synthetic,
+      shopifyProductId: synthetic,
+      shopifyVariantId: synthetic,
       status: "APPROVED",
       sourceUpdatedAt: args.sourceUpdatedAt,
       lastSuccessfulRefreshAt: new Date(),

@@ -72,7 +72,8 @@ async function Board({
           )}
           {model.sync?.lastErrorCode ? (
             <p role="alert" className="text-sm text-destructive">
-              Last sync error: {model.sync.lastErrorCode}
+              Last board refresh error: {model.sync.lastErrorCode}. Rows below may
+              still be usable — re-Send from Cosmo or upload OSF .xlsx to refresh.
             </p>
           ) : null}
         </div>
@@ -98,7 +99,7 @@ async function Board({
         <label className="grid gap-1 text-sm">
           Priority
           <select name="priority" defaultValue={model.priority} className="min-h-11 rounded-md border bg-background px-3">
-            <option value="">All priorities</option>
+            <option value="">All priorities (excl. Discontinue)</option>
             {OSF_PRIORITY_STATUSES.map((status) => (
               <option key={status} value={status}>{status}</option>
             ))}

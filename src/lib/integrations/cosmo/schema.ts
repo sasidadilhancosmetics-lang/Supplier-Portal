@@ -100,6 +100,10 @@ export const cosmoOsfItemSchema = z.object({
   snapshot: osfStockSnapshotSchema.optional(),
   /** Optional Shopify CDN product image from Cosmo ProductItem (board photos). */
   imageUrl: z.string().trim().max(2000).optional(),
+  /** Preferred with imageUrl for ProductCatalogueMedia APPROVED CHECK. */
+  cosmoProductItemId: z.string().trim().max(200).optional(),
+  shopifyProductId: z.string().trim().max(64).optional(),
+  shopifyVariantId: z.string().trim().max(64).optional(),
   hints: z
     .object({
       latestSupplierName: optionalTrimmed,

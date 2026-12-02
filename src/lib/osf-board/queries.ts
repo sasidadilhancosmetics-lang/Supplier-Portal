@@ -38,6 +38,35 @@ function boardWhere(args: {
         { erp2Priority: { equals: args.priority, mode: "insensitive" } },
       ],
     });
+  } else {
+    // Default board: hide SKUs discontinued on every ERP that reports a priority
+    // (matches Cosmo isDiscontinuedForOsf). Explicit priority=Discontinue still shows them.
+    and.push({
+      NOT: {
+        AND: [
+          {
+            OR: [
+              { erp1Priority: { equals: "Discontinue", mode: "insensitive" } },
+              { erp1Priority: null },
+              { erp1Priority: "" },
+            ],
+          },
+          {
+            OR: [
+              { erp2Priority: { equals: "Discontinue", mode: "insensitive" } },
+              { erp2Priority: null },
+              { erp2Priority: "" },
+            ],
+          },
+          {
+            OR: [
+              { erp1Priority: { equals: "Discontinue", mode: "insensitive" } },
+              { erp2Priority: { equals: "Discontinue", mode: "insensitive" } },
+            ],
+          },
+        ],
+      },
+    });
   }
   return {
     companyId: args.companyId,
@@ -268,7 +297,21 @@ export async function listOsfBoard(raw: {
   };
 }
 
-export async function listRecentSuppliersForSku(sku: string) {
+export type OsfBoardSupplierRow = {
+  supplierId: string;
+  name: string;
+  cosmoSupplierCode: string | null;
+  unitPrice: string | null;
+  moq: string | null;
+  pricedAt: string | null;
+  source: "catalogue" | "registered";
+};
+
+/**
+ * Prefer suppliers with a recent catalogue price for this SKU.
+ * If none, fall back to ACTIVE registered Portal suppliers so Staff can still allocate.
+ */
+export async function listRecentSuppliersForSku(sku: string): Promise<OsfBoardSupplierRow[]> {
   const user = await requireStaffPermission("SEND_SUPPLIER_REQUEST");
   const { companyId } = user;
   const normalized = sku.trim().slice(0, 200);
@@ -278,39 +321,65 @@ export async function listRecentSuppliersForSku(sku: string) {
     where: { companyId, sku: normalized },
     select: { id: true },
   });
-  if (!product) return [];
 
-  const revisions = await prisma.supplierCataloguePriceRevision.findMany({
-    where: { companyId, productId: product.id },
-    orderBy: [{ createdAt: "desc" }],
-    distinct: ["supplierId"],
-    take: 12,
-    select: {
-      supplierId: true,
-      unitPrice: true,
-      moq: true,
-      createdAt: true,
-      supplier: {
-        select: {
-          id: true,
-          name: true,
-          status: true,
-          cosmoSupplierCode: true,
-          externalId: true,
+  if (product) {
+    const revisions = await prisma.supplierCataloguePriceRevision.findMany({
+      where: { companyId, productId: product.id },
+      orderBy: [{ createdAt: "desc" }],
+      distinct: ["supplierId"],
+      take: 12,
+      select: {
+        supplierId: true,
+        unitPrice: true,
+        moq: true,
+        createdAt: true,
+        supplier: {
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            cosmoSupplierCode: true,
+          },
         },
       },
+    });
+
+    const fromCatalogue = revisions
+      .filter((row) => row.supplier.status === "ACTIVE")
+      .map(
+        (row): OsfBoardSupplierRow => ({
+          supplierId: row.supplier.id,
+          name: row.supplier.name,
+          cosmoSupplierCode: row.supplier.cosmoSupplierCode,
+          unitPrice: row.unitPrice.toString(),
+          moq: row.moq?.toString() ?? null,
+          pricedAt: row.createdAt.toISOString(),
+          source: "catalogue",
+        }),
+      );
+    if (fromCatalogue.length) return fromCatalogue;
+  }
+
+  const registered = await prisma.supplier.findMany({
+    where: { companyId, status: "ACTIVE" },
+    orderBy: [{ name: "asc" }],
+    take: 50,
+    select: {
+      id: true,
+      name: true,
+      cosmoSupplierCode: true,
     },
   });
 
-  return revisions
-    .filter((row) => row.supplier.status === "ACTIVE")
-    .map((row) => ({
-      supplierId: row.supplier.id,
-      name: row.supplier.name,
-      cosmoSupplierCode: row.supplier.cosmoSupplierCode,
-      unitPrice: row.unitPrice.toString(),
-      moq: row.moq?.toString() ?? null,
-      pricedAt: row.createdAt.toISOString(),
-      source: "catalogue" as const,
-    }));
+  return registered.map(
+    (row): OsfBoardSupplierRow => ({
+      supplierId: row.id,
+      name: row.name,
+      cosmoSupplierCode: row.cosmoSupplierCode,
+      unitPrice: null,
+      moq: null,
+      pricedAt: null,
+      source: "registered",
+    }),
+  );
 }
