@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 
 import {
   loadRecentSuppliersAction,
@@ -58,23 +58,27 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
   const priority = [item.erp1Priority, item.erp2Priority].filter(Boolean).join(" / ");
   const prices = priceLabels.filter(([key]) => item.prices[key] != null);
 
-  useEffect(() => {
-    let cancelled = false;
+  const ensureSuppliers = (onReady?: (rows: RecentSupplierRow[]) => void) => {
+    if (suppliers) {
+      onReady?.(suppliers);
+      return;
+    }
+    setError(null);
+    setMessage(null);
     startTransition(async () => {
       const result = await loadRecentSuppliersAction(item.sku);
-      if (cancelled) return;
       if (!result.ok || !result.suppliers) {
         setError(result.error ?? "Unable to load suppliers.");
-        setSuppliers([]);
         return;
       }
       setSuppliers(result.suppliers);
-      setError(null);
+      onReady?.(result.suppliers);
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [item.sku]);
+  };
+
+  const handleOpenSupplierPicker = () => {
+    ensureSuppliers();
+  };
 
   const handleSelectSupplier = (supplierId: string) => {
     setSelectValue("");
@@ -183,26 +187,16 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
             </span>
           </Link>
 
-          <div className="grid grid-cols-[1fr_auto] items-start gap-2">
-            <label className="grid min-w-0 gap-1 text-sm">
-              <span className="sr-only">Select supplier</span>
-              <select
-                value={selectValue}
-                disabled={pending || suppliers === null}
-                onChange={(event) => handleSelectSupplier(event.target.value)}
-                className="min-h-11 w-full rounded-md border border-primary bg-primary px-3 text-center text-sm font-medium text-primary-foreground disabled:opacity-60"
-              >
-                <option value="">
-                  {suppliers === null ? "Loading suppliers…" : "Select supplier"}
-                </option>
-                {(suppliers ?? []).map((row) => (
-                  <option key={row.supplierId} value={row.supplierId}>
-                    {row.name}
-                    {row.unitPrice ? ` · LKR ${row.unitPrice}` : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <div className="grid grid-cols-2 items-start gap-2">
+            <button
+              type="button"
+              disabled={pending}
+              aria-busy={pending || undefined}
+              onClick={handleOpenSupplierPicker}
+              className={cn(buttonVariants({ className: actionButtonClass }))}
+            >
+              {suppliers ? "Select supplier" : "Load suppliers"}
+            </button>
             <OsfBoardAddButton
               item={{
                 workingItemId: item.id,
@@ -214,6 +208,26 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
               }}
             />
           </div>
+
+          {suppliers?.length ? (
+            <label className="grid gap-1 text-sm">
+              <span className="sr-only">Choose supplier</span>
+              <select
+                value={selectValue}
+                disabled={pending}
+                onChange={(event) => handleSelectSupplier(event.target.value)}
+                className="min-h-11 w-full rounded-md border border-primary bg-primary px-3 text-sm font-medium text-primary-foreground"
+              >
+                <option value="">Select supplier</option>
+                {suppliers.map((row) => (
+                  <option key={row.supplierId} value={row.supplierId}>
+                    {row.name}
+                    {row.unitPrice ? ` · LKR ${row.unitPrice}` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
 
           {pendingLine ? (
             <div className="flex min-h-11 items-center justify-between gap-3 rounded-md border bg-secondary px-3 py-2 text-sm">
