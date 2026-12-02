@@ -125,7 +125,17 @@ async function Board({
             className="min-h-11 w-28 rounded-md border bg-background px-3"
           />
         </label>
-        <button className="min-h-11 rounded-md border px-3 text-sm">Apply filters</button>
+        <button type="submit" className="min-h-11 rounded-md border px-3 text-sm">
+          Apply filters
+        </button>
+        {model.q || model.brandId || model.priority || model.coveragePct || model.page > 1 ? (
+          <Link
+            href="/staff/osf"
+            className="inline-flex min-h-11 items-center rounded-md border px-3 text-sm"
+          >
+            Clear filters
+          </Link>
+        ) : null}
       </Form>
 
       <p className="text-sm text-muted-foreground">
@@ -176,6 +186,14 @@ async function Board({
                     ) : (
                       <p className="text-sm text-muted-foreground">No company prices on catalogue yet.</p>
                     )}
+                    <p>
+                      <Link
+                        href={`/staff/osf/purchase-history/${encodeURIComponent(item.sku)}`}
+                        className="inline-flex min-h-11 items-center text-sm underline"
+                      >
+                        Purchase history
+                      </Link>
+                    </p>
                     <OsfBoardClient
                       workingItemId={item.id}
                       sku={item.sku}

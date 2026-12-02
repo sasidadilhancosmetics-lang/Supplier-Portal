@@ -20,6 +20,10 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- Staff dashboard = OSF analysis (2 December, local): `/staff` is the analyze dashboard (threshold charts; default 70%). `/staff/osf` board left for allocate/send. Deploy Portal.
+
+- OSF board Clear filters + per-SKU purchase history (2 December, local): Clear filters link on `/staff/osf`; each item links to `/staff/osf/purchase-history/[sku]` (Cosmo ERP history + Portal catalogue prices). Deploy Portal.
+
 - Portal OSF Sync board button (2 December, local): `/staff/osf` Sync board rebuilds from latest Cosmo `cosmo-osf-push.v1` import(s) (chunk window merge). Does not call ERP/Cosmo live — Cosmo Send remains the ERP refresh path. Deploy Portal.
 
 - Cosmo Send Total Stock aligned with OSF workbook (2 December, Cosmo local): Portal snapshot no longer omits stock when some warehouses lack bins. `computeSupplierOrderSnapshot` now sums warehouse stock like Generate OSF **Total Stock** (missing → 0) and always attaches totals when coverage is requested. Re-Send after Cosmo deploy fills board Stock. ERP priority on Portal updates only on the next Send (from Cosmo Product Item priorities), not live from ERP.

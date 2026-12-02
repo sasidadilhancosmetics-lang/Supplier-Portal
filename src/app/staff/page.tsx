@@ -1,16 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import {
-  DashboardAlerts,
-  DashboardHeader,
-  DashboardPriceActions,
-  DashboardQuickActions,
-  DashboardRecentList,
-  DashboardSection,
-  DashboardStats,
-  DashboardSupplierResponses,
-  DashboardUnavailable,
-} from "@/components/dashboard/dashboard-sections";
+import { DashboardAlerts } from "@/components/dashboard/dashboard-sections";
+import { OsfBoardAnalyticsPanel } from "@/components/dashboard/osf-board-analytics-panel";
 import { getStaffDashboard } from "@/lib/dashboards/queries";
 import { getPortalArea } from "@/lib/portal-areas";
 
@@ -23,46 +15,52 @@ export const metadata: Metadata = {
 
 export const instant = false;
 
-export default async function StaffHomePage() {
-  const data = await getStaffDashboard();
+async function StaffDashboardBody({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const data = await getStaffDashboard(params);
+
+  if (!data.osfBoardAnalytics) {
+    return (
+      <p className="text-sm text-muted-foreground" role="status">
+        OSF board analysis needs the Send supplier request permission. Use the sidebar for other
+        staff tools.
+      </p>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-8">
-      <DashboardHeader
-        title="Staff dashboard"
-        description="OSF imports, requirements, supplier responses, and purchase orders for your company."
-      />
-
-      <DashboardSection title="Alerts">
-        <DashboardAlerts alerts={data.alerts} />
-      </DashboardSection>
-
-      <DashboardSection title="Summary">
-        <DashboardStats stats={data.stats} />
-      </DashboardSection>
-
-      <DashboardSection title="Quick actions">
-        <DashboardQuickActions actions={data.quickActions} />
-      </DashboardSection>
-
-      <DashboardSection title="Price confirmation & review">
-        <DashboardPriceActions
-          confirmed={data.priceActions.confirmedForReview}
-          revised={data.priceActions.revisedAwaitingDecision}
-        />
-      </DashboardSection>
-
-      {data.canRequests ? (
-        <DashboardSupplierResponses rows={data.supplierResponses} />
+    <>
+      {data.alerts.length ? (
+        <section className="space-y-2" aria-label="Alerts">
+          <DashboardAlerts alerts={data.alerts} />
+        </section>
       ) : null}
+      <OsfBoardAnalyticsPanel analytics={data.osfBoardAnalytics} />
+    </>
+  );
+}
 
-      <DashboardRecentList
-        title="OSF imports needing attention"
-        empty="No open OSF imports."
-        rows={data.recentOsf}
-      />
-
-      <DashboardUnavailable items={data.unavailable} />
+export default function StaffHomePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return (
+    <div className="flex flex-col gap-8">
+      <header className="flex max-w-3xl flex-col gap-1.5 sm:gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Dashboard</h1>
+        <p className="text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
+          Analyze the OSF board by reorder threshold. The board page itself stays for filtering and
+          sending supplier requests.
+        </p>
+      </header>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading dashboard…</p>}>
+        <StaffDashboardBody searchParams={searchParams} />
+      </Suspense>
     </div>
   );
 }

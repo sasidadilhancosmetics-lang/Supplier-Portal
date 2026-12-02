@@ -6,6 +6,7 @@ import { requireAdmin, requireStaffAreaPage, requireSupplier } from "@/lib/auth/
 import { loadStaffPermissionCodes } from "@/lib/auth/permissions";
 import { formatCalendarDate, formatDateTime } from "@/lib/dates";
 import { prisma } from "@/lib/db";
+import { getOsfBoardAnalytics } from "@/lib/dashboards/osf-board-analytics";
 import { loadSupplierResponseDashboard } from "@/lib/dashboards/supplier-responses";
 import {
   buildSupplierAvailabilityOrderStats,
@@ -334,7 +335,9 @@ export async function getAdminDashboard() {
 }
 
 /** STAFF / ADMIN staff-area dashboard. */
-export async function getStaffDashboard() {
+export async function getStaffDashboard(rawQuery?: {
+  osfThreshold?: string | string[];
+}) {
   const user = await requireStaffAreaPage();
   const companyId = user.companyId;
   const isAdmin = user.role === "ADMIN";
@@ -350,6 +353,9 @@ export async function getStaffDashboard() {
   const canDeliveries = has("VERIFY_DELIVERY");
   const canRequirements =
     has("MANAGE_REQUIREMENTS") || has("CONFIRM_REQUIREMENT") || canRequests;
+  const osfThresholdRaw = Array.isArray(rawQuery?.osfThreshold)
+    ? rawQuery.osfThreshold[0]
+    : rawQuery?.osfThreshold;
 
   const deadline = nearDeadlineCutoff();
   const now = new Date();
@@ -357,11 +363,11 @@ export async function getStaffDashboard() {
   const [
     osfNeedsAttention,
     draftRequirements,
-    confirmedRequirements,
     nearDeadlineRequests,
     awaitingPoConfirm,
     submittedDeliveries,
     recentImports,
+    osfBoardAnalytics,
     supplierResponses,
   ] = await Promise.all([
     canRequirements
@@ -377,11 +383,6 @@ export async function getStaffDashboard() {
     canRequirements
       ? prisma.requirement.count({
           where: { companyId, status: "DRAFT" },
-        })
-      : Promise.resolve(0),
-    canRequirements
-      ? prisma.requirement.count({
-          where: { companyId, status: "CONFIRMED" },
         })
       : Promise.resolve(0),
     canRequests
@@ -421,6 +422,9 @@ export async function getStaffDashboard() {
           },
         })
       : Promise.resolve([]),
+    canRequests
+      ? getOsfBoardAnalytics(companyId, osfThresholdRaw)
+      : Promise.resolve(null),
     canRequests
       ? loadSupplierResponseDashboard(companyId)
       : Promise.resolve({
@@ -498,64 +502,37 @@ export async function getStaffDashboard() {
     });
   }
 
+  // Keep a short workflow strip — detailed OSF analysis lives in osfBoardAnalytics charts.
   const stats: DashboardStat[] = [];
-  if (canRequirements) {
-    stats.push(
-      {
-        id: "osf",
-        label: "OSF needing attention",
-        value: osfNeedsAttention,
-        href: "/staff/osf-imports",
-      },
-      {
-        id: "draft-req",
-        label: "Draft requirements",
-        value: draftRequirements,
-        href: "/staff/requirements?status=DRAFT",
-      },
-      {
-        id: "confirmed-req",
-        label: "Confirmed requirements",
-        value: confirmedRequirements,
-        href: "/staff/requirements?status=CONFIRMED",
-      },
-    );
+  if (canRequests && osfBoardAnalytics) {
+    stats.push({
+      id: "osf-below",
+      label: `OSF below ${osfBoardAnalytics.thresholdPct}%`,
+      value: osfBoardAnalytics.belowThreshold,
+      href: `/staff/osf?coveragePct=${encodeURIComponent(osfBoardAnalytics.thresholdPct)}`,
+      hint: "Board SKUs under reorder threshold",
+    });
   }
   if (canRequests) {
     stats.push(
       {
         id: "awaiting",
-        label: "Awaiting Supplier Responses",
+        label: "Awaiting responses",
         value: awaitingResponses,
         href: "/staff/requests",
-        hint: "NEW or partially responded",
-      },
-      {
-        id: "responded",
-        label: "Responses received",
-        value: supplierResponses.summary.responsesReceived,
-        href: "/staff/requests?status=RESPONDED",
-      },
-      {
-        id: "price-review",
-        label: "Needing price review (requests)",
-        value: supplierResponses.summary.needingPriceReview,
-        href: "/staff/requests?status=RESPONDED",
-        hint: "Requests with unconfirmed supplier prices",
       },
       {
         id: "ready-allocate",
-        label: "Ready for allocation (requests)",
+        label: "Ready to allocate",
         value: supplierResponses.summary.readyForAllocation,
         href: "/staff/requests?status=RESPONDED",
-        hint: "Agreed price, live reserve, and uncovered plan",
       },
     );
   }
   if (canOrders) {
     stats.push({
       id: "po-sent",
-      label: "POs awaiting supplier confirm",
+      label: "POs awaiting confirm",
       value: awaitingPoConfirm,
       href: "/staff/orders?status=AWAITING_CONFIRMATION",
     });
@@ -563,20 +540,34 @@ export async function getStaffDashboard() {
   if (canDeliveries) {
     stats.push({
       id: "deliveries-pending",
-      label: "Pending delivery verifications",
+      label: "Delivery verifications",
       value: submittedDeliveries,
       href: "/staff/deliveries",
-      hint: "Supplier submissions awaiting received qty",
+    });
+  }
+  if (canRequirements && draftRequirements > 0) {
+    stats.push({
+      id: "draft-req",
+      label: "Draft requirements",
+      value: draftRequirements,
+      href: "/staff/requirements?status=DRAFT",
     });
   }
 
   const quickActions: DashboardQuickAction[] = [];
+  if (canRequests) {
+    quickActions.push({
+      id: "osf-board",
+      label: "OSF board",
+      href: "/staff/osf",
+      primary: true,
+    });
+  }
   if (canRequirements) {
     quickActions.push({
       id: "osf",
-      label: "OSF Import Review",
+      label: "OSF imports",
       href: "/staff/osf-imports",
-      primary: true,
     });
     quickActions.push({
       id: "requirements",
@@ -627,6 +618,7 @@ export async function getStaffDashboard() {
     quickActions,
     recentOsf,
     canRequests,
+    osfBoardAnalytics,
     supplierResponses: supplierResponses.recentResponses,
     responseSummary: supplierResponses.summary,
     priceActions: supplierResponses.priceActions,
