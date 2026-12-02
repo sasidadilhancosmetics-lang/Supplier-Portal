@@ -20,6 +20,10 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- Portal OSF Sync board button (2 December, local): `/staff/osf` Sync board rebuilds from latest Cosmo `cosmo-osf-push.v1` import(s) (chunk window merge). Does not call ERP/Cosmo live — Cosmo Send remains the ERP refresh path. Deploy Portal.
+
+- Cosmo Send Total Stock aligned with OSF workbook (2 December, Cosmo local): Portal snapshot no longer omits stock when some warehouses lack bins. `computeSupplierOrderSnapshot` now sums warehouse stock like Generate OSF **Total Stock** (missing → 0) and always attaches totals when coverage is requested. Re-Send after Cosmo deploy fills board Stock. ERP priority on Portal updates only on the next Send (from Cosmo Product Item priorities), not live from ERP.
+
 - OSF board supplier fallback (2 December, local): Load suppliers prefers catalogue-priced suppliers for the SKU; if none, lists ACTIVE registered Portal suppliers (up to 50). Empty state only when no active suppliers exist. Deploy Portal.
 
 - Cosmo supplier directory push 503 (2 December): Cosmo Settings → Push hit Portal `TEMPORARY_UNAVAILABLE` (“Supplier directory could not be updated”). Migration `20261202050000_cosmo_supplier_directory` is applied on development (`holy-art` / `br-morning-glade`); table empty; live GET on directory route returns 405 (route present on `19ebd97`). Local Neon upsert/txn of 33 rows succeeds. Hardened ingest: concurrency 5, explicit `updatedAt`, Prisma codes in toast/logs. Deploy Portal (then retry Push). Cosmo logging improved locally — deploy optional.

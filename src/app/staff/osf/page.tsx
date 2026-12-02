@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { OsfBoardClient } from "@/components/staff/osf-board-client";
+import { OsfBoardSyncButton } from "@/components/staff/osf-board-sync-button";
 import { ProductPhoto } from "@/components/staff/product-photo";
 import { formatCataloguePrice } from "@/lib/supplier/catalogue-price-format";
 import { formatDateTime } from "@/lib/dates";
@@ -77,10 +78,19 @@ async function Board({
             </p>
           ) : null}
         </div>
-        <Link href="/staff/osf-imports" className="inline-flex min-h-11 items-center text-sm underline">
-          Upload / OSF Imports
-        </Link>
+        <div className="flex flex-wrap items-start gap-3">
+          <OsfBoardSyncButton />
+          <Link href="/staff/osf-imports" className="inline-flex min-h-11 items-center text-sm underline">
+            Upload / OSF Imports
+          </Link>
+        </div>
       </div>
+      <p className="text-sm text-muted-foreground">
+        ERP stock and priorities are live only when Cosmo Generate/Send runs. Portal does not call ERP.
+        <span className="block sm:inline sm:before:content-['\00a0']">
+          Sync board rebuilds from the last Cosmo Send already stored here.
+        </span>
+      </p>
 
       <Form action="/staff/osf" className="flex flex-wrap items-end gap-3 rounded-lg border p-4">
         <label className="grid gap-1 text-sm">
