@@ -178,20 +178,6 @@ async function createImportGraph(
   // Board-first: Cosmo Send refreshes OsfWorkingItem via after(); it must not
   // create Draft Requirements (those clutter /staff/requirements). Staff create
   // real requirements when allocating from /staff/osf.
-  await writeCosmoIntegrationAudit({
-    tx,
-    entityType: "OsfImport",
-    entityId: importId,
-    action: "CREATE",
-    credentialId: args.credential.id,
-    afterJson: {
-      event: "OSF_IMPORT_RECEIVED",
-      status: args.status,
-      lineCount: args.mapped.length,
-      origin: "COSMO_OSF_PUSH",
-    },
-  });
-
   const lineIdsByKey = new Map<string, string>();
   await tx.osfImportLine.createMany({
     data: args.mapped.map((line) => {
@@ -280,8 +266,9 @@ async function createImportGraph(
       idempotencyKey: args.payload.idempotencyKey,
       payloadHash: args.payloadHash,
       lineCount: args.mapped.length,
-      requirementCount: requirementIdByBrand.size,
+      requirementCount: 0,
       requestSuggestionCount: suggestionCount,
+      origin: "COSMO_OSF_PUSH",
     },
   });
 
