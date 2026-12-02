@@ -43,5 +43,9 @@ describe("board send batch helpers", () => {
     });
     expect(a.groupKey).toBe(b.groupKey);
     expect(a.href).toBe(`/supplier/requests/batch/${legacyId}`);
+    expect(legacyId.startsWith("legacy-")).toBe(true);
+    expect(parseLegacyBoardSendBatchBucket(`legacy:${legacyId.slice("legacy-".length)}`)).toBe(
+      parseLegacyBoardSendBatchBucket(legacyId),
+    );
   });
 });

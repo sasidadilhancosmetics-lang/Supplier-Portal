@@ -14,7 +14,7 @@ import { RequestDomainError } from "@/lib/requests/errors";
 export async function getBoardSendBatchForSupplier(batchId: string) {
   const user = await requireSupplier();
   const supplierId = user.supplierId!;
-  const trimmed = batchId.trim();
+  const trimmed = decodeURIComponent(batchId.trim());
   if (!trimmed) {
     throw new RequestDomainError("NOT_FOUND", "Request batch not found.");
   }

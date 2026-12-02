@@ -171,7 +171,7 @@ describe("loadSupplierActionRequired", () => {
       itemCount: 2,
     });
     expect(result.pendingAvailability[0]?.href).toMatch(
-      /^\/supplier\/requests\/batch\/legacy:/,
+      /^\/supplier\/requests\/batch\/legacy-/,
     );
   });
 

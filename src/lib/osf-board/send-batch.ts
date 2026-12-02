@@ -1,8 +1,11 @@
 /** Marker stored on Requirement.notes for one OSF board Send click. */
 export const BOARD_SEND_BATCH_NOTE_PREFIX = "boardSendBatch:";
 
-/** Legacy inbox grouping when older board sends have no batch note. */
-export const BOARD_SEND_LEGACY_PREFIX = "legacy:";
+/** Legacy inbox grouping when older board sends have no batch note.
+ * Use hyphen (not `:`) so `/supplier/requests/batch/[batchId]` routes cleanly. */
+export const BOARD_SEND_LEGACY_PREFIX = "legacy-";
+/** Older links may still use a colon; accept both when resolving. */
+const BOARD_SEND_LEGACY_PREFIX_ALIASES = ["legacy-", "legacy:"] as const;
 export const BOARD_SEND_LEGACY_WINDOW_MS = 10_000;
 
 export function boardSendBatchNote(batchId: string): string {
@@ -29,9 +32,13 @@ export function legacyBoardSendBatchId(sentAt: Date): string {
 }
 
 export function parseLegacyBoardSendBatchBucket(batchId: string): number | null {
-  if (!batchId.startsWith(BOARD_SEND_LEGACY_PREFIX)) return null;
-  const value = Number(batchId.slice(BOARD_SEND_LEGACY_PREFIX.length));
-  return Number.isFinite(value) ? value : null;
+  const decoded = decodeURIComponent(batchId.trim());
+  for (const prefix of BOARD_SEND_LEGACY_PREFIX_ALIASES) {
+    if (!decoded.startsWith(prefix)) continue;
+    const value = Number(decoded.slice(prefix.length));
+    return Number.isFinite(value) ? value : null;
+  }
+  return null;
 }
 
 export function resolveBoardSendGroup(row: {
