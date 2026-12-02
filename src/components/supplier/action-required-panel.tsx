@@ -53,7 +53,7 @@ export function ActionRequiredPanel({
     ...pendingAvailability.map((row) => ({
       key: `req-${row.id}`,
       title: `Availability request · ${row.brandName}`,
-      detail: `${row.itemCount} item${row.itemCount === 1 ? "" : "s"} · deadline ${row.responseDeadlineLabel}`,
+      detail: `${row.itemCount} item${row.itemCount === 1 ? "" : "s"} · deadline: ${row.responseDeadlineLabel}`,
       badge: row.status === "NEW" ? "New" : "Partial response",
       href: row.href,
       cta: "Respond",

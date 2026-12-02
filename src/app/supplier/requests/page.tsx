@@ -126,7 +126,7 @@ async function RequestList({
             return (
               <li key={row.id}>
                 <Link
-                  href={action.href}
+                  href={row.href ?? action.href}
                   className="block rounded-lg border border-border bg-card p-4 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

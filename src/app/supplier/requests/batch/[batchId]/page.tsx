@@ -1,0 +1,102 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { AvailabilityForm } from "@/components/supplier/availability-form";
+import { PriceCounterResponse } from "@/components/supplier/price-counter-response";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { formatDateTime } from "@/lib/dates";
+import { getBoardSendBatchForSupplier } from "@/lib/osf-board/batch-requests";
+import { isRequestDomainError } from "@/lib/requests/errors";
+import { supplierRequestStatusLabel } from "@/lib/supplier/request-labels";
+import { cn } from "@/lib/utils";
+
+export const instant = false;
+
+type PageProps = {
+  params: Promise<{ batchId: string }>;
+};
+
+export const metadata: Metadata = { title: "Respond to request" };
+
+export default async function SupplierRequestBatchPage({ params }: PageProps) {
+  const { batchId } = await params;
+  let batch;
+  try {
+    batch = await getBoardSendBatchForSupplier(batchId);
+  } catch (error) {
+    if (isRequestDomainError(error) && error.code === "NOT_FOUND") {
+      notFound();
+    }
+    throw error;
+  }
+
+  return (
+    <div className="flex flex-col gap-5 sm:gap-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              {batch.title}
+            </h1>
+            <Badge variant="outline">
+              {supplierRequestStatusLabel(batch.status)}
+            </Badge>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {batch.itemCount} item{batch.itemCount === 1 ? "" : "s"}
+            {batch.responseDeadline
+              ? ` · Reply by ${formatDateTime(batch.responseDeadline)}`
+              : ""}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            One board send — respond item by item below.
+          </p>
+        </div>
+        <Link
+          href="/supplier/requests"
+          className={cn(
+            buttonVariants({
+              variant: "outline",
+              className: "min-h-11 w-fit shrink-0",
+            }),
+          )}
+        >
+          Back
+        </Link>
+      </div>
+
+      <div className="flex flex-col gap-8">
+        {batch.requests.map((request) => (
+          <section
+            key={request.id}
+            className="flex flex-col gap-4 border-t border-border pt-6 first:border-t-0 first:pt-0"
+            aria-labelledby={`batch-brand-${request.id}`}
+          >
+            {batch.requests.length > 1 ? (
+              <h2
+                id={`batch-brand-${request.id}`}
+                className="text-lg font-semibold tracking-tight"
+              >
+                {request.brand.name}
+              </h2>
+            ) : null}
+
+            <PriceCounterResponse
+              supplierRequestId={request.id}
+              items={request.items}
+              focusOfferId={null}
+              autoFocus={false}
+            />
+
+            <AvailabilityForm
+              supplierRequestId={request.id}
+              items={request.items}
+            />
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -20,6 +20,8 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- Requirements index redesign (2 December, local): `/staff/requirements` uses card rows, status tabs, clearer header/empty state; same list data and routes. Deploy Portal.
+
 - OSF bucket UI matches planned layout (2 December, local): photo + metrics cards; **Select Supplier** toggles brand-allowed list (not native `<select>`); chosen supplier|qty on the right; apply-to-all same pattern. Board ADD stores photo/ROP/stock/priority for bucket display. Deploy Portal.
 
 - OSF board Supplier = brand-allowed list (2 December, local): **Supplier** / bucket pickers show ACTIVE suppliers for the item brand only (`supportsAllBrands` or `SupplierBrand`), not a Select-supplier dropdown. Qty popup unchanged. `tsc` PASS. Deploy Portal.

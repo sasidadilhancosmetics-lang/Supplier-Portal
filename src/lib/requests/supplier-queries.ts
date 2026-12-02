@@ -2,6 +2,10 @@ import "server-only";
 
 import { requireSupplier } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
+import {
+  formatBoardSendBrandLabel,
+  parseBoardSendBatchId,
+} from "@/lib/osf-board/send-batch";
 
 import { REQUEST_PAGE_SIZE } from "./constants";
 import { RequestDomainError } from "./errors";
@@ -48,9 +52,10 @@ export async function listSupplierRequestsForSupplier(rawQuery: {
       where,
       orderBy: [{ sentAt: "desc" }, { createdAt: "desc" }],
       skip: (parsed.data.page - 1) * REQUEST_PAGE_SIZE,
-      take: REQUEST_PAGE_SIZE,
+      take: REQUEST_PAGE_SIZE * 3,
       include: {
         brand: { select: { id: true, name: true } },
+        requirement: { select: { notes: true } },
         _count: { select: { items: true } },
         items: {
           select: {
@@ -65,24 +70,92 @@ export async function listSupplierRequestsForSupplier(rawQuery: {
     }),
   ]);
 
-  return {
-    items: rows.map((row) => {
-      const hasCounter = row.items.some(
-        (item) =>
-          item.availabilityOffer?.priceAgreement?.status === "COUNTER_PENDING",
-      );
-      return {
-        id: row.id,
+  type ListRow = {
+    id: string;
+    status: string;
+    brand: { id: string; name: string };
+    itemCount: number;
+    responseDeadline: Date | null;
+    sentAt: Date | null;
+    respondedAt: Date | null;
+    actionRequired: boolean;
+    hasPendingCounter: boolean;
+    href: string;
+  };
+
+  const grouped = new Map<string, ListRow & { brandNames: string[] }>();
+  for (const row of rows) {
+    const hasCounter = row.items.some(
+      (item) =>
+        item.availabilityOffer?.priceAgreement?.status === "COUNTER_PENDING",
+    );
+    const batchId = parseBoardSendBatchId(row.requirement.notes);
+    const key = batchId ? `batch:${batchId}` : `req:${row.id}`;
+    const existing = grouped.get(key);
+    if (!existing) {
+      grouped.set(key, {
+        id: batchId ? `batch:${batchId}` : row.id,
         status: row.status,
         brand: row.brand,
+        brandNames: [row.brand.name],
         itemCount: row._count.items,
         responseDeadline: row.responseDeadline,
         sentAt: row.sentAt,
         respondedAt: row.respondedAt,
-        actionRequired: hasCounter || row.status === "NEW" || row.status === "PARTIALLY_RESPONDED",
+        actionRequired:
+          hasCounter ||
+          row.status === "NEW" ||
+          row.status === "PARTIALLY_RESPONDED",
         hasPendingCounter: hasCounter,
-      };
-    }),
+        href: batchId
+          ? `/supplier/requests/batch/${batchId}`
+          : `/supplier/requests/${row.id}`,
+      });
+      continue;
+    }
+    existing.brandNames.push(row.brand.name);
+    existing.itemCount += row._count.items;
+    existing.hasPendingCounter = existing.hasPendingCounter || hasCounter;
+    existing.actionRequired =
+      existing.actionRequired ||
+      hasCounter ||
+      row.status === "NEW" ||
+      row.status === "PARTIALLY_RESPONDED";
+    if (row.status === "PARTIALLY_RESPONDED") {
+      existing.status = "PARTIALLY_RESPONDED";
+    }
+    if (
+      row.responseDeadline &&
+      (!existing.responseDeadline ||
+        row.responseDeadline < existing.responseDeadline)
+    ) {
+      existing.responseDeadline = row.responseDeadline;
+    }
+    if (row.sentAt && (!existing.sentAt || row.sentAt > existing.sentAt)) {
+      existing.sentAt = row.sentAt;
+    }
+  }
+
+  const items = [...grouped.values()]
+    .slice(0, REQUEST_PAGE_SIZE)
+    .map((row) => ({
+      id: row.id,
+      status: row.status,
+      brand: {
+        id: row.brand.id,
+        name: formatBoardSendBrandLabel(row.brandNames),
+      },
+      itemCount: row.itemCount,
+      responseDeadline: row.responseDeadline,
+      sentAt: row.sentAt,
+      respondedAt: row.respondedAt,
+      actionRequired: row.actionRequired,
+      hasPendingCounter: row.hasPendingCounter,
+      href: row.href,
+    }));
+
+  return {
+    items,
     total,
     page: parsed.data.page,
     pageSize: REQUEST_PAGE_SIZE,

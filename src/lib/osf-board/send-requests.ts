@@ -6,12 +6,17 @@ import { Prisma } from "@/generated/prisma/client";
 import { requireStaffPermission } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { createId } from "@/lib/id";
+import { boardSendBatchNote } from "@/lib/osf-board/send-batch";
 import { confirmRequirementInTransaction } from "@/lib/requirements/mutations";
 import {
   distributeRequirementInTransaction,
   type DistributeRecipient,
 } from "@/lib/requests/distribute-core";
+import { RESERVE_TTL_MS } from "@/lib/requests/constants";
 import { RequestDomainError } from "@/lib/requests/errors";
+
+/** Default supplier response window for OSF board sends (same length as reserve TTL). */
+export const OSF_BOARD_DEFAULT_RESPONSE_DEADLINE_MS = RESERVE_TTL_MS;
 
 const allocationSchema = z.object({
   workingItemId: z.string().min(1).max(128),
@@ -97,9 +102,14 @@ export async function sendOsfBoardRequests(raw: unknown) {
     byBrand.set(brandId, group);
   }
 
+  // Board send has no deadline picker yet — default to 7×24h UTC so suppliers see a date.
+  const sentAt = new Date();
   const deadline = parsed.data.responseDeadline
     ? new Date(parsed.data.responseDeadline)
-    : null;
+    : new Date(sentAt.getTime() + OSF_BOARD_DEFAULT_RESPONSE_DEADLINE_MS);
+  // One Send click → one supplier-facing batch (still brand-scoped rows under the hood).
+  const sendBatchId = createId();
+  const batchNote = boardSendBatchNote(sendBatchId);
 
   return prisma.$transaction(async (tx) => {
     const requestIds: string[] = [];
@@ -120,6 +130,7 @@ export async function sendOsfBoardRequests(raw: unknown) {
           brandId,
           status: "DRAFT",
           title: `OSF board · ${group.brandName}`,
+          notes: batchNote,
           items: {
             create: productIds.map((productId) => ({
               id: createId(),
@@ -177,9 +188,10 @@ export async function sendOsfBoardRequests(raw: unknown) {
         items: previewItems,
         recipients: [...recipientsMap.values()],
         responseDeadline: deadline,
+        now: sentAt,
       });
       requestIds.push(...result.requestIds);
     }
-    return { requestIds, count: requestIds.length };
+    return { requestIds, count: requestIds.length, sendBatchId };
   }, { timeout: 20_000 });
 }

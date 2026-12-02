@@ -69,6 +69,7 @@ describe("loadSupplierActionRequired", () => {
         status: "NEW",
         responseDeadline: new Date("2026-11-20T00:00:00.000Z"),
         brand: { name: "Brand A" },
+        requirement: { notes: null },
         _count: { items: 3 },
       },
     ]);
@@ -104,6 +105,37 @@ describe("loadSupplierActionRequired", () => {
     const result = await loadSupplierActionRequired();
     expect(result.pendingCounters).toEqual([]);
     expect(result.counts.pendingCounters).toBe(0);
+  });
+
+  it("groups OSF board send brands into one availability attention card", async () => {
+    prisma.priceAgreement.findMany.mockResolvedValue([]);
+    prisma.supplierRequest.findMany.mockResolvedValue([
+      {
+        id: "sr_acnes",
+        status: "NEW",
+        responseDeadline: new Date("2026-12-10T00:00:00.000Z"),
+        brand: { name: "Acnes" },
+        requirement: { notes: "boardSendBatch:batch_1" },
+        _count: { items: 1 },
+      },
+      {
+        id: "sr_axis",
+        status: "NEW",
+        responseDeadline: new Date("2026-12-10T00:00:00.000Z"),
+        brand: { name: "AXIS-Y" },
+        requirement: { notes: "boardSendBatch:batch_1" },
+        _count: { items: 1 },
+      },
+    ]);
+
+    const result = await loadSupplierActionRequired();
+    expect(result.pendingAvailability).toHaveLength(1);
+    expect(result.pendingAvailability[0]).toMatchObject({
+      brandName: "Acnes · AXIS-Y",
+      itemCount: 2,
+      href: "/supplier/requests/batch/batch_1",
+    });
+    expect(result.counts.pendingAvailability).toBe(1);
   });
 
   it("includes POs awaiting confirm and approaching schedules", async () => {

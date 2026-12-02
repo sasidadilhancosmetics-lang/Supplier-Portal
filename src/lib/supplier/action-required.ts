@@ -7,6 +7,10 @@ import { formatCalendarDate, formatDateTime } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { remainingDeliverable } from "@/lib/deliveries/delivery-math";
 import { loadSubmittedDeliveryHolds } from "@/lib/deliveries/holds";
+import {
+  formatBoardSendBrandLabel,
+  parseBoardSendBatchId,
+} from "@/lib/osf-board/send-batch";
 
 const APPROACHING_SCHEDULE_DAYS = 7;
 const ACTION_LIST_LIMIT = 10;
@@ -126,9 +130,10 @@ export async function loadSupplierActionRequired() {
         status: { in: ["NEW", "PARTIALLY_RESPONDED"] },
       },
       orderBy: [{ responseDeadline: "asc" }, { sentAt: "desc" }],
-      take: ACTION_LIST_LIMIT,
+      take: ACTION_LIST_LIMIT * 3,
       include: {
         brand: { select: { name: true } },
+        requirement: { select: { notes: true } },
         _count: { select: { items: true } },
       },
     }),
@@ -204,16 +209,58 @@ export async function loadSupplierActionRequired() {
     },
   );
 
-  const pendingAvailability: PendingAvailabilityRequestRow[] =
-    pendingRequests.map((row) => ({
-      id: row.id,
-      brandName: row.brand.name,
-      status: row.status,
-      itemCount: row._count.items,
-      responseDeadline: row.responseDeadline,
-      responseDeadlineLabel: formatDateTime(row.responseDeadline),
-      href: `/supplier/requests/${row.id}`,
-    }));
+  const pendingAvailability: PendingAvailabilityRequestRow[] = (() => {
+    type Group = {
+      id: string;
+      brandNames: string[];
+      status: string;
+      itemCount: number;
+      responseDeadline: Date | null;
+      href: string;
+    };
+    const groups = new Map<string, Group>();
+    for (const row of pendingRequests) {
+      const batchId = parseBoardSendBatchId(row.requirement.notes);
+      const key = batchId ? `batch:${batchId}` : `req:${row.id}`;
+      const existing = groups.get(key);
+      if (!existing) {
+        groups.set(key, {
+          id: batchId ? `batch:${batchId}` : row.id,
+          brandNames: [row.brand.name],
+          status: row.status,
+          itemCount: row._count.items,
+          responseDeadline: row.responseDeadline,
+          href: batchId
+            ? `/supplier/requests/batch/${batchId}`
+            : `/supplier/requests/${row.id}`,
+        });
+        continue;
+      }
+      existing.brandNames.push(row.brand.name);
+      existing.itemCount += row._count.items;
+      if (row.status === "PARTIALLY_RESPONDED") {
+        existing.status = "PARTIALLY_RESPONDED";
+      }
+      if (
+        row.responseDeadline &&
+        (!existing.responseDeadline ||
+          row.responseDeadline < existing.responseDeadline)
+      ) {
+        existing.responseDeadline = row.responseDeadline;
+      }
+    }
+    return [...groups.values()]
+      .slice(0, ACTION_LIST_LIMIT)
+      .map((group) => ({
+        id: group.id,
+        brandName: formatBoardSendBrandLabel(group.brandNames),
+        status: group.status,
+        itemCount: group.itemCount,
+        responseDeadline: group.responseDeadline,
+        responseDeadlineLabel: formatDateTime(group.responseDeadline, "none"),
+        href: group.href,
+      }));
+  })();
 
   const pendingOrdersToConfirm: PendingOrderConfirmRow[] =
     ordersAwaitingConfirm.map((row) => ({
