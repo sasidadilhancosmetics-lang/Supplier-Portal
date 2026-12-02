@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -60,9 +61,8 @@ async function ProductList({ params }: { params: ProductSearchParams }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <form
+      <Form
         key={JSON.stringify([result.q, result.brandId, result.masterStatus])}
-        method="get"
         action="/staff/products"
         className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto_auto] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto_auto]"
       >
@@ -112,7 +112,7 @@ async function ProductList({ params }: { params: ProductSearchParams }) {
             Apply
           </button>
         </div>
-      </form>
+      </Form>
 
       {result.items.length === 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted px-4 py-6 text-sm">

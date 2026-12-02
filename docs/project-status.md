@@ -1,6 +1,6 @@
 # Supplier Portal and Cosmo OS status
 
-Updated 1 December 2026. Refresh this record after meaningful work. Prior results are evidence from the named run, not a guarantee about a later working tree.
+Updated 2 December 2026. Refresh this record after meaningful work. Prior results are evidence from the named run, not a guarantee about a later working tree.
 
 ## Working agreement
 
@@ -19,6 +19,14 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 - Responsive company sidebar with permission filtering, collapse preference, accessible mobile drawer, and separate Supplier navigation.
 
 ## Latest verification
+
+- Cosmo ↔ Portal supplier linking (2 December, local): Cosmo can push all company suppliers into Portal `CosmoSupplierDirectoryEntry` (`cosmo-supplier-directory.v1`, same OSF Send token). Admin registered-supplier detail uses a Cosmo dropdown (sets `externalId` + `cosmoSupplierCode`). Migration `20261202050000_cosmo_supplier_directory` prepared — **not applied** (needs approval). Deploy Cosmo + Portal after migration.
+
+- Cosmo Send is board-only (2 December, Portal local): `cosmo-osf-push.v1` no longer creates Draft Requirements (`OSF import — {brand}`); it records `OsfImport` + lines and refreshes `/staff/osf`. Requirements index excludes `osfImportId != null` so existing Dec 1 drafts leave that page. Cosmo success deep link → `/staff/osf`. Deploy Portal (with Cosmo chunked Send).
+
+- Cosmo Send chunked for full OSF (2 December, Cosmo local): full-set Send (~2844 lines + imageUrl/snapshots) hit Vercel’s ~4.5MB body limit — Portal never logged `requirement-imports`, Cosmo saw `UND_ERR_SOCKET` / other side closed. Cosmo Generate Send now posts in 400-line chunks (each its own idempotent import; board merges by SKU), route `maxDuration` 800, partial-failure message includes progress. Deploy Cosmo, then Send again.
+
+- Filter apply no longer reloads the document (1 December): list filters use Next `<Form>` so Apply / Filter updates the results with client navigation. Header and shell stay mounted.
 
 - Cosmo Send full OSF set (1 December): owner wants all filtered OSF SKUs on Portal (~2844), not only TOTAL ORDER QTY > 0. Cosmo Send no longer drops zero-qty lines; Portal max items 2000→5000; provision/mapping resolve zero-qty products for board/photos; Draft requirements still require qty > 0. Deploy Portal then Cosmo, then Send again.
 

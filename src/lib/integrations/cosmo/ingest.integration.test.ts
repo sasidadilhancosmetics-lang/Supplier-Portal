@@ -367,7 +367,7 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
     ).rejects.toMatchObject({ code: "COMPANY_MISMATCH" });
   });
 
-  it("creates OSF-owned references and draft requirements while preserving ambiguous and zero lines", async () => {
+  it("creates OSF-owned references without draft requirements while preserving ambiguous and zero lines", async () => {
     const key = `key-create-${tag}`;
     const body = payload({
       key,
@@ -423,16 +423,11 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
     expect(result.status).toBe(201);
     expect(result.body.replay).toBe(false);
     expect(result.body.status).toBe("NEEDS_REVIEW");
-    expect(result.body.deepLinkPath).toBe(
-      `/staff/osf-imports/${result.body.importId}`,
-    );
+    expect(result.body.deepLinkPath).toBe("/staff/osf");
     expect(result.body.summary.lineCount).toBe(6);
     expect(result.body.summary.matchedCount).toBe(4);
     expect(result.body.summary.rejectedCount).toBe(1);
-    expect(result.body.requirements).toHaveLength(3);
-    expect(
-      result.body.requirements.every((r) => r.status === "DRAFT"),
-    ).toBe(true);
+    expect(result.body.requirements).toHaveLength(0);
 
     const lines = await prisma.osfImportLine.findMany({
       where: { osfImportId: result.body.importId },
@@ -448,20 +443,15 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
       "MATCHED_SKU",
     ]);
     expect(lines[0]!.erp1Priority).toBe("Top Priority");
-    expect(lines[0]!.requirementItemId).not.toBeNull();
-    expect(lines[2]!.requirementItemId).not.toBeNull();
+    expect(lines[0]!.requirementItemId).toBeNull();
+    expect(lines[2]!.requirementItemId).toBeNull();
     expect(lines[4]!.quantityProposed.toString()).toBe("0");
 
     const reqs = await prisma.requirement.findMany({
       where: { osfImportId: result.body.importId },
       include: { items: true },
     });
-    expect(reqs).toHaveLength(3);
-    expect(reqs.every((r) => r.status === "DRAFT")).toBe(true);
-    const itemCounts = reqs
-      .map((r) => r.items.length)
-      .sort((a, b) => a - b);
-    expect(itemCounts).toEqual([1, 1, 2]);
+    expect(reqs).toHaveLength(0);
 
     expect(
       await prisma.brand.count({ where: { companyId: ids.company } }),
@@ -498,7 +488,7 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
     ).rejects.toMatchObject({ code: "IDEMPOTENCY_CONFLICT" });
   }, 60_000);
 
-  it("creates at most one requirement per brand and isolates companies", async () => {
+  it("does not create requirements and isolates companies", async () => {
     // Duplicate SKU rejected before write
     await expect(
       ingest({
@@ -523,7 +513,7 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
       }),
     ).rejects.toMatchObject({ code: "VALIDATION" });
 
-    // Two matched lines on Brand A → still one DRAFT requirement with two items
+    // Two matched lines on Brand A → board-ready import, no Draft Requirements
     const ok = await ingest({
       token: tokenActive,
       body: payload({
@@ -545,13 +535,12 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
       }),
     });
     expect(ok.body.summary.matchedCount).toBe(2);
-    expect(ok.body.requirements).toHaveLength(1);
-    expect(ok.body.requirements[0]!.itemCount).toBe(2);
+    expect(ok.body.requirements).toHaveLength(0);
     expect(
       await prisma.requirement.count({
         where: { osfImportId: ok.body.importId },
       }),
-    ).toBe(1);
+    ).toBe(0);
 
     // Other company's credential creates only its own OSF-owned references.
     const other = await ingest({
@@ -570,7 +559,7 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
       }),
     });
     expect(other.body.summary.matchedCount).toBe(1);
-    expect(other.body.requirements).toHaveLength(1);
+    expect(other.body.requirements).toHaveLength(0);
     const otherImport = await prisma.osfImport.findUniqueOrThrow({
       where: { id: other.body.importId },
     });
@@ -578,7 +567,7 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
     expect(await prisma.product.count({ where: { companyId: ids.companyOther, sku: "SKU-A1" } })).toBe(1);
   }, 60_000);
 
-  it("replay after staff edits does not overwrite quantities, mappings, or drafts", async () => {
+  it("replay after staff edits does not overwrite quantities or mappings", async () => {
     const key = `key-replay-edit-${tag}`;
     const body = payload({
       key,
@@ -601,6 +590,7 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
 
     const created = await ingest({ token: tokenActive, body });
     expect(created.status).toBe(201);
+    expect(created.body.requirements).toHaveLength(0);
 
     const lineMatched = await prisma.osfImportLine.findFirstOrThrow({
       where: { osfImportId: created.body.importId, lineKey: "SKU-A1" },
@@ -608,13 +598,8 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
     const lineUnknown = await prisma.osfImportLine.findFirstOrThrow({
       where: { osfImportId: created.body.importId, lineKey: "SKU-UNK" },
     });
-    const req = await prisma.requirement.findFirstOrThrow({
-      where: { osfImportId: created.body.importId },
-      include: { items: true },
-    });
-    const item = req.items[0]!;
 
-    // Simulate staff review edits (Phase D will do this properly).
+    // Simulate staff review edits on import lines (board path does not create drafts).
     await prisma.osfImportLine.update({
       where: { id: lineMatched.id },
       data: {
@@ -622,10 +607,6 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
         resolutionNote: "staff adjusted qty",
         version: { increment: 1 },
       },
-    });
-    await prisma.requirementItem.update({
-      where: { id: item.id },
-      data: { quantityPlanned: new Prisma.Decimal(42) },
     });
     await prisma.osfImportLine.update({
       where: { id: lineUnknown.id },
@@ -646,9 +627,6 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
       }),
       lineUnknown: await prisma.osfImportLine.findUniqueOrThrow({
         where: { id: lineUnknown.id },
-      }),
-      item: await prisma.requirementItem.findUniqueOrThrow({
-        where: { id: item.id },
       }),
       reqCount: await prisma.requirement.count({
         where: { osfImportId: created.body.importId },
@@ -679,9 +657,6 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
       lineUnknown: await prisma.osfImportLine.findUniqueOrThrow({
         where: { id: lineUnknown.id },
       }),
-      item: await prisma.requirementItem.findUniqueOrThrow({
-        where: { id: item.id },
-      }),
       reqCount: await prisma.requirement.count({
         where: { osfImportId: created.body.importId },
       }),
@@ -703,8 +678,7 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
     expect(after.lineMatched.resolutionNote).toBe("staff adjusted qty");
     expect(after.lineMatched.version).toBe(before.lineMatched.version);
     expect(after.lineUnknown.mappingStatus).toBe("EXCLUDED");
-    expect(after.item.quantityPlanned.toString()).toBe("42");
-    expect(after.reqCount).toBe(1);
+    expect(after.reqCount).toBe(0);
     expect(after.lineCount).toBe(2);
     expect(after.importRow.version).toBe(before.importRow.version);
     expect(after.importRow.payloadHash).toBe(before.importRow.payloadHash);
@@ -742,19 +716,12 @@ describe.runIf(run)("cosmo OSF ingest (Neon)", () => {
     expect(after.integrationCredentialId).toBe(ids.cred);
     expect(after.source).toBe("COSMO_OSF_PUSH");
     expect(after.event).toBe("OSF_IMPORT_RECEIVED");
-
-    const req = result.body.requirements[0]!;
-    const reqAudit = await prisma.auditLog.findFirstOrThrow({
-      where: {
-        entityType: "Requirement",
-        entityId: req.requirementId,
-        action: "CREATE",
-      },
-    });
-    expect(reqAudit.actorUserId).toBeNull();
-    const reqAfter = reqAudit.afterJson as Record<string, unknown>;
-    expect(reqAfter.actorKind).toBe("INTEGRATION");
-    expect(reqAfter.origin).toBe("OSF_IMPORT");
+    expect(result.body.requirements).toHaveLength(0);
+    expect(
+      await prisma.requirement.count({
+        where: { osfImportId: result.body.importId },
+      }),
+    ).toBe(0);
   }, 60_000);
 
   it("handles parallel duplicate requests without duplicate imports", async () => {

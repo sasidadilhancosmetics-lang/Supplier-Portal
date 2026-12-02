@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -62,8 +63,7 @@ async function SupplierList({
 
   return (
     <div className="flex flex-col gap-6">
-      <form
-        method="get"
+      <Form
         action="/admin/suppliers"
         className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[1fr_auto_auto]"
       >
@@ -100,7 +100,7 @@ async function SupplierList({
             Apply
           </button>
         </div>
-      </form>
+      </Form>
 
       {result.items.length === 0 ? (
         <div className="rounded-lg border bg-muted px-4 py-6 text-sm leading-6">
@@ -120,6 +120,7 @@ async function SupplierList({
               <tr>
                 <th className="px-3 py-3 font-medium">Supplier</th>
                 <th className="px-3 py-3 font-medium">Status</th>
+                <th className="px-3 py-3 font-medium">Cosmo</th>
                 <th className="px-3 py-3 font-medium">Brands</th>
                 <th className="px-3 py-3 font-medium">Contact</th>
                 <th className="px-3 py-3 font-medium">Created</th>
@@ -138,6 +139,9 @@ async function SupplierList({
                   </td>
                   <td className="px-3 py-3">
                     <SupplierStatusBadge status={supplier.status} />
+                  </td>
+                  <td className="px-3 py-3 text-muted-foreground">
+                    {supplier.cosmoSupplierCode ?? "—"}
                   </td>
                   <td className="px-3 py-3 text-muted-foreground">
                     {supplier.supportsAllBrands

@@ -1,17 +1,16 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import {
   changeSupplierStatusAction,
+  linkPortalSupplierToCosmoDirectoryAction,
   updateSupplierAction,
-  updateSupplierCosmoCodeAction,
-  updateSupplierExternalIdAction,
 } from "@/app/admin/suppliers/actions";
 import { RegistrationReviewPanel } from "@/components/admin/registration-review-panel";
 import { CatalogueExclusionControls, CataloguePhotoBatchControl } from "@/components/admin/catalogue-exclusion-controls";
-import { SupplierCosmoCodeForm } from "@/components/admin/supplier-cosmo-code-form";
-import { SupplierCosmoIdForm } from "@/components/admin/supplier-cosmo-id-form";
+import { SupplierCosmoLinkForm } from "@/components/admin/supplier-cosmo-link-form";
 import { SupplierForm } from "@/components/admin/supplier-form";
 import { SupplierStatusBadge } from "@/components/admin/supplier-status-badge";
 import { SupplierStatusForm } from "@/components/admin/supplier-status-form";
@@ -23,6 +22,7 @@ import { isSupplierDomainError } from "@/lib/suppliers/errors";
 import {
   getSupplierForAdmin,
   listBrandsForAdminCompany,
+  listCosmoSupplierDirectoryForAdmin,
 } from "@/lib/suppliers/queries";
 import { cn } from "@/lib/utils";
 
@@ -56,11 +56,13 @@ export default async function SupplierDetailPage({ params, searchParams }: PageP
   let supplier;
   let brands;
   let usersPanel;
+  let cosmoDirectory;
   try {
-    [supplier, brands, usersPanel] = await Promise.all([
+    [supplier, brands, usersPanel, cosmoDirectory] = await Promise.all([
       getSupplierForAdmin(id),
       listBrandsForAdminCompany(),
       listSupplierUsersForAdmin(id),
+      listCosmoSupplierDirectoryForAdmin(),
     ]);
   } catch (error) {
     if (isSupplierDomainError(error) && error.code === "NOT_FOUND") {
@@ -113,16 +115,13 @@ export default async function SupplierDetailPage({ params, searchParams }: PageP
         />
       ) : null}
 
-      <SupplierCosmoIdForm
+      <SupplierCosmoLinkForm
         supplierId={supplier.id}
         currentExternalId={supplier.externalId}
-        action={updateSupplierExternalIdAction}
-      />
-
-      <SupplierCosmoCodeForm
-        supplierId={supplier.id}
         currentCode={supplier.cosmoSupplierCode}
-        action={updateSupplierCosmoCodeAction}
+        entries={cosmoDirectory.entries}
+        sync={cosmoDirectory.sync}
+        action={linkPortalSupplierToCosmoDirectoryAction}
       />
 
       <SupplierUsersPanel
@@ -137,13 +136,13 @@ export default async function SupplierDetailPage({ params, searchParams }: PageP
           Assign brands and review supplier prices
         </Link>
         <CataloguePhotoBatchControl />
-        <form method="get" action={`/admin/suppliers/${encodeURIComponent(supplier.id)}#catalogue`} className="flex flex-wrap items-end gap-2">
+        <Form action={`/admin/suppliers/${encodeURIComponent(supplier.id)}#catalogue`} className="flex flex-wrap items-end gap-2">
           <label className="grid gap-1 text-sm">
             Search SKU or product
             <input name="catalogueSku" defaultValue={catalogueSearch} maxLength={100} className="min-h-11 rounded-md border bg-background px-3" />
           </label>
           <button className="min-h-11 rounded-md border px-3 text-sm">Search</button>
-        </form>
+        </Form>
         {!catalogueProducts.length ? <p className="text-sm text-muted-foreground">{catalogueSearch ? "No matching products." : "No exclusions or photos awaiting review."}</p> : (
           <ul className="space-y-2">
             {catalogueProducts.slice(0, 25).map((product) => (

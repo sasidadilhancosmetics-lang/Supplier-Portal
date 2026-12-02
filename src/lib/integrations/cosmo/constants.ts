@@ -12,7 +12,12 @@ export const COSMO_OSF_IDEMPOTENCY_KEY_MAX = 128;
 /** Prisma Decimal(18, 4) fractional digit limit for suggestedRequestQty. */
 export const COSMO_OSF_QTY_DECIMAL_SCALE = 4;
 
-/** Import Review deep link (Phase D UI). Returned to Cosmo on success. */
+/** Import Review deep link (diagnostics). Prefer board for Cosmo Send success. */
 export function osfImportReviewPath(importId: string): string {
   return `/staff/osf-imports/${importId}`;
+}
+
+/** Staff OSF board — primary surface after Cosmo Send (board-first). */
+export function osfBoardPath(): string {
+  return "/staff/osf";
 }

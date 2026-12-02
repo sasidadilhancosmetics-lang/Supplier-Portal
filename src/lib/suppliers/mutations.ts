@@ -17,6 +17,7 @@ import { SupplierDomainError } from "./errors";
 import { lockSuppliers } from "./locking";
 import {
   createSupplierSchema,
+  linkPortalSupplierToCosmoDirectorySchema,
   mapUnresolvedCosmoSupplierSchema,
   supplierStatusChangeSchema,
   updateSupplierCosmoCodeSchema,
@@ -644,6 +645,183 @@ export async function mapUnresolvedCosmoSupplier(raw: unknown) {
     confirmChange: input.confirmChange,
     expectedExternalId: input.expectedPortalExternalId ?? null,
   });
+}
+
+/**
+ * Link a registered Portal supplier to a Cosmo directory entry.
+ * Sets both `externalId` (Cosmo id) and `cosmoSupplierCode` so they are one person.
+ */
+export async function linkPortalSupplierToCosmoDirectory(raw: unknown) {
+  const admin = await requireAdmin();
+  const parsed = linkPortalSupplierToCosmoDirectorySchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new SupplierDomainError(
+      "VALIDATION",
+      parsed.error.issues[0]?.message ?? "Invalid Cosmo supplier link.",
+    );
+  }
+
+  const {
+    supplierId,
+    cosmoSupplierId,
+    expectedExternalId,
+    expectedCosmoSupplierCode,
+    confirmChange,
+  } = parsed.data;
+  const expectedId = expectedExternalId?.trim() || null;
+  const expectedCode = expectedCosmoSupplierCode?.trim().toUpperCase() || null;
+
+  const existing = await prisma.supplier.findFirst({
+    where: { id: supplierId, companyId: admin.companyId },
+    select: { id: true, externalId: true, cosmoSupplierCode: true },
+  });
+  if (!existing) throw new SupplierDomainError("NOT_FOUND", "Supplier not found.");
+
+  const currentId = existing.externalId?.trim() || null;
+  const currentCode = existing.cosmoSupplierCode?.trim().toUpperCase() || null;
+  if (currentId !== expectedId || currentCode !== expectedCode) {
+    throw new SupplierDomainError(
+      "EXTERNAL_ID_CONFLICT",
+      "This supplier's Cosmo mapping changed. Refresh and try again.",
+    );
+  }
+
+  let nextId: string | null = null;
+  let nextCode: string | null = null;
+  let nextName: string | null = null;
+
+  if (cosmoSupplierId) {
+    const entry = await prisma.cosmoSupplierDirectoryEntry.findFirst({
+      where: {
+        companyId: admin.companyId,
+        cosmoSupplierId,
+      },
+      select: { cosmoSupplierId: true, code: true, name: true },
+    });
+    if (!entry) {
+      throw new SupplierDomainError(
+        "VALIDATION",
+        "That Cosmo supplier is not in the synced directory. Push suppliers from Cosmo first.",
+      );
+    }
+    nextId = entry.cosmoSupplierId;
+    nextCode = entry.code;
+    nextName = entry.name;
+  }
+
+  if (currentId === nextId && currentCode === nextCode) {
+    return {
+      id: existing.id,
+      externalId: currentId,
+      cosmoSupplierCode: currentCode,
+      cosmoSupplierName: nextName,
+    };
+  }
+
+  if ((currentId != null || currentCode != null) && !confirmChange) {
+    throw new SupplierDomainError(
+      "CONFIRMATION_REQUIRED",
+      nextId == null
+        ? "Confirm clearing the Cosmo supplier link."
+        : "Confirm changing the Cosmo supplier link.",
+    );
+  }
+
+  if (nextId != null) {
+    const clash = await prisma.supplier.findFirst({
+      where: {
+        companyId: admin.companyId,
+        OR: [
+          { externalId: nextId },
+          { cosmoSupplierCode: nextCode! },
+        ],
+        NOT: { id: existing.id },
+      },
+      select: { id: true },
+    });
+    if (clash) {
+      throw new SupplierDomainError(
+        "DUPLICATE_EXTERNAL_ID",
+        "That Cosmo supplier is already linked to another Portal supplier.",
+      );
+    }
+  }
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.supplier.updateMany({
+        where: {
+          id: existing.id,
+          companyId: admin.companyId,
+          ...(currentId == null ? { externalId: null } : { externalId: currentId }),
+          ...(currentCode == null
+            ? { cosmoSupplierCode: null }
+            : { cosmoSupplierCode: currentCode }),
+        },
+        data: {
+          externalId: nextId,
+          cosmoSupplierCode: nextCode,
+        },
+      });
+      if (updated.count !== 1) {
+        throw new SupplierDomainError(
+          "EXTERNAL_ID_CONFLICT",
+          "This supplier's Cosmo mapping changed. Refresh and try again.",
+        );
+      }
+
+      await writeSupplierAuditLog({
+        tx,
+        actorUserId: admin.id,
+        entityId: existing.id,
+        action: "EXTERNAL_ID_CHANGE",
+        beforeJson: {
+          externalId: currentId,
+          cosmoSupplierCode: currentCode,
+        },
+        afterJson: {
+          externalId: nextId,
+          cosmoSupplierCode: nextCode,
+          cosmoSupplierName: nextName,
+          event:
+            nextId == null
+              ? "COSMO_SUPPLIER_LINK_CLEARED"
+              : currentId == null
+                ? "COSMO_SUPPLIER_LINK_SET"
+                : "COSMO_SUPPLIER_LINK_CHANGED",
+        },
+      });
+
+      const cosmoIds = [
+        ...(currentId ? [currentId] : []),
+        ...(nextId ? [nextId] : []),
+      ];
+      if (cosmoIds.length > 0) {
+        await remapOsfRequestSuggestionsForCosmoIds(tx, {
+          companyId: admin.companyId,
+          cosmoSupplierIds: cosmoIds,
+        });
+      }
+    });
+  } catch (error) {
+    if (
+      error instanceof PrismaNS.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      throw new SupplierDomainError(
+        "DUPLICATE_EXTERNAL_ID",
+        "That Cosmo supplier is already linked to another Portal supplier.",
+      );
+    }
+    throw error;
+  }
+
+  return {
+    id: existing.id,
+    externalId: nextId,
+    cosmoSupplierCode: nextCode,
+    cosmoSupplierName: nextName,
+  };
 }
 
 /** Set or clear Cosmo supplier code (e.g. OUT0119) for Portal↔Cosmo mapping. */

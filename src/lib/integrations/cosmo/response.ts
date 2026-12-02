@@ -4,7 +4,7 @@ import type {
   Prisma,
 } from "@/generated/prisma/client";
 
-import { osfImportReviewPath } from "./constants";
+import { osfBoardPath } from "./constants";
 import { COSMO_OSF_CONTRACT_VERSION } from "./constants";
 
 export type CosmoIngestSuccessResponse = {
@@ -99,6 +99,7 @@ export function buildIngestSuccessResponse(args: {
       status: r.status,
       itemCount: r.itemCount,
     })),
-    deepLinkPath: osfImportReviewPath(args.importId),
+    // Board-first: Cosmo Send refreshes /staff/osf; Draft Requirements are not created.
+    deepLinkPath: osfBoardPath(),
   };
 }

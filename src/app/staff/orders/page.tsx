@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -40,8 +41,8 @@ async function OrderList({
 
   return (
     <div className="flex flex-col gap-6">
-      <form
-        method="get"
+      <Form
+        action="/staff/orders"
         className="flex flex-wrap items-end gap-3 rounded-lg border p-4"
       >
         <input type="hidden" name="page" value="1" />
@@ -68,7 +69,7 @@ async function OrderList({
         >
           Apply
         </button>
-      </form>
+      </Form>
 
       {result.items.length === 0 ? (
         <p className="text-sm text-muted-foreground">

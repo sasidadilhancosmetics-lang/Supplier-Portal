@@ -9,14 +9,15 @@ Cosmo OSF is the source of truth for items to order (SKU, brand, priority, ROP, 
 - **Staff OSF board** (`/staff/osf`): filter brand, OSF priority (dropdown), search, stock, ROP coverage % (`stockOnHand / ROP` at or below threshold). Show photos and company prices from the standing catalogue when present. Spreadsheet upload lives on OSF Imports.
 - **Allocate + send request:** pick recent suppliers (mapped by `Supplier.cosmoSupplierCode` / `externalId`), set qty, send via existing `SupplierRequest` distribute pipeline.
 - **Suppliers:** brand grants + own catalogue prices (no company prices). Availability defaults to the latest catalogue unit price when present; supplier may change it.
-- **Admin:** assign brands; map Cosmo supplier code; review supplier item prices.
+- **Admin:** assign brands; link registered Portal suppliers to Cosmo suppliers (directory dropdown); review supplier item prices.
+- **Cosmo supplier directory:** Cosmo Settings → Suppliers → **Push to Supplier Portal** upserts `CosmoSupplierDirectoryEntry`. That does not create Portal accounts. After self-registration / approval, Admin opens the registered supplier and selects the matching Cosmo supplier so `externalId` + `cosmoSupplierCode` identify one person.
 
 ## Contracts
 
 | Purpose | Contract | Notes |
 |---------|----------|--------|
 | OSF working set | `cosmo-osf-working-set.v1` | Upsert by company+SKU; updates board rows |
-| OSF Draft requirements | `cosmo-osf-push.v1` | Existing one-shot import → Draft review (still supported) |
+| OSF push (board refresh) | `cosmo-osf-push.v1` | One-shot Cosmo Send → `OsfImport` + board upsert; does **not** create Draft Requirements (allocate from `/staff/osf` instead) |
 | Catalogue | `cosmo-company-catalogue.v1` | Prices, photos, optional Admin stock |
 
 Durable inbound credentials use `expiresAt = null` (rotatable). Short-lived credentials remain available as fallback.

@@ -95,7 +95,6 @@ export function mapInboundLines(args: {
     }
 
     // Resolve product even when qty is 0 so the OSF board can show/filter/photos.
-    // Draft requirements still require quantityPlanned > 0 in createImportGraph.
     if (qty === 0) {
       return {
         ...base,

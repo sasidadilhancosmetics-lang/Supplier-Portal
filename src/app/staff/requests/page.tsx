@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -53,8 +54,8 @@ async function RequestList({
         </p>
       ) : null}
 
-      <form
-        method="get"
+      <Form
+        action="/staff/requests"
         className="flex flex-wrap items-end gap-3 rounded-lg border p-4"
       >
         <input type="hidden" name="page" value="1" />
@@ -79,7 +80,7 @@ async function RequestList({
         >
           Apply
         </button>
-      </form>
+      </Form>
 
       {result.items.length === 0 ? (
         <p className="text-sm text-muted-foreground">

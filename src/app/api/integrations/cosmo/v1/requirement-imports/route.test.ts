@@ -15,7 +15,7 @@ const success = {
   idempotencyKey: payload.idempotencyKey, replay: false,
   summary: { brandCount: 1, lineCount: 2, matchedCount: 2, unresolvedCount: 0, rejectedCount: 0, totalQuantityProposed: 5 },
   requirements: [{ requirementId: "fixture-draft", brandId: "fixture-brand", brandName: "OSF UAT Synthetic Brand", status: "DRAFT", itemCount: 2 }],
-  deepLinkPath: "/staff/osf-imports/fixture-import",
+  deepLinkPath: "/staff/osf",
 };
 
 function request(body: unknown = payload) {

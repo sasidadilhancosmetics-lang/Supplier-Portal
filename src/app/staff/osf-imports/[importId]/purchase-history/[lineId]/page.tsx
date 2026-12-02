@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -46,7 +47,7 @@ export default async function PurchaseHistoryPage({ params, searchParams }: {
         <p>{product.name} · {product.sku}</p>
       </header>
       {instances.length > 0 && (
-        <form method="get" action={path} className="grid min-w-0 gap-3 rounded-lg border p-3 sm:grid-cols-2">
+        <Form action={path} className="grid min-w-0 gap-3 rounded-lg border p-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm">ERP instance
             <select name="instanceId" required defaultValue={typeof input.instanceId === "string" ? input.instanceId : ""} className="min-h-11 w-full min-w-0 rounded-md border bg-background px-2">
               <option value="">Select ERP instance</option>
@@ -69,7 +70,7 @@ export default async function PurchaseHistoryPage({ params, searchParams }: {
             <input required type="date" name="to" defaultValue={typeof to === "string" ? to : ""} className="min-h-11 w-full min-w-0 rounded-md border bg-background px-2" />
           </label>
           <button type="submit" className="self-end min-h-11 rounded-md bg-primary px-3 font-medium text-primary-foreground">Apply date filter</button>
-        </form>
+        </Form>
       )}
       {result.status !== "OK" ? <p role="status">{statusText[result.status]}</p> : (
         <section className="space-y-4" aria-label="Historical ERP purchases">

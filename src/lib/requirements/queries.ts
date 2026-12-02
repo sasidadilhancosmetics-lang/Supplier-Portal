@@ -39,6 +39,9 @@ export async function listRequirementsForUser(
   const { q, status, brandId, page } = parsed.data;
   const where: Prisma.RequirementWhereInput = {
     companyId,
+    // Cosmo OSF push used to auto-create Draft Requirements; those belong on
+    // OSF imports / the board, not this company Requirements list.
+    osfImportId: null,
   };
   if (status) where.status = status;
   if (brandId) where.brandId = brandId;

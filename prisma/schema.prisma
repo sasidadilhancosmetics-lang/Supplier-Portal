@@ -266,6 +266,7 @@ model Company {
   products           Product[]
   osfImports         OsfImport[]
   osfWorkingItems    OsfWorkingItem[]
+  cosmoSupplierDirectory CosmoSupplierDirectoryEntry[]
   cosmoSyncStates    CosmoSyncState[]
   requirements       Requirement[]
   supplierRequests   SupplierRequest[]
@@ -670,6 +671,31 @@ model OsfWorkingItem {
 
   @@unique([companyId, sku])
   @@index([companyId, brandId])
+  @@index([companyId, sourceUpdatedAt])
+}
+
+/// Cosmo OS company suppliers directory (reference list for Admin mapping).
+/// Synced from Cosmo; does not create Portal Supplier accounts.
+model CosmoSupplierDirectoryEntry {
+  id               String   @id @default(cuid())
+  companyId        String
+  /// Cosmo `Supplier.id` (cuid). Portal `Supplier.externalId` maps here.
+  cosmoSupplierId  String
+  /// Cosmo `Supplier.code` (e.g. OUT0119). Portal `Supplier.cosmoSupplierCode` maps here.
+  code             String
+  name             String
+  contactNumber    String?
+  email            String?
+  address          String?
+  sourceUpdatedAt  DateTime
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, cosmoSupplierId])
+  @@unique([companyId, code])
+  @@index([companyId, name])
   @@index([companyId, sourceUpdatedAt])
 }
 

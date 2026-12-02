@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -68,8 +69,7 @@ async function RequirementList({
 
   return (
     <div className="flex flex-col gap-6">
-      <form
-        method="get"
+      <Form
         action="/staff/requirements"
         className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[1fr_auto_auto_auto]"
       >
@@ -119,7 +119,7 @@ async function RequirementList({
             Apply
           </button>
         </div>
-      </form>
+      </Form>
 
       {result.items.length === 0 ? (
         <div className="rounded-lg border bg-muted px-4 py-6 text-sm">

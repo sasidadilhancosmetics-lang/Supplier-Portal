@@ -125,6 +125,26 @@ export const mapUnresolvedCosmoSupplierSchema = z.object({
   ),
 });
 
+/** Link a registered Portal supplier to one Cosmo directory entry (or clear). */
+export const linkPortalSupplierToCosmoDirectorySchema = z.object({
+  supplierId: z.string().min(1),
+  /** Empty / null clears both Cosmo id and code. */
+  cosmoSupplierId: z.preprocess((value) => {
+    if (value === undefined || value === null) return null;
+    const trimmed = String(value).trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }, z.string().max(200).nullable()),
+  expectedExternalId: z.preprocess(
+    nullableExternalIdInput,
+    z.string().max(200).nullable(),
+  ),
+  expectedCosmoSupplierCode: z.preprocess(
+    nullableExternalIdInput,
+    z.string().max(32).nullable(),
+  ),
+  confirmChange: z.boolean().default(false),
+});
+
 /** Self-registration form — contact name required; address/notes optional. */
 export const supplierSelfRegistrationSchema = z.object({
   name: z.string().trim().min(1, "Company name is required").max(200),

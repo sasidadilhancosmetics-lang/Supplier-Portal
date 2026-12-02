@@ -175,94 +175,26 @@ async function createImportGraph(
     },
   });
 
-  // One DRAFT requirement per resolved brand that has ≥1 MATCHED_SKU positive line.
-  const matchedByBrand = new Map<string, MappedLine[]>();
-  for (const line of args.mapped) {
-    if (
-      line.mappingStatus === "MATCHED_SKU" &&
-      line.brandId &&
-      line.productId &&
-      line.quantityPlanned > 0
-    ) {
-      const list = matchedByBrand.get(line.brandId) ?? [];
-      list.push(line);
-      matchedByBrand.set(line.brandId, list);
-    }
-  }
-
-  const requirementIdByBrand = new Map<string, string>();
-  const itemIdByLineKey = new Map<string, string>();
-  const requirementsToCreate: Prisma.RequirementCreateManyInput[] = [];
-  const itemsToCreate: Prisma.RequirementItemCreateManyInput[] = [];
-
-  for (const [brandId, lines] of matchedByBrand) {
-    const requirementId = createId();
-    requirementIdByBrand.set(brandId, requirementId);
-    const brandName = lines[0]?.brandNameSnapshot ?? brandId;
-    requirementsToCreate.push({
-      id: requirementId,
-      companyId,
-      brandId,
-      osfImportId: importId,
-      status: "DRAFT",
-      title: `OSF import — ${brandName}`,
-    });
-    for (const line of lines) {
-      const itemId = createId();
-      itemIdByLineKey.set(line.lineKey, itemId);
-      itemsToCreate.push({
-        id: itemId,
-        requirementId,
-        productId: line.productId!,
-        quantityPlanned: new Prisma.Decimal(line.quantityPlanned),
-        externalLineId: line.lineKey,
-      });
-    }
-  }
-
-  if (requirementsToCreate.length > 0) {
-    await tx.requirement.createMany({ data: requirementsToCreate });
-  }
-  if (itemsToCreate.length > 0) {
-    await tx.requirementItem.createMany({ data: itemsToCreate });
-  }
-
-  // One audit per draft requirement (same semantics as nested create path).
-  for (const [brandId, requirementId] of requirementIdByBrand) {
-    const itemCount = matchedByBrand.get(brandId)?.length ?? 0;
-    await writeCosmoIntegrationAudit({
-      tx,
-      entityType: "Requirement",
-      entityId: requirementId,
-      action: "CREATE",
-      credentialId: args.credential.id,
-      afterJson: {
-        event: "REQUIREMENT_DRAFT_CREATED",
-        brandId,
-        status: "DRAFT",
-        osfImportId: importId,
-        itemCount,
-        origin: "OSF_IMPORT",
-      },
-    });
-  }
+  // Board-first: Cosmo Send refreshes OsfWorkingItem via after(); it must not
+  // create Draft Requirements (those clutter /staff/requirements). Staff create
+  // real requirements when allocating from /staff/osf.
+  await writeCosmoIntegrationAudit({
+    tx,
+    entityType: "OsfImport",
+    entityId: importId,
+    action: "CREATE",
+    credentialId: args.credential.id,
+    afterJson: {
+      event: "OSF_IMPORT_RECEIVED",
+      status: args.status,
+      lineCount: args.mapped.length,
+      origin: "COSMO_OSF_PUSH",
+    },
+  });
 
   const lineIdsByKey = new Map<string, string>();
   await tx.osfImportLine.createMany({
     data: args.mapped.map((line) => {
-      const requirementId = line.brandId
-        ? requirementIdByBrand.get(line.brandId) ?? null
-        : null;
-      const requirementItemId =
-        line.mappingStatus === "MATCHED_SKU"
-          ? itemIdByLineKey.get(line.lineKey) ?? null
-          : null;
-      // Linked items require product + requirement + qty > 0 (CHECK).
-      const linked =
-        requirementItemId != null &&
-        line.productId != null &&
-        requirementId != null &&
-        line.quantityPlanned > 0;
       const lineId = createId();
       lineIdsByKey.set(line.lineKey, lineId);
 
@@ -283,8 +215,8 @@ async function createImportGraph(
         mappingStatus: line.mappingStatus,
         brandId: line.brandId,
         productId: line.productId,
-        requirementId: linked ? requirementId : null,
-        requirementItemId: linked ? requirementItemId : null,
+        requirementId: null,
+        requirementItemId: null,
       };
     }),
   });

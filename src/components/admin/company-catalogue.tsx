@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 
 import { ProductPhoto } from "@/components/staff/product-photo";
@@ -38,7 +39,7 @@ export async function CompanyCatalogue({
     const brands = await listCompanyCatalogueBrands();
     return (
       <div className="space-y-5">
-        <form method="get" action="/staff/products" className="flex flex-wrap items-end gap-3">
+        <Form action="/staff/products" className="flex flex-wrap items-end gap-3">
           <label className="grid gap-1 text-sm">
             Search brands, items or SKUs
             <input
@@ -50,7 +51,7 @@ export async function CompanyCatalogue({
             />
           </label>
           <button className="min-h-11 rounded-md border px-3 text-sm">Search</button>
-        </form>
+        </Form>
         {!brands.length ? (
           <p role="status">No brands have been imported from Cosmo yet.</p>
         ) : (
@@ -99,9 +100,8 @@ export async function CompanyCatalogue({
         ) : null}
       </div>
 
-      <form
+      <Form
         key={JSON.stringify([search, brandId])}
-        method="get"
         action="/staff/products"
         className="flex flex-wrap items-end gap-3"
       >
@@ -129,7 +129,7 @@ export async function CompanyCatalogue({
           </select>
         </label>
         <button className="min-h-11 rounded-md border px-3 text-sm">Apply</button>
-      </form>
+      </Form>
 
       {!items.length ? (
         <div className="flex flex-wrap items-center gap-3" role="status">

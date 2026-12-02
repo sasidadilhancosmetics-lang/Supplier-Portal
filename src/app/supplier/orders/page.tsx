@@ -1,5 +1,6 @@
 import { rethrowPageAuthError } from "@/lib/auth/page";
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -44,7 +45,7 @@ async function OrderList({
   return (
     <div className="flex flex-col gap-4">
       {showFilter ? (
-        <form method="get" className="flex flex-wrap gap-2">
+        <Form action="/supplier/orders" className="flex flex-wrap gap-2">
           <label className="sr-only" htmlFor="status">
             Status
           </label>
@@ -67,7 +68,7 @@ async function OrderList({
           >
             Filter
           </button>
-        </form>
+        </Form>
       ) : null}
 
       {result.items.length === 0 ? (

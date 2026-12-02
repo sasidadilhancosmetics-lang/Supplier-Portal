@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 
 import { SupplierCataloguePrices } from "@/components/admin/supplier-catalogue-prices";
@@ -71,7 +72,7 @@ export default async function AdminCatalogueBrandsPage({ params, searchParams }:
           </p>
         </div>
         {approvedBrands.length > 1 ? (
-          <form method="get" className="flex flex-wrap items-end gap-3">
+          <Form action={`/admin/suppliers/${encodeURIComponent(id)}/catalogue-brands`} className="flex flex-wrap items-end gap-3">
             <label className="grid gap-1 text-sm">
               Brand
               <select
@@ -86,7 +87,7 @@ export default async function AdminCatalogueBrandsPage({ params, searchParams }:
               </select>
             </label>
             <button className="min-h-11 rounded-md border px-3 text-sm">Filter</button>
-          </form>
+          </Form>
         ) : null}
         <SupplierCataloguePrices supplierId={id} brandId={brandId || undefined} />
       </section>

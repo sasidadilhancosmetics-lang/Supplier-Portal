@@ -15,6 +15,7 @@ export type SupplierListItem = {
   name: string;
   status: SupplierStatus;
   supportsAllBrands: boolean;
+  cosmoSupplierCode: string | null;
   contactName: string | null;
   contactEmail: string | null;
   contactPhone: string | null;
@@ -72,6 +73,7 @@ export async function listSuppliersForAdmin(rawQuery: {
     name: row.name,
     status: row.status,
     supportsAllBrands: row.supportsAllBrands,
+    cosmoSupplierCode: row.cosmoSupplierCode,
     contactName: row.contactName,
     contactEmail: row.contactEmail,
     contactPhone: row.contactPhone,
@@ -141,6 +143,64 @@ export async function getSupplierForAdmin(supplierId: string) {
       id: membership.brand.id,
       name: membership.brand.name,
     })),
+  };
+}
+
+/** Cosmo directory rows for Admin mapping dropdown (synced from Cosmo). */
+export async function listCosmoSupplierDirectoryForAdmin() {
+  const admin = await requireAdmin();
+  const [entries, sync] = await Promise.all([
+    prisma.cosmoSupplierDirectoryEntry.findMany({
+      where: { companyId: admin.companyId },
+      orderBy: [{ name: "asc" }, { code: "asc" }],
+      select: {
+        cosmoSupplierId: true,
+        code: true,
+        name: true,
+        email: true,
+        contactNumber: true,
+      },
+    }),
+    prisma.cosmoSyncState.findUnique({
+      where: {
+        companyId_purpose: {
+          companyId: admin.companyId,
+          purpose: "SUPPLIER_DIRECTORY",
+        },
+      },
+      select: {
+        lastSuccessAt: true,
+        lastItemCount: true,
+        lastErrorCode: true,
+      },
+    }),
+  ]);
+
+  const linked = await prisma.supplier.findMany({
+    where: {
+      companyId: admin.companyId,
+      externalId: { not: null },
+    },
+    select: { id: true, name: true, externalId: true },
+  });
+  const linkedByCosmoId = new Map(
+    linked
+      .filter((row) => row.externalId)
+      .map((row) => [row.externalId!, { supplierId: row.id, supplierName: row.name }]),
+  );
+
+  return {
+    entries: entries.map((entry) => ({
+      ...entry,
+      linkedPortalSupplier: linkedByCosmoId.get(entry.cosmoSupplierId) ?? null,
+    })),
+    sync: sync
+      ? {
+          lastSuccessAt: sync.lastSuccessAt,
+          lastItemCount: sync.lastItemCount,
+          lastErrorCode: sync.lastErrorCode,
+        }
+      : null,
   };
 }
 

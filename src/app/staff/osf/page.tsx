@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -80,7 +81,7 @@ async function Board({
         </Link>
       </div>
 
-      <form method="get" action="/staff/osf" className="flex flex-wrap items-end gap-3 rounded-lg border p-4">
+      <Form action="/staff/osf" className="flex flex-wrap items-end gap-3 rounded-lg border p-4">
         <label className="grid gap-1 text-sm">
           Search
           <input name="q" defaultValue={model.q} maxLength={100} className="min-h-11 rounded-md border bg-background px-3" />
@@ -114,7 +115,7 @@ async function Board({
           />
         </label>
         <button className="min-h-11 rounded-md border px-3 text-sm">Apply filters</button>
-      </form>
+      </Form>
 
       <p className="text-sm text-muted-foreground">
         {model.totalMatching} matching item{model.totalMatching === 1 ? "" : "s"}

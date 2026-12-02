@@ -7,6 +7,7 @@ import { isAuthorizationError } from "@/lib/auth/errors";
 import {
   changeSupplierStatus,
   createSupplier,
+  linkPortalSupplierToCosmoDirectory,
   updateSupplierCosmoCode,
   updateSupplierExternalId,
   updateSupplierProfile,
@@ -161,6 +162,40 @@ export async function updateSupplierCosmoCodeAction(
     revalidatePath("/admin/suppliers");
     revalidatePath(`/admin/suppliers/${supplierId}`);
     revalidatePath("/staff/osf");
+    return { ok: true };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function linkPortalSupplierToCosmoDirectoryAction(
+  _prev: ActionResult | undefined,
+  formData: FormData,
+): Promise<ActionResult> {
+  try {
+    const supplierId = String(formData.get("supplierId") ?? "");
+    const expectedExternalRaw = formData.get("expectedExternalId");
+    const expectedCodeRaw = formData.get("expectedCosmoSupplierCode");
+    await linkPortalSupplierToCosmoDirectory({
+      supplierId,
+      cosmoSupplierId: String(formData.get("cosmoSupplierId") ?? ""),
+      expectedExternalId:
+        expectedExternalRaw == null || String(expectedExternalRaw) === ""
+          ? null
+          : String(expectedExternalRaw),
+      expectedCosmoSupplierCode:
+        expectedCodeRaw == null || String(expectedCodeRaw) === ""
+          ? null
+          : String(expectedCodeRaw),
+      confirmChange:
+        formData.get("confirmChange") === "true" ||
+        formData.get("confirmChange") === "on" ||
+        formData.get("confirmChange") === "1",
+    });
+    revalidatePath("/admin/suppliers");
+    revalidatePath(`/admin/suppliers/${supplierId}`);
+    revalidatePath("/staff/osf");
+    revalidatePath("/staff/osf-imports");
     return { ok: true };
   } catch (error) {
     return toActionError(error);
