@@ -75,3 +75,29 @@ export async function sendOsfBoardAllocationAction(input: {
     };
   }
 }
+
+export async function sendOsfBoardBulkAllocationAction(input: {
+  allocations: Array<{
+    workingItemId: string;
+    supplierId: string;
+    quantity: string;
+  }>;
+}): Promise<{ ok: boolean; error?: string; requestCount?: number }> {
+  try {
+    const result = await sendOsfBoardRequests({
+      allocations: input.allocations,
+    });
+    revalidatePath("/staff/osf");
+    revalidatePath("/staff/requests");
+    return { ok: true, requestCount: result.count };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof RequestDomainError
+        ? error.message
+        : error instanceof Error
+          ? error.message
+          : "Unable to send request.",
+    };
+  }
+}

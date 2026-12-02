@@ -61,16 +61,16 @@ export function OsfBoardClient({
 
   return (
     <div className="space-y-3 border-t pt-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2">
         <button
           type="button"
           disabled={pending}
           onClick={handleLoad}
-          className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
+          className={cn(buttonVariants({ variant: "outline", className: "min-h-11 w-full" }))}
         >
           {suppliers ? "Refresh suppliers" : "Load suppliers"}
         </button>
-        <span className="text-sm text-muted-foreground">Reorder qty {reorderQty}</span>
+        <span className="text-xs text-muted-foreground">Reorder qty {reorderQty}</span>
       </div>
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       {message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
@@ -87,35 +87,37 @@ export function OsfBoardClient({
       {suppliers?.length ? (
         <ul className="space-y-2">
           {suppliers.map((row) => (
-            <li key={row.supplierId} className="flex flex-wrap items-end gap-3 rounded-md border p-3">
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">{row.name}</p>
-                <p className="text-sm text-muted-foreground">
+            <li key={row.supplierId} className="space-y-2 rounded-md border p-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium [overflow-wrap:anywhere]">{row.name}</p>
+                <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                   {row.cosmoSupplierCode ? `${row.cosmoSupplierCode} · ` : ""}
                   {row.source === "catalogue" && row.unitPrice
                     ? `Last catalogue LKR ${row.unitPrice}${row.moq ? ` · MOQ ${row.moq}` : ""}`
                     : "Registered supplier"}
                 </p>
               </div>
-              <label className="grid gap-1 text-sm">
-                Qty
-                <input
-                  inputMode="decimal"
-                  value={qtyBySupplier[row.supplierId] ?? ""}
-                  onChange={(event) =>
-                    setQtyBySupplier((prev) => ({ ...prev, [row.supplierId]: event.target.value }))
-                  }
-                  className="min-h-11 w-28 rounded-md border bg-background px-3"
-                />
-              </label>
-              <button
-                type="button"
-                disabled={pending || !(qtyBySupplier[row.supplierId] ?? "").trim()}
-                onClick={() => handleSend(row.supplierId)}
-                className={cn(buttonVariants({ className: "min-h-11" }))}
-              >
-                Send request
-              </button>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="grid min-w-0 flex-1 gap-1 text-sm">
+                  Qty
+                  <input
+                    inputMode="decimal"
+                    value={qtyBySupplier[row.supplierId] ?? ""}
+                    onChange={(event) =>
+                      setQtyBySupplier((prev) => ({ ...prev, [row.supplierId]: event.target.value }))
+                    }
+                    className="min-h-11 w-full rounded-md border bg-background px-3"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={pending || !(qtyBySupplier[row.supplierId] ?? "").trim()}
+                  onClick={() => handleSend(row.supplierId)}
+                  className={cn(buttonVariants({ className: "min-h-11" }))}
+                >
+                  Send request
+                </button>
+              </div>
             </li>
           ))}
         </ul>

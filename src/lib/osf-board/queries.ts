@@ -247,6 +247,7 @@ export async function listOsfBoard(raw: {
     const items = await hydrateBoardPage(companyId, pageIds);
 
     return {
+      companyId,
       brands,
       sync: mapSync(sync),
       page,
@@ -284,6 +285,7 @@ export async function listOsfBoard(raw: {
   ]);
 
   return {
+    companyId,
     brands,
     sync: mapSync(sync),
     page,
