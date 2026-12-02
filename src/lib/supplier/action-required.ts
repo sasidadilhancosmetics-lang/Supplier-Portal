@@ -9,7 +9,7 @@ import { remainingDeliverable } from "@/lib/deliveries/delivery-math";
 import { loadSubmittedDeliveryHolds } from "@/lib/deliveries/holds";
 import {
   formatBoardSendBrandLabel,
-  parseBoardSendBatchId,
+  resolveBoardSendGroup,
 } from "@/lib/osf-board/send-batch";
 
 const APPROACHING_SCHEDULE_DAYS = 7;
@@ -133,7 +133,7 @@ export async function loadSupplierActionRequired() {
       take: ACTION_LIST_LIMIT * 3,
       include: {
         brand: { select: { name: true } },
-        requirement: { select: { notes: true } },
+        requirement: { select: { notes: true, title: true } },
         _count: { select: { items: true } },
       },
     }),
@@ -220,19 +220,20 @@ export async function loadSupplierActionRequired() {
     };
     const groups = new Map<string, Group>();
     for (const row of pendingRequests) {
-      const batchId = parseBoardSendBatchId(row.requirement.notes);
-      const key = batchId ? `batch:${batchId}` : `req:${row.id}`;
-      const existing = groups.get(key);
+      const resolved = resolveBoardSendGroup({
+        id: row.id,
+        sentAt: row.sentAt,
+        requirement: row.requirement,
+      });
+      const existing = groups.get(resolved.groupKey);
       if (!existing) {
-        groups.set(key, {
-          id: batchId ? `batch:${batchId}` : row.id,
+        groups.set(resolved.groupKey, {
+          id: resolved.batchId ? `batch:${resolved.batchId}` : row.id,
           brandNames: [row.brand.name],
           status: row.status,
           itemCount: row._count.items,
           responseDeadline: row.responseDeadline,
-          href: batchId
-            ? `/supplier/requests/batch/${batchId}`
-            : `/supplier/requests/${row.id}`,
+          href: resolved.href,
         });
         continue;
       }

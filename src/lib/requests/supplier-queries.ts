@@ -4,7 +4,7 @@ import { requireSupplier } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import {
   formatBoardSendBrandLabel,
-  parseBoardSendBatchId,
+  resolveBoardSendGroup,
 } from "@/lib/osf-board/send-batch";
 
 import { REQUEST_PAGE_SIZE } from "./constants";
@@ -55,7 +55,7 @@ export async function listSupplierRequestsForSupplier(rawQuery: {
       take: REQUEST_PAGE_SIZE * 3,
       include: {
         brand: { select: { id: true, name: true } },
-        requirement: { select: { notes: true } },
+        requirement: { select: { notes: true, title: true } },
         _count: { select: { items: true } },
         items: {
           select: {
@@ -89,12 +89,15 @@ export async function listSupplierRequestsForSupplier(rawQuery: {
       (item) =>
         item.availabilityOffer?.priceAgreement?.status === "COUNTER_PENDING",
     );
-    const batchId = parseBoardSendBatchId(row.requirement.notes);
-    const key = batchId ? `batch:${batchId}` : `req:${row.id}`;
-    const existing = grouped.get(key);
+    const resolved = resolveBoardSendGroup({
+      id: row.id,
+      sentAt: row.sentAt,
+      requirement: row.requirement,
+    });
+    const existing = grouped.get(resolved.groupKey);
     if (!existing) {
-      grouped.set(key, {
-        id: batchId ? `batch:${batchId}` : row.id,
+      grouped.set(resolved.groupKey, {
+        id: resolved.batchId ? `batch:${resolved.batchId}` : row.id,
         status: row.status,
         brand: row.brand,
         brandNames: [row.brand.name],
@@ -107,9 +110,7 @@ export async function listSupplierRequestsForSupplier(rawQuery: {
           row.status === "NEW" ||
           row.status === "PARTIALLY_RESPONDED",
         hasPendingCounter: hasCounter,
-        href: batchId
-          ? `/supplier/requests/batch/${batchId}`
-          : `/supplier/requests/${row.id}`,
+        href: resolved.href,
       });
       continue;
     }

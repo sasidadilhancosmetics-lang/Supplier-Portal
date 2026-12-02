@@ -67,9 +67,10 @@ describe("loadSupplierActionRequired", () => {
       {
         id: "sr_open",
         status: "NEW",
+        sentAt: new Date("2026-11-19T00:00:00.000Z"),
         responseDeadline: new Date("2026-11-20T00:00:00.000Z"),
         brand: { name: "Brand A" },
-        requirement: { notes: null },
+        requirement: { notes: null, title: "Manual" },
         _count: { items: 3 },
       },
     ]);
@@ -113,17 +114,19 @@ describe("loadSupplierActionRequired", () => {
       {
         id: "sr_acnes",
         status: "NEW",
+        sentAt: new Date("2026-12-02T10:00:00.000Z"),
         responseDeadline: new Date("2026-12-10T00:00:00.000Z"),
         brand: { name: "Acnes" },
-        requirement: { notes: "boardSendBatch:batch_1" },
+        requirement: { notes: "boardSendBatch:batch_1", title: "OSF board · Acnes" },
         _count: { items: 1 },
       },
       {
         id: "sr_axis",
         status: "NEW",
+        sentAt: new Date("2026-12-02T10:00:00.000Z"),
         responseDeadline: new Date("2026-12-10T00:00:00.000Z"),
         brand: { name: "AXIS-Y" },
-        requirement: { notes: "boardSendBatch:batch_1" },
+        requirement: { notes: "boardSendBatch:batch_1", title: "OSF board · AXIS-Y" },
         _count: { items: 1 },
       },
     ]);
@@ -136,6 +139,40 @@ describe("loadSupplierActionRequired", () => {
       href: "/supplier/requests/batch/batch_1",
     });
     expect(result.counts.pendingAvailability).toBe(1);
+  });
+
+  it("groups older OSF board sends without batch notes by sent time", async () => {
+    prisma.priceAgreement.findMany.mockResolvedValue([]);
+    prisma.supplierRequest.findMany.mockResolvedValue([
+      {
+        id: "sr_acnes",
+        status: "NEW",
+        sentAt: new Date("2026-12-02T10:00:01.000Z"),
+        responseDeadline: null,
+        brand: { name: "Acnes" },
+        requirement: { notes: null, title: "OSF board · Acnes" },
+        _count: { items: 1 },
+      },
+      {
+        id: "sr_axis",
+        status: "NEW",
+        sentAt: new Date("2026-12-02T10:00:04.000Z"),
+        responseDeadline: null,
+        brand: { name: "AXIS-Y" },
+        requirement: { notes: null, title: "OSF board · AXIS-Y" },
+        _count: { items: 1 },
+      },
+    ]);
+
+    const result = await loadSupplierActionRequired();
+    expect(result.pendingAvailability).toHaveLength(1);
+    expect(result.pendingAvailability[0]).toMatchObject({
+      brandName: "Acnes · AXIS-Y",
+      itemCount: 2,
+    });
+    expect(result.pendingAvailability[0]?.href).toMatch(
+      /^\/supplier\/requests\/batch\/legacy:/,
+    );
   });
 
   it("includes POs awaiting confirm and approaching schedules", async () => {

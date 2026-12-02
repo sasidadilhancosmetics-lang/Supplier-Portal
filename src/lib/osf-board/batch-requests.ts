@@ -1,7 +1,12 @@
 import "server-only";
 
 import { requireSupplier } from "@/lib/auth/guards";
-import { boardSendBatchNote, formatBoardSendBrandLabel } from "@/lib/osf-board/send-batch";
+import {
+  BOARD_SEND_LEGACY_WINDOW_MS,
+  boardSendBatchNote,
+  formatBoardSendBrandLabel,
+  parseLegacyBoardSendBatchBucket,
+} from "@/lib/osf-board/send-batch";
 import { prisma } from "@/lib/db";
 import { getSupplierRequestForSupplier } from "@/lib/requests/availability";
 import { RequestDomainError } from "@/lib/requests/errors";
@@ -9,17 +14,39 @@ import { RequestDomainError } from "@/lib/requests/errors";
 export async function getBoardSendBatchForSupplier(batchId: string) {
   const user = await requireSupplier();
   const supplierId = user.supplierId!;
-  const note = boardSendBatchNote(batchId.trim());
+  const trimmed = batchId.trim();
+  if (!trimmed) {
+    throw new RequestDomainError("NOT_FOUND", "Request batch not found.");
+  }
 
-  const rows = await prisma.supplierRequest.findMany({
-    where: {
-      companyId: user.companyId,
-      supplierId,
-      requirement: { notes: note },
-    },
-    orderBy: [{ brand: { name: "asc" } }, { createdAt: "asc" }],
-    select: { id: true },
-  });
+  const legacyBucket = parseLegacyBoardSendBatchBucket(trimmed);
+  const rows =
+    legacyBucket != null
+      ? await prisma.supplierRequest.findMany({
+          where: {
+            companyId: user.companyId,
+            supplierId,
+            sentAt: {
+              gte: new Date(legacyBucket),
+              lt: new Date(legacyBucket + BOARD_SEND_LEGACY_WINDOW_MS),
+            },
+            requirement: {
+              title: { startsWith: "OSF board", mode: "insensitive" },
+            },
+          },
+          orderBy: [{ brand: { name: "asc" } }, { createdAt: "asc" }],
+          select: { id: true },
+        })
+      : await prisma.supplierRequest.findMany({
+          where: {
+            companyId: user.companyId,
+            supplierId,
+            requirement: { notes: boardSendBatchNote(trimmed) },
+          },
+          orderBy: [{ brand: { name: "asc" } }, { createdAt: "asc" }],
+          select: { id: true },
+        });
+
   if (!rows.length) {
     throw new RequestDomainError("NOT_FOUND", "Request batch not found.");
   }
@@ -45,7 +72,7 @@ export async function getBoardSendBatchForSupplier(batchId: string) {
       : requests[0]?.status ?? "NEW";
 
   return {
-    batchId,
+    batchId: trimmed,
     title: formatBoardSendBrandLabel(brandNames),
     itemCount,
     status,

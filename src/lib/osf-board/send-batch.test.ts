@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   boardSendBatchNote,
   formatBoardSendBrandLabel,
+  legacyBoardSendBatchId,
   parseBoardSendBatchId,
+  parseLegacyBoardSendBatchBucket,
+  resolveBoardSendGroup,
 } from "./send-batch";
 
 describe("board send batch helpers", () => {
@@ -19,5 +22,26 @@ describe("board send batch helpers", () => {
     expect(formatBoardSendBrandLabel(["Acnes", "AXIS-Y", "Buddy"])).toBe(
       "Acnes · +2 brands",
     );
+  });
+
+  it("groups older OSF board sends by sentAt window when notes are missing", () => {
+    const sentAt = new Date("2026-12-02T10:00:03.000Z");
+    const legacyId = legacyBoardSendBatchId(sentAt);
+    expect(parseLegacyBoardSendBatchBucket(legacyId)).toBe(
+      Math.floor(sentAt.getTime() / 10_000) * 10_000,
+    );
+
+    const a = resolveBoardSendGroup({
+      id: "sr_a",
+      sentAt,
+      requirement: { notes: null, title: "OSF board · Acnes" },
+    });
+    const b = resolveBoardSendGroup({
+      id: "sr_b",
+      sentAt: new Date("2026-12-02T10:00:08.000Z"),
+      requirement: { notes: null, title: "OSF board · AXIS-Y" },
+    });
+    expect(a.groupKey).toBe(b.groupKey);
+    expect(a.href).toBe(`/supplier/requests/batch/${legacyId}`);
   });
 });

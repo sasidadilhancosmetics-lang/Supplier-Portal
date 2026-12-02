@@ -1,6 +1,10 @@
 /** Marker stored on Requirement.notes for one OSF board Send click. */
 export const BOARD_SEND_BATCH_NOTE_PREFIX = "boardSendBatch:";
 
+/** Legacy inbox grouping when older board sends have no batch note. */
+export const BOARD_SEND_LEGACY_PREFIX = "legacy:";
+export const BOARD_SEND_LEGACY_WINDOW_MS = 10_000;
+
 export function boardSendBatchNote(batchId: string): string {
   return `${BOARD_SEND_BATCH_NOTE_PREFIX}${batchId}`;
 }
@@ -11,6 +15,51 @@ export function parseBoardSendBatchId(notes: string | null | undefined): string 
   if (!trimmed.startsWith(BOARD_SEND_BATCH_NOTE_PREFIX)) return null;
   const id = trimmed.slice(BOARD_SEND_BATCH_NOTE_PREFIX.length).trim();
   return id.length > 0 ? id : null;
+}
+
+export function isOsfBoardRequirementTitle(title: string | null | undefined): boolean {
+  return Boolean(title?.trim().toLowerCase().startsWith("osf board"));
+}
+
+export function legacyBoardSendBatchId(sentAt: Date): string {
+  const bucket =
+    Math.floor(sentAt.getTime() / BOARD_SEND_LEGACY_WINDOW_MS) *
+    BOARD_SEND_LEGACY_WINDOW_MS;
+  return `${BOARD_SEND_LEGACY_PREFIX}${bucket}`;
+}
+
+export function parseLegacyBoardSendBatchBucket(batchId: string): number | null {
+  if (!batchId.startsWith(BOARD_SEND_LEGACY_PREFIX)) return null;
+  const value = Number(batchId.slice(BOARD_SEND_LEGACY_PREFIX.length));
+  return Number.isFinite(value) ? value : null;
+}
+
+export function resolveBoardSendGroup(row: {
+  id: string;
+  sentAt: Date | null;
+  requirement: { notes: string | null; title: string | null };
+}): { groupKey: string; href: string; batchId: string | null } {
+  const batchId = parseBoardSendBatchId(row.requirement.notes);
+  if (batchId) {
+    return {
+      groupKey: `batch:${batchId}`,
+      href: `/supplier/requests/batch/${batchId}`,
+      batchId,
+    };
+  }
+  if (row.sentAt && isOsfBoardRequirementTitle(row.requirement.title)) {
+    const legacyId = legacyBoardSendBatchId(row.sentAt);
+    return {
+      groupKey: `batch:${legacyId}`,
+      href: `/supplier/requests/batch/${legacyId}`,
+      batchId: legacyId,
+    };
+  }
+  return {
+    groupKey: `req:${row.id}`,
+    href: `/supplier/requests/${row.id}`,
+    batchId: null,
+  };
 }
 
 export function formatBoardSendBrandLabel(brandNames: string[]): string {
