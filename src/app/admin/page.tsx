@@ -1,16 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import {
-  DashboardAlerts,
-  DashboardHeader,
-  DashboardPriceActions,
-  DashboardQuickActions,
-  DashboardRecentList,
-  DashboardSection,
-  DashboardStats,
-  DashboardSupplierResponses,
-  DashboardUnavailable,
-} from "@/components/dashboard/dashboard-sections";
+import { DashboardAlerts } from "@/components/dashboard/dashboard-sections";
+import { OsfBoardAnalyticsPanel } from "@/components/dashboard/osf-board-analytics-panel";
 import { getAdminDashboard } from "@/lib/dashboards/queries";
 import { getPortalArea } from "@/lib/portal-areas";
 
@@ -23,76 +15,43 @@ export const metadata: Metadata = {
 
 export const instant = false;
 
-export default async function AdminHomePage() {
-  const data = await getAdminDashboard();
+async function AdminDashboardBody({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const data = await getAdminDashboard(params);
 
   return (
+    <>
+      {data.alerts.length ? (
+        <section className="space-y-2" aria-label="Alerts">
+          <DashboardAlerts alerts={data.alerts} />
+        </section>
+      ) : null}
+      <OsfBoardAnalyticsPanel analytics={data.osfBoardAnalytics} formAction="/admin" />
+    </>
+  );
+}
+
+export default function AdminHomePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return (
     <div className="flex flex-col gap-8">
-      <DashboardHeader
-        title="Admin dashboard"
-        description="Company overview for supplier activation, OSF imports, and purchasing workflows."
-      />
-
-      <DashboardSection title="Needs attention">
-        <DashboardAlerts alerts={data.alerts} />
-      </DashboardSection>
-
-      <DashboardSection title="Summary">
-        <DashboardStats stats={data.stats} />
-      </DashboardSection>
-
-      <DashboardSection title="Quick actions">
-        <DashboardQuickActions actions={data.quickActions} />
-      </DashboardSection>
-
-      <DashboardSection title="Price confirmation & review">
-        <DashboardPriceActions
-          confirmed={data.priceActions.confirmedForReview}
-          revised={data.priceActions.revisedAwaitingDecision}
-        />
-      </DashboardSection>
-
-      <DashboardSupplierResponses rows={data.supplierResponses} />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <DashboardRecentList
-          title="Pending approvals"
-          empty="No suppliers waiting for activation."
-          rows={data.pendingApprovals}
-        />
-        <DashboardRecentList
-          title="Recent activity"
-          empty="No recent company audit activity."
-          rows={data.recentActivity}
-        />
-      </div>
-
-      <DashboardSection title="Supplier overview">
-        <DashboardStats
-          stats={[
-            {
-              id: "ov-active",
-              label: "Active",
-              value: data.supplierOverview.active,
-              href: "/admin/suppliers?status=ACTIVE",
-            },
-            {
-              id: "ov-pending",
-              label: "Pending review",
-              value: data.supplierOverview.pendingReview,
-              href: "/admin/suppliers?status=PENDING_REVIEW",
-            },
-            {
-              id: "ov-inactive",
-              label: "Inactive / rejected",
-              value: data.supplierOverview.inactiveOrRejected,
-              href: "/admin/suppliers",
-            },
-          ]}
-        />
-      </DashboardSection>
-
-      <DashboardUnavailable items={data.unavailable} />
+      <header className="flex max-w-3xl flex-col gap-1.5 sm:gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Dashboard</h1>
+        <p className="text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
+          OSF reorder analysis for your company. Supplier approvals and purchasing tools stay in the
+          sidebar — the board page is unchanged.
+        </p>
+      </header>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading dashboard…</p>}>
+        <AdminDashboardBody searchParams={searchParams} />
+      </Suspense>
     </div>
   );
 }

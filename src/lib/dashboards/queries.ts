@@ -55,9 +55,14 @@ export type DashboardRecentRow = {
 };
 
 /** ADMIN company overview — session company only. */
-export async function getAdminDashboard() {
+export async function getAdminDashboard(rawQuery?: {
+  osfThreshold?: string | string[];
+}) {
   const user = await requireAdmin();
   const companyId = user.companyId;
+  const osfThresholdRaw = Array.isArray(rawQuery?.osfThreshold)
+    ? rawQuery.osfThreshold[0]
+    : rawQuery?.osfThreshold;
 
   const [
     pendingReviewSuppliers,
@@ -70,6 +75,7 @@ export async function getAdminDashboard() {
     submittedDeliveries,
     recentAudit,
     recentPendingSuppliers,
+    osfBoardAnalytics,
     supplierResponses,
   ] = await Promise.all([
     prisma.supplier.count({
@@ -122,6 +128,7 @@ export async function getAdminDashboard() {
       take: RECENT_LIMIT,
       select: { id: true, name: true, createdAt: true },
     }),
+    getOsfBoardAnalytics(companyId, osfThresholdRaw),
     loadSupplierResponseDashboard(companyId),
   ]);
 
@@ -319,6 +326,7 @@ export async function getAdminDashboard() {
     quickActions,
     pendingApprovals,
     recentActivity,
+    osfBoardAnalytics,
     supplierResponses: supplierResponses.recentResponses,
     responseSummary: supplierResponses.summary,
     priceActions: supplierResponses.priceActions,

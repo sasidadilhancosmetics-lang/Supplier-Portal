@@ -20,7 +20,7 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
-- Staff dashboard = OSF analysis (2 December, local): `/staff` is the analyze dashboard (threshold charts; default 70%). `/staff/osf` board left for allocate/send. Deploy Portal.
+- Attractive OSF analyze dashboards (2 December, local): `/admin` and `/staff` are OSF reorder-pulse dashboards (green hero, coverage ring, threshold charts; default 70%). Old Summary KPI grid removed. `/staff/osf` board unchanged. Deploy Portal.
 
 - OSF board Clear filters + per-SKU purchase history (2 December, local): Clear filters link on `/staff/osf`; each item links to `/staff/osf/purchase-history/[sku]` (Cosmo ERP history + Portal catalogue prices). Deploy Portal.
 

@@ -39,7 +39,7 @@ async function StaffDashboardBody({
           <DashboardAlerts alerts={data.alerts} />
         </section>
       ) : null}
-      <OsfBoardAnalyticsPanel analytics={data.osfBoardAnalytics} />
+      <OsfBoardAnalyticsPanel analytics={data.osfBoardAnalytics} formAction="/staff" />
     </>
   );
 }
