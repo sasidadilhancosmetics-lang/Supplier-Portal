@@ -8,14 +8,17 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useTransition,
   type ReactNode,
 } from "react";
 
 import {
+  loadOsfBoardBucketDetailsAction,
   loadRecentSuppliersAction,
   sendOsfBoardBulkAllocationAction,
+  type OsfBoardBucketDisplayRow,
   type RecentSupplierRow,
 } from "@/app/staff/osf/actions";
 import { OsfSupplierQtyDialog } from "@/components/staff/osf-supplier-qty-dialog";
@@ -49,6 +52,7 @@ type BucketContextValue = {
   addItemToBucket: (item: OsfBoardBucketItem) => { ok: boolean; reason?: string };
   isInBucket: (workingItemId: string) => boolean;
   updateItemLines: (workingItemId: string, lines: OsfBoardBucketLine[]) => void;
+  enrichBucketDisplay: (rows: OsfBoardBucketDisplayRow[]) => void;
   removeFromBucket: (workingItemId: string) => void;
   clearBucket: () => void;
 };
@@ -154,6 +158,29 @@ export function OsfBoardBucketProvider({
     );
   }, []);
 
+  const enrichBucketDisplay = useCallback((rows: OsfBoardBucketDisplayRow[]) => {
+    if (!rows.length) return;
+    const byId = new Map(rows.map((row) => [row.workingItemId, row]));
+    setBucket((prev) =>
+      prev.map((item) => {
+        const row = byId.get(item.workingItemId);
+        if (!row) return item;
+        return {
+          ...item,
+          sku: row.sku || item.sku,
+          name: row.name || item.name,
+          brandName: row.brandName || item.brandName,
+          reorderQty: row.reorderQty || item.reorderQty,
+          productId: row.productId ?? item.productId,
+          photo: row.photo,
+          rop: row.rop,
+          stockOnHand: row.stockOnHand,
+          priorityLabel: row.priorityLabel,
+        };
+      }),
+    );
+  }, []);
+
   const removeFromBucket = useCallback((workingItemId: string) => {
     setBucket((prev) => prev.filter((item) => item.workingItemId !== workingItemId));
   }, []);
@@ -171,6 +198,7 @@ export function OsfBoardBucketProvider({
       addItemToBucket,
       isInBucket,
       updateItemLines,
+      enrichBucketDisplay,
       removeFromBucket,
       clearBucket,
     }),
@@ -181,6 +209,7 @@ export function OsfBoardBucketProvider({
       addItemToBucket,
       isInBucket,
       updateItemLines,
+      enrichBucketDisplay,
       removeFromBucket,
       clearBucket,
     ],
@@ -216,7 +245,7 @@ function emptySupplierState(): ItemSupplierState {
   return { suppliers: null, loading: false, error: null, listOpen: false };
 }
 
-function SupplierPickerList({
+function SupplierDropdownPanel({
   suppliers,
   loading,
   emptyMessage,
@@ -230,28 +259,26 @@ function SupplierPickerList({
   onPick: (supplier: RecentSupplierRow) => void;
 }) {
   if (loading || suppliers === null) {
-    return <p className="text-sm text-muted-foreground">Loading suppliers…</p>;
+    return (
+      <p className="px-3 py-3 text-sm text-muted-foreground">Loading suppliers…</p>
+    );
   }
   if (!suppliers.length) {
     return (
-      <p className="text-sm text-muted-foreground" role="status">
+      <p className="px-3 py-3 text-sm text-muted-foreground" role="status">
         {emptyMessage}
       </p>
     );
   }
   return (
-    <ul
-      className="overflow-hidden rounded-md border bg-secondary"
-      role="listbox"
-      aria-label="Allowed suppliers"
-    >
+    <ul className="max-h-60 overflow-y-auto" role="listbox" aria-label="Allowed suppliers">
       {suppliers.map((row, index) => (
         <li key={row.supplierId} className={cn(index > 0 && "border-t border-border/60")}>
           <button
             type="button"
             disabled={disabled}
             onClick={() => onPick(row)}
-            className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-sm transition-colors duration-150 hover:bg-background/60"
+            className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-sm transition-colors duration-150 hover:bg-secondary"
           >
             <span className="min-w-0 truncate font-medium">{row.name}</span>
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
@@ -270,6 +297,7 @@ export function OsfBoardBucketView() {
     bucket,
     hydrated,
     updateItemLines,
+    enrichBucketDisplay,
     removeFromBucket,
     clearBucket,
   } = useOsfBoardBucket();
@@ -285,6 +313,7 @@ export function OsfBoardBucketView() {
   } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const enrichedKeyRef = useRef("");
 
   useEffect(() => {
     setSupplierState((prev) => {
@@ -295,6 +324,30 @@ export function OsfBoardBucketView() {
       return next;
     });
   }, [bucket]);
+
+  useEffect(() => {
+    if (!hydrated || !bucket.length) {
+      enrichedKeyRef.current = "";
+      return;
+    }
+    const key = bucket
+      .map((item) => item.workingItemId)
+      .sort()
+      .join("|");
+    if (enrichedKeyRef.current === key) return;
+    let cancelled = false;
+    void loadOsfBoardBucketDetailsAction(bucket.map((item) => item.workingItemId)).then(
+      (result) => {
+        if (cancelled) return;
+        if (!result.ok || !result.items?.length) return;
+        enrichedKeyRef.current = key;
+        enrichBucketDisplay(result.items);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, bucket, enrichBucketDisplay]);
 
   const applyAllSuppliers = useMemo(() => {
     if (!bucket.length) return null as RecentSupplierRow[] | null;
@@ -533,35 +586,40 @@ export function OsfBoardBucketView() {
         </p>
       ) : (
         <div className="space-y-6">
-          <div className="space-y-3 rounded-xl border bg-card p-4">
+          <div className={cn("relative z-20 rounded-xl border bg-card p-4", applyAllOpen && "z-40")}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-medium">Supplier for all items</p>
-              <button
-                type="button"
-                disabled={pending}
-                aria-expanded={applyAllOpen}
-                aria-busy={applyAllLoading || undefined}
-                onClick={handleToggleApplyAll}
-                className={cn(
-                  buttonVariants({
-                    className:
-                      "min-h-11 justify-between gap-2 px-4 text-sm font-medium",
-                  }),
-                )}
-              >
-                <span>Select Supplier</span>
-                <ChevronIcon open={applyAllOpen} />
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  disabled={pending}
+                  aria-expanded={applyAllOpen}
+                  aria-haspopup="listbox"
+                  aria-busy={applyAllLoading || undefined}
+                  onClick={handleToggleApplyAll}
+                  className={cn(
+                    buttonVariants({
+                      className:
+                        "min-h-11 justify-between gap-2 px-4 text-sm font-medium",
+                    }),
+                  )}
+                >
+                  <span>Select Supplier</span>
+                  <ChevronIcon open={applyAllOpen} />
+                </button>
+                {applyAllOpen ? (
+                  <div className="absolute end-0 top-[calc(100%+0.25rem)] z-50 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-lg">
+                    <SupplierDropdownPanel
+                      suppliers={applyAllSuppliers}
+                      loading={applyAllLoading || applyAllSuppliers === null}
+                      emptyMessage="No shared brand-allowed supplier across these items. Pick per item below."
+                      disabled={pending}
+                      onPick={handlePickApplyAllSupplier}
+                    />
+                  </div>
+                ) : null}
+              </div>
             </div>
-            {applyAllOpen ? (
-              <SupplierPickerList
-                suppliers={applyAllSuppliers}
-                loading={applyAllLoading || applyAllSuppliers === null}
-                emptyMessage="No shared brand-allowed supplier across these items. Pick per item below."
-                disabled={pending}
-                onPick={handlePickApplyAllSupplier}
-              />
-            ) : null}
           </div>
 
           <ul className="space-y-4">
@@ -578,7 +636,10 @@ export function OsfBoardBucketView() {
               return (
                 <li
                   key={item.workingItemId}
-                  className="overflow-hidden rounded-xl border bg-card"
+                  className={cn(
+                    "relative rounded-xl border bg-card",
+                    state.listOpen && "z-30",
+                  )}
                 >
                   <div className="flex flex-col gap-4 p-4 lg:flex-row lg:items-stretch">
                     <div className="relative w-full shrink-0 overflow-hidden rounded-lg border bg-muted sm:w-40 lg:w-44">
@@ -626,17 +687,18 @@ export function OsfBoardBucketView() {
                         </div>
                       </dl>
 
-                      <div className="space-y-2">
+                      <div className="relative max-w-xs">
                         <button
                           type="button"
                           disabled={pending || state.loading}
                           aria-expanded={state.listOpen}
+                          aria-haspopup="listbox"
                           aria-busy={state.loading || undefined}
                           onClick={() => handleToggleItemSuppliers(item)}
                           className={cn(
                             buttonVariants({
                               className:
-                                "min-h-11 w-full max-w-xs justify-between gap-2 px-4 text-sm font-medium",
+                                "min-h-11 w-full justify-between gap-2 px-4 text-sm font-medium",
                             }),
                           )}
                         >
@@ -645,8 +707,8 @@ export function OsfBoardBucketView() {
                         </button>
 
                         {state.listOpen ? (
-                          <div className="max-w-xs">
-                            <SupplierPickerList
+                          <div className="absolute start-0 top-[calc(100%+0.25rem)] z-50 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-lg">
+                            <SupplierDropdownPanel
                               suppliers={state.suppliers}
                               loading={state.loading}
                               emptyMessage="No suppliers allowed for this brand yet. Assign the brand under Admin → Suppliers (or enable All Brands), then try again."
@@ -657,7 +719,7 @@ export function OsfBoardBucketView() {
                         ) : null}
 
                         {state.error ? (
-                          <p role="alert" className="text-sm text-destructive">
+                          <p role="alert" className="mt-2 text-sm text-destructive">
                             {state.error}
                           </p>
                         ) : null}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import {
   loadRecentSuppliersAction,
@@ -53,10 +53,31 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
   const [line, setLine] = useState<OsfBoardBucketLine | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const supplierMenuRef = useRef<HTMLDivElement>(null);
 
   const priority = [item.erp1Priority, item.erp2Priority].filter(Boolean).join(" / ");
   const prices = priceLabels.filter(([key]) => item.prices[key] != null);
   const inBucket = isInBucket(item.id);
+
+  useEffect(() => {
+    if (!listOpen) return;
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null;
+      if (!target || supplierMenuRef.current?.contains(target)) return;
+      setListOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setListOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [listOpen]);
 
   const handleSupplierClick = () => {
     setError(null);
@@ -77,6 +98,7 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
   };
 
   const handlePickSupplier = (supplier: RecentSupplierRow) => {
+    setListOpen(false);
     setDialogSupplier(supplier);
     setDialogOpen(true);
   };
@@ -121,8 +143,13 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
   };
 
   return (
-    <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-sm">
-      <div className="relative border-b bg-muted/40">
+    <article
+      className={cn(
+        "relative flex h-full min-w-0 flex-col rounded-xl border bg-card shadow-sm",
+        listOpen && "z-30",
+      )}
+    >
+      <div className="relative overflow-hidden rounded-t-xl border-b bg-muted/40">
         <ProductPhoto url={item.photo ?? undefined} alt={item.name} variant="hero" />
         <span className="absolute end-2 top-2 max-w-[70%] truncate rounded-md bg-background/90 px-2 py-1 text-[11px] font-medium text-foreground">
           {item.sku}
@@ -193,15 +220,55 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
           </Link>
 
           <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              disabled={pending}
-              aria-busy={pending || undefined}
-              onClick={handleSupplierClick}
-              className={cn(buttonVariants({ className: actionButtonClass }))}
-            >
-              Supplier
-            </button>
+            <div ref={supplierMenuRef} className="relative">
+              <button
+                type="button"
+                disabled={pending}
+                aria-busy={pending || undefined}
+                aria-expanded={listOpen}
+                aria-haspopup="listbox"
+                onClick={handleSupplierClick}
+                className={cn(buttonVariants({ className: actionButtonClass }))}
+              >
+                Supplier
+              </button>
+
+              {listOpen ? (
+                <div className="absolute start-0 top-[calc(100%+0.25rem)] z-50 w-[min(18rem,calc(100vw-2rem))] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-lg">
+                  {suppliers?.length ? (
+                    <ul
+                      className="max-h-60 overflow-y-auto"
+                      role="listbox"
+                      aria-label="Allowed suppliers"
+                    >
+                      {suppliers.map((row, index) => (
+                        <li
+                          key={row.supplierId}
+                          className={cn(index > 0 && "border-t border-border/60")}
+                        >
+                          <button
+                            type="button"
+                            disabled={pending}
+                            onClick={() => handlePickSupplier(row)}
+                            className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-sm transition-colors duration-150 hover:bg-secondary"
+                          >
+                            <span className="min-w-0 truncate font-medium">{row.name}</span>
+                            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                              {row.unitPrice ? `LKR ${row.unitPrice}` : "No price"}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="px-3 py-3 text-sm text-muted-foreground" role="status">
+                      No suppliers are allowed for this brand yet. Assign the brand under Admin →
+                      Suppliers (or enable All Brands), then try again.
+                    </p>
+                  )}
+                </div>
+              ) : null}
+            </div>
             <button
               type="button"
               disabled={pending}
@@ -213,26 +280,6 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
             </button>
           </div>
 
-          {listOpen && suppliers?.length ? (
-            <ul className="space-y-2" role="listbox" aria-label="Allowed suppliers">
-              {suppliers.map((row) => (
-                <li key={row.supplierId}>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => handlePickSupplier(row)}
-                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border bg-secondary px-3 text-left text-sm transition-colors duration-150 hover:border-primary"
-                  >
-                    <span className="min-w-0 truncate font-medium">{row.name}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                      {row.unitPrice ? `LKR ${row.unitPrice}` : "No price"}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-
           {line ? (
             <div className="flex min-h-11 items-center justify-between gap-3 rounded-md border bg-secondary px-3 py-2 text-sm">
               <span className="min-w-0 truncate font-medium">{line.supplierName}</span>
@@ -242,12 +289,6 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
 
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
           {message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
-
-          {listOpen && suppliers && !suppliers.length ? (
-            <p className="text-sm text-muted-foreground" role="status">
-              No suppliers are allowed for this brand yet. Assign the brand under Admin → Suppliers (or enable All Brands), then try again.
-            </p>
-          ) : null}
         </div>
       </div>
 

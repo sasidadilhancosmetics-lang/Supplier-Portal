@@ -315,6 +315,45 @@ export type OsfBoardSupplierRow = {
  * supportsAllBrands OR SupplierBrand membership for the product brand.
  * Catalogue price revisions enrich the row when present (optional).
  */
+export type OsfBoardBucketDisplayRow = {
+  workingItemId: string;
+  sku: string;
+  name: string;
+  brandName: string;
+  reorderQty: string;
+  productId: string | null;
+  photo: string | null;
+  rop: string | null;
+  stockOnHand: string | null;
+  priorityLabel: string | null;
+};
+
+/** Hydrate bucket cards with live board photo / ROP / stock / priority. */
+export async function listOsfBoardBucketDisplay(
+  workingItemIds: string[],
+): Promise<OsfBoardBucketDisplayRow[]> {
+  const user = await requireStaffPermission("SEND_SUPPLIER_REQUEST");
+  const ids = [...new Set(workingItemIds.map((id) => id.trim()).filter(Boolean))].slice(0, 100);
+  if (!ids.length) return [];
+
+  const rows = await hydrateBoardPage(user.companyId, ids);
+  return rows.map((row) => {
+    const priorityLabel = [row.erp1Priority, row.erp2Priority].filter(Boolean).join(" / ") || null;
+    return {
+      workingItemId: row.id,
+      sku: row.sku,
+      name: row.name,
+      brandName: row.brandName,
+      reorderQty: row.reorderQty,
+      productId: row.productId,
+      photo: row.photo,
+      rop: row.rop,
+      stockOnHand: row.stockOnHand,
+      priorityLabel,
+    };
+  });
+}
+
 export async function listRecentSuppliersForSku(sku: string): Promise<OsfBoardSupplierRow[]> {
   const user = await requireStaffPermission("SEND_SUPPLIER_REQUEST");
   const { companyId } = user;

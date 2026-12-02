@@ -2,12 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 
-import { listRecentSuppliersForSku } from "@/lib/osf-board/queries";
+import {
+  listOsfBoardBucketDisplay,
+  listRecentSuppliersForSku,
+} from "@/lib/osf-board/queries";
 import { refreshOsfBoardFromLatestImport } from "@/lib/osf-board/refresh-from-latest-import";
 import { sendOsfBoardRequests } from "@/lib/osf-board/send-requests";
 import { RequestDomainError } from "@/lib/requests/errors";
 
 export type RecentSupplierRow = Awaited<ReturnType<typeof listRecentSuppliersForSku>>[number];
+export type OsfBoardBucketDisplayRow = Awaited<
+  ReturnType<typeof listOsfBoardBucketDisplay>
+>[number];
 
 export async function syncOsfBoardAction(): Promise<{
   ok: boolean;
@@ -48,6 +54,22 @@ export async function loadRecentSuppliersAction(sku: string): Promise<{
     return {
       ok: false,
       error: error instanceof Error ? error.message : "Unable to load suppliers.",
+    };
+  }
+}
+
+export async function loadOsfBoardBucketDetailsAction(workingItemIds: string[]): Promise<{
+  ok: boolean;
+  items?: OsfBoardBucketDisplayRow[];
+  error?: string;
+}> {
+  try {
+    const items = await listOsfBoardBucketDisplay(workingItemIds);
+    return { ok: true, items };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Unable to load bucket item details.",
     };
   }
 }
