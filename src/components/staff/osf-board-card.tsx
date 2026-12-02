@@ -91,39 +91,42 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
-        <div className="min-w-0 space-y-1">
-          <h2 className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]">
+        <div className="min-h-[4.25rem] min-w-0 space-y-1">
+          <h2 className="line-clamp-2 text-sm font-semibold leading-snug [overflow-wrap:anywhere]">
             {item.name}
           </h2>
-          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          <p className="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
             {item.brandName} · {item.sku}
             {priority ? ` · Priority ${priority}` : ""}
           </p>
         </div>
 
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-          <div>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          <div className="text-left">
             <dt className="text-xs text-muted-foreground">Reorder qty</dt>
             <dd className="tabular-nums font-medium">{item.reorderQty}</dd>
           </div>
-          <div>
+          <div className="text-right">
             <dt className="text-xs text-muted-foreground">ROP</dt>
             <dd className="tabular-nums font-medium">{item.rop ?? "—"}</dd>
           </div>
-          <div>
+          <div className="text-left">
             <dt className="text-xs text-muted-foreground">Stock</dt>
             <dd className="tabular-nums font-medium">{item.stockOnHand ?? "—"}</dd>
           </div>
-          <div>
+          <div className="text-right">
             <dt className="text-xs text-muted-foreground">Coverage</dt>
             <dd className="tabular-nums font-medium">{item.coverageLabel}</dd>
           </div>
         </dl>
 
         {prices.length ? (
-          <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-xs">
-            {prices.map(([key, label]) => (
-              <div key={key} className="contents">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+            {prices.map(([key, label], index) => (
+              <div
+                key={key}
+                className={index % 2 === 0 ? "text-left" : "text-right"}
+              >
                 <dt className="text-muted-foreground">{label}</dt>
                 <dd className="tabular-nums">
                   {formatCataloguePrice({ unitPrice: item.prices[key]!, moq: null })}
@@ -133,17 +136,24 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
           </dl>
         ) : null}
 
-        <p className="text-center">
+        <div className="mt-auto space-y-3">
           <Link
             href={`/staff/osf/purchase-history/${encodeURIComponent(item.sku)}`}
-            className="inline-flex min-h-11 items-center text-sm underline"
+            className={cn(
+              buttonVariants({
+                variant: "outline",
+                className:
+                  "h-auto min-h-11 w-full justify-between px-3 text-sm no-underline transition-colors duration-150",
+              }),
+            )}
           >
-            Purchase history
+            <span>Purchase history</span>
+            <span aria-hidden="true" className="text-muted-foreground">
+              →
+            </span>
           </Link>
-        </p>
 
-        <div className="mt-auto space-y-3">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 items-stretch gap-2">
             <button
               type="button"
               disabled={pending}
@@ -151,7 +161,8 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
               onClick={handleLoad}
               className={cn(
                 buttonVariants({
-                  className: "min-h-11 w-full px-2 text-xs sm:text-sm",
+                  className:
+                    "h-auto min-h-11 w-full justify-start whitespace-normal px-3 text-left text-xs leading-tight transition-colors duration-150",
                 }),
               )}
             >

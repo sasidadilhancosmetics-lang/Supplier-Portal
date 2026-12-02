@@ -161,21 +161,22 @@ export function OsfBoardAddButton({ item }: { item: OsfBoardBucketItem }) {
   };
 
   return (
-    <div className="min-w-0">
+    <div className="flex min-w-0 flex-col gap-1">
       <button
         type="button"
         onClick={handleAdd}
         aria-pressed={inBucket}
         className={cn(
           buttonVariants({
-            className: "min-h-11 w-full px-2 text-xs sm:text-sm",
+            className:
+              "h-auto min-h-11 w-full justify-end whitespace-normal px-3 text-right text-xs leading-tight transition-colors duration-150",
           }),
         )}
       >
         {inBucket ? "Added" : "ADD"}
       </button>
       {flash ? (
-        <p role="alert" className="mt-1 text-xs text-destructive">
+        <p role="alert" className="text-xs text-destructive">
           {flash}
         </p>
       ) : null}
@@ -183,7 +184,7 @@ export function OsfBoardAddButton({ item }: { item: OsfBoardBucketItem }) {
         <button
           type="button"
           onClick={openPanel}
-          className="mt-1 w-full text-center text-xs underline"
+          className="min-h-8 w-full text-center text-xs underline"
         >
           View bucket
         </button>
