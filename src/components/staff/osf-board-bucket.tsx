@@ -1,6 +1,7 @@
 "use client";
 
-import { Dialog } from "@base-ui/react/dialog";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -29,6 +30,8 @@ import {
 } from "@/lib/osf-board/bucket-storage";
 import { cn } from "@/lib/utils";
 
+const BUCKET_HREF = "/staff/osf/bucket";
+
 type ItemSupplierState = {
   suppliers: RecentSupplierRow[] | null;
   qtyBySupplier: Record<string, string>;
@@ -39,13 +42,11 @@ type ItemSupplierState = {
 type BucketContextValue = {
   companyId: string;
   bucket: OsfBoardBucketItem[];
+  hydrated: boolean;
   addItemToBucket: (item: OsfBoardBucketItem) => { ok: boolean; reason?: string };
   isInBucket: (workingItemId: string) => boolean;
   removeFromBucket: (workingItemId: string) => void;
   clearBucket: () => void;
-  openPanel: () => void;
-  panelOpen: boolean;
-  setPanelOpen: (open: boolean) => void;
 };
 
 const BucketContext = createContext<BucketContextValue | null>(null);
@@ -58,16 +59,37 @@ function useBucketContext(): BucketContextValue {
   return value;
 }
 
+function BucketIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M6 7h15l-1.5 9h-12z" />
+      <path d="M6 7 5 3H2" />
+      <circle cx="9" cy="20" r="1" />
+      <circle cx="18" cy="20" r="1" />
+    </svg>
+  );
+}
+
 export function OsfBoardBucketProvider({
   companyId,
   children,
+  showFab = false,
 }: {
   companyId: string;
   children: ReactNode;
+  showFab?: boolean;
 }) {
   const [bucket, setBucket] = useState<OsfBoardBucketItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(false);
 
   useEffect(() => {
     setBucket(readOsfBoardBucket(companyId));
@@ -111,43 +133,37 @@ export function OsfBoardBucketProvider({
     clearOsfBoardBucket(companyId);
   }, [companyId]);
 
-  const openPanel = useCallback(() => setPanelOpen(true), []);
-
   const value = useMemo<BucketContextValue>(
     () => ({
       companyId,
       bucket,
+      hydrated,
       addItemToBucket,
       isInBucket,
       removeFromBucket,
       clearBucket,
-      openPanel,
-      panelOpen,
-      setPanelOpen,
     }),
     [
       companyId,
       bucket,
+      hydrated,
       addItemToBucket,
       isInBucket,
       removeFromBucket,
       clearBucket,
-      openPanel,
-      panelOpen,
     ],
   );
 
   return (
     <BucketContext.Provider value={value}>
       {children}
-      <OsfBoardBucketBadge />
-      <OsfBoardBucketPanel />
+      {showFab ? <OsfBoardBucketFab /> : null}
     </BucketContext.Provider>
   );
 }
 
 export function OsfBoardAddButton({ item }: { item: OsfBoardBucketItem }) {
-  const { addItemToBucket, isInBucket, openPanel } = useBucketContext();
+  const { addItemToBucket, isInBucket } = useBucketContext();
   const inBucket = isInBucket(item.workingItemId);
   const [flash, setFlash] = useState<string | null>(null);
 
@@ -181,34 +197,32 @@ export function OsfBoardAddButton({ item }: { item: OsfBoardBucketItem }) {
         </p>
       ) : null}
       {inBucket ? (
-        <button
-          type="button"
-          onClick={openPanel}
-          className="min-h-8 w-full text-center text-xs underline"
+        <Link
+          href={BUCKET_HREF}
+          className="inline-flex min-h-8 w-full items-center justify-center text-xs underline"
         >
           View bucket
-        </button>
+        </Link>
       ) : null}
     </div>
   );
 }
 
-function OsfBoardBucketBadge() {
-  const { bucket, openPanel } = useBucketContext();
-  if (!bucket.length) return null;
+function OsfBoardBucketFab() {
+  const { bucket, hydrated } = useBucketContext();
+  if (!hydrated || !bucket.length) return null;
 
   return (
-    <button
-      type="button"
-      onClick={openPanel}
-      className="fixed end-3 top-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] z-40 inline-flex min-h-11 items-center gap-2 rounded-full border border-primary bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-lg sm:end-6"
+    <Link
+      href={BUCKET_HREF}
+      className="fixed end-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 inline-flex size-14 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground shadow-lg transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:end-6 sm:size-16"
       aria-label={`Open request bucket, ${bucket.length} item${bucket.length === 1 ? "" : "s"}`}
     >
-      <span aria-hidden="true">Bucket</span>
-      <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-primary-foreground px-2 py-0.5 text-xs font-bold text-primary tabular-nums">
+      <BucketIcon className="size-7 sm:size-8" />
+      <span className="absolute -end-1 -top-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded-full bg-foreground px-1.5 text-xs font-bold text-background tabular-nums">
         {bucket.length}
       </span>
-    </button>
+    </Link>
   );
 }
 
@@ -216,25 +230,14 @@ function emptySupplierState(): ItemSupplierState {
   return { suppliers: null, qtyBySupplier: {}, loading: false, error: null };
 }
 
-function OsfBoardBucketPanel() {
-  const {
-    bucket,
-    panelOpen,
-    setPanelOpen,
-    removeFromBucket,
-    clearBucket,
-  } = useBucketContext();
+export function OsfBoardBucketView() {
+  const router = useRouter();
+  const { bucket, hydrated, removeFromBucket, clearBucket } = useBucketContext();
   const [pending, startTransition] = useTransition();
   const [supplierState, setSupplierState] = useState<Record<string, ItemSupplierState>>({});
   const [applySupplierId, setApplySupplierId] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!panelOpen) return;
-    setMessage(null);
-    setError(null);
-  }, [panelOpen]);
 
   useEffect(() => {
     setSupplierState((prev) => {
@@ -405,6 +408,7 @@ function OsfBoardBucketPanel() {
       setSupplierState({});
       setApplySupplierId("");
       setMessage(`Sent ${result.requestCount ?? allocations.length} supplier request(s).`);
+      router.refresh();
     });
   };
 
@@ -414,167 +418,161 @@ function OsfBoardBucketPanel() {
     setApplySupplierId("");
     setMessage(null);
     setError(null);
-    setPanelOpen(false);
   };
 
+  if (!hydrated) {
+    return <p className="text-sm text-muted-foreground">Loading bucket…</p>;
+  }
+
   return (
-    <Dialog.Root modal open={panelOpen} onOpenChange={setPanelOpen}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm" />
-        <Dialog.Popup
-          className="fixed inset-x-0 bottom-0 z-50 flex max-h-[min(92vh,100%)] flex-col rounded-t-xl border bg-background shadow-lg pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:inset-y-4 sm:inset-x-auto sm:end-4 sm:w-full sm:max-w-lg sm:rounded-xl"
+    <div className="flex flex-col gap-6 pb-8">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <h1 className="text-3xl font-semibold tracking-tight">
+            Request bucket ({bucket.length})
+          </h1>
+          <p className="max-w-2xl text-sm text-muted-foreground">
+            Assign one supplier to all items, or different suppliers per item. Multiple suppliers on one SKU are fine.
+          </p>
+        </div>
+        <Link
+          href="/staff/osf"
+          className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
         >
-          <div className="flex shrink-0 items-start justify-between gap-3 border-b px-4 pb-3">
-            <div className="min-w-0">
-              <Dialog.Title className="text-base font-semibold">
-                Request bucket ({bucket.length})
-              </Dialog.Title>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Assign one supplier to all items, or different suppliers per item. Multiple suppliers on one SKU are fine.
+          Back to OSF board
+        </Link>
+      </div>
+
+      {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+      {message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
+
+      {!bucket.length ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Bucket is empty. Tap ADD on an OSF board card, then open the bucket again.
+        </p>
+      ) : (
+        <div className="space-y-6">
+          {knownSuppliers.length ? (
+            <div className="space-y-2 rounded-lg border p-4">
+              <p className="text-sm font-medium">Apply one supplier to all items</p>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <label className="grid min-w-0 flex-1 gap-1 text-sm">
+                  Supplier
+                  <select
+                    value={applySupplierId}
+                    onChange={(event) => setApplySupplierId(event.target.value)}
+                    className="min-h-11 w-full rounded-md border bg-background px-3"
+                  >
+                    <option value="">Select supplier</option>
+                    {knownSuppliers.map((row) => (
+                      <option key={row.supplierId} value={row.supplierId}>
+                        {row.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  disabled={pending || !applySupplierId}
+                  onClick={handleApplySupplierToAll}
+                  className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
+                >
+                  Apply to all
+                </button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Uses reorder qty as the starting qty per item. Edit any line before send.
               </p>
             </div>
-            <Dialog.Close
-              aria-label="Close bucket"
-              className={cn(buttonVariants({ variant: "outline", className: "min-h-11 shrink-0" }))}
-            >
-              Close
-            </Dialog.Close>
-          </div>
+          ) : null}
 
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
-            {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-            {message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
-
-            {!bucket.length ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                Bucket is empty. Tap ADD on a board card to collect items here.
-              </p>
-            ) : (
-              <>
-                {knownSuppliers.length ? (
-                  <div className="space-y-2 rounded-lg border p-3">
-                    <p className="text-sm font-medium">Apply one supplier to all items</p>
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                      <label className="grid min-w-0 flex-1 gap-1 text-sm">
-                        Supplier
-                        <select
-                          value={applySupplierId}
-                          onChange={(event) => setApplySupplierId(event.target.value)}
-                          className="min-h-11 w-full rounded-md border bg-background px-3"
-                        >
-                          <option value="">Select supplier</option>
-                          {knownSuppliers.map((row) => (
-                            <option key={row.supplierId} value={row.supplierId}>
-                              {row.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <button
-                        type="button"
-                        disabled={pending || !applySupplierId}
-                        onClick={handleApplySupplierToAll}
-                        className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
-                      >
-                        Apply to all
-                      </button>
+          <ul className="space-y-4">
+            {bucket.map((item) => {
+              const state = supplierState[item.workingItemId] ?? emptySupplierState();
+              return (
+                <li key={item.workingItemId} className="space-y-3 rounded-lg border p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium [overflow-wrap:anywhere]">{item.name}</p>
+                      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                        {item.brandName} · {item.sku} · Reorder {item.reorderQty}
+                      </p>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      Uses reorder qty as the starting qty per item. Edit any line before send.
-                    </p>
+                    <button
+                      type="button"
+                      onClick={() => removeFromBucket(item.workingItemId)}
+                      className={cn(buttonVariants({ variant: "ghost", className: "min-h-11 shrink-0" }))}
+                    >
+                      Remove
+                    </button>
                   </div>
-                ) : null}
 
-                <ul className="space-y-4">
-                  {bucket.map((item) => {
-                    const state = supplierState[item.workingItemId] ?? emptySupplierState();
-                    return (
-                      <li key={item.workingItemId} className="space-y-3 rounded-lg border p-3">
-                        <div className="flex items-start justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={pending || state.loading}
+                    aria-busy={state.loading || undefined}
+                    onClick={() => handleLoadSuppliers(item)}
+                    className={cn(buttonVariants({ variant: "outline", className: "min-h-11 w-full" }))}
+                  >
+                    {state.suppliers ? "Refresh suppliers" : "Load suppliers"}
+                  </button>
+
+                  {state.error ? (
+                    <p role="alert" className="text-sm text-destructive">{state.error}</p>
+                  ) : null}
+
+                  {state.suppliers && !state.suppliers.length ? (
+                    <p className="text-sm text-muted-foreground" role="status">
+                      No active registered suppliers yet.
+                    </p>
+                  ) : null}
+
+                  {state.suppliers?.length ? (
+                    <ul className="space-y-2">
+                      {state.suppliers.map((row) => (
+                        <li key={row.supplierId} className="space-y-2 rounded-md border p-3">
                           <div className="min-w-0">
-                            <p className="text-sm font-medium [overflow-wrap:anywhere]">{item.name}</p>
+                            <p className="text-sm font-medium [overflow-wrap:anywhere]">{row.name}</p>
                             <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                              {item.brandName} · {item.sku} · Reorder {item.reorderQty}
+                              {row.cosmoSupplierCode ? `${row.cosmoSupplierCode} · ` : ""}
+                              {row.source === "catalogue" && row.unitPrice
+                                ? `Last catalogue LKR ${row.unitPrice}${row.moq ? ` · MOQ ${row.moq}` : ""}`
+                                : "Registered supplier"}
                             </p>
                           </div>
+                          <label className="grid gap-1 text-sm">
+                            Qty
+                            <input
+                              inputMode="decimal"
+                              value={state.qtyBySupplier[row.supplierId] ?? ""}
+                              onChange={(event) =>
+                                handleQtyChange(
+                                  item.workingItemId,
+                                  row.supplierId,
+                                  event.target.value,
+                                )
+                              }
+                              className="min-h-11 w-full rounded-md border bg-background px-3"
+                            />
+                          </label>
                           <button
                             type="button"
-                            onClick={() => removeFromBucket(item.workingItemId)}
-                            className={cn(buttonVariants({ variant: "ghost", className: "min-h-11 shrink-0" }))}
+                            disabled={pending}
+                            onClick={() => handleApplySupplierToItemLine(item.workingItemId, row)}
+                            className={cn(buttonVariants({ variant: "ghost", className: "min-h-11 w-full" }))}
                           >
-                            Remove
+                            Use this supplier for all items
                           </button>
-                        </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
 
-                        <button
-                          type="button"
-                          disabled={pending || state.loading}
-                          aria-busy={state.loading || undefined}
-                          onClick={() => handleLoadSuppliers(item)}
-                          className={cn(buttonVariants({ variant: "outline", className: "min-h-11 w-full" }))}
-                        >
-                          {state.suppliers ? "Refresh suppliers" : "Load suppliers"}
-                        </button>
-
-                        {state.error ? (
-                          <p role="alert" className="text-sm text-destructive">{state.error}</p>
-                        ) : null}
-
-                        {state.suppliers && !state.suppliers.length ? (
-                          <p className="text-sm text-muted-foreground" role="status">
-                            No active registered suppliers yet.
-                          </p>
-                        ) : null}
-
-                        {state.suppliers?.length ? (
-                          <ul className="space-y-2">
-                            {state.suppliers.map((row) => (
-                              <li key={row.supplierId} className="space-y-2 rounded-md border p-3">
-                                <div className="min-w-0">
-                                  <p className="text-sm font-medium [overflow-wrap:anywhere]">{row.name}</p>
-                                  <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                                    {row.cosmoSupplierCode ? `${row.cosmoSupplierCode} · ` : ""}
-                                    {row.source === "catalogue" && row.unitPrice
-                                      ? `Last catalogue LKR ${row.unitPrice}${row.moq ? ` · MOQ ${row.moq}` : ""}`
-                                      : "Registered supplier"}
-                                  </p>
-                                </div>
-                                <label className="grid gap-1 text-sm">
-                                  Qty
-                                  <input
-                                    inputMode="decimal"
-                                    value={state.qtyBySupplier[row.supplierId] ?? ""}
-                                    onChange={(event) =>
-                                      handleQtyChange(
-                                        item.workingItemId,
-                                        row.supplierId,
-                                        event.target.value,
-                                      )
-                                    }
-                                    className="min-h-11 w-full rounded-md border bg-background px-3"
-                                  />
-                                </label>
-                                <button
-                                  type="button"
-                                  disabled={pending}
-                                  onClick={() => handleApplySupplierToItemLine(item.workingItemId, row)}
-                                  className={cn(buttonVariants({ variant: "ghost", className: "min-h-11 w-full" }))}
-                                >
-                                  Use this supplier for all items
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            )}
-          </div>
-
-          <div className="flex shrink-0 flex-wrap gap-2 border-t px-4 pt-3">
+          <div className="sticky bottom-0 z-10 flex flex-wrap gap-2 border-t bg-background/95 py-3 backdrop-blur-sm">
             <button
               type="button"
               disabled={pending || !bucket.length}
@@ -593,8 +591,8 @@ function OsfBoardBucketPanel() {
               Send requests
             </button>
           </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </div>
+      )}
+    </div>
   );
 }

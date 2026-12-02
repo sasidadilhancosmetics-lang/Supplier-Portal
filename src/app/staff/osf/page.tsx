@@ -49,8 +49,8 @@ async function Board({
     })}`;
 
   return (
-    <OsfBoardBucketProvider companyId={model.companyId}>
-      <div className="space-y-6">
+    <OsfBoardBucketProvider companyId={model.companyId} showFab>
+      <div className="space-y-6 pb-24">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             {model.sync?.lastSuccessAt ? (
