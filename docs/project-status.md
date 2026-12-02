@@ -20,6 +20,10 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- OSF bucket UI matches planned layout (2 December, local): photo + metrics cards; **Select Supplier** toggles brand-allowed list (not native `<select>`); chosen supplier|qty on the right; apply-to-all same pattern. Board ADD stores photo/ROP/stock/priority for bucket display. Deploy Portal.
+
+- OSF board Supplier = brand-allowed list (2 December, local): **Supplier** / bucket pickers show ACTIVE suppliers for the item brand only (`supportsAllBrands` or `SupplierBrand`), not a Select-supplier dropdown. Qty popup unchanged. `tsc` PASS. Deploy Portal.
+
 - OSF board card + bucket UX (2 December, local): photo-first cards with Load Suppliers + ADD; top-right Bucket badge with count opens supplier/qty panel; localStorage until Send/Clear. Bulk send via existing `sendOsfBoardRequests`. 10 focused tests PASS. Deploy Portal.
 
 - OSF board multi-item bucket (2 December, local): `/staff/osf` select → Add to bucket (localStorage until Send/Clear) → assign suppliers/qty (one-for-all, per-item, or multi-supplier) → bulk send via existing `sendOsfBoardRequests`. Single-row Load suppliers path unchanged. 10 focused tests PASS. Deploy Portal.

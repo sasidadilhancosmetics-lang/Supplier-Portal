@@ -310,8 +310,10 @@ export type OsfBoardSupplierRow = {
 };
 
 /**
- * Prefer suppliers with a recent catalogue price for this SKU.
- * If none, fall back to ACTIVE registered Portal suppliers so Staff can still allocate.
+ * List ACTIVE suppliers allowed for this SKU's brand.
+ * Eligibility matches purchasing brand rules used on distribute:
+ * supportsAllBrands OR SupplierBrand membership for the product brand.
+ * Catalogue price revisions enrich the row when present (optional).
  */
 export async function listRecentSuppliersForSku(sku: string): Promise<OsfBoardSupplierRow[]> {
   const user = await requireStaffPermission("SEND_SUPPLIER_REQUEST");
@@ -320,51 +322,32 @@ export async function listRecentSuppliersForSku(sku: string): Promise<OsfBoardSu
   if (!normalized) return [];
 
   const product = await prisma.product.findFirst({
-    where: { companyId, sku: normalized },
-    select: { id: true },
+    where: { companyId, sku: normalized, isActive: true },
+    select: { id: true, brandId: true },
   });
 
-  if (product) {
-    const revisions = await prisma.supplierCataloguePriceRevision.findMany({
-      where: { companyId, productId: product.id },
-      orderBy: [{ createdAt: "desc" }],
-      distinct: ["supplierId"],
-      take: 12,
-      select: {
-        supplierId: true,
-        unitPrice: true,
-        moq: true,
-        createdAt: true,
-        supplier: {
-          select: {
-            id: true,
-            name: true,
-            status: true,
-            cosmoSupplierCode: true,
-          },
-        },
-      },
+  let brandId = product?.brandId ?? null;
+  let productId = product?.id ?? null;
+  if (!brandId) {
+    const boardItem = await prisma.osfWorkingItem.findFirst({
+      where: { companyId, sku: normalized },
+      select: { brandId: true, productId: true },
     });
-
-    const fromCatalogue = revisions
-      .filter((row) => row.supplier.status === "ACTIVE")
-      .map(
-        (row): OsfBoardSupplierRow => ({
-          supplierId: row.supplier.id,
-          name: row.supplier.name,
-          cosmoSupplierCode: row.supplier.cosmoSupplierCode,
-          unitPrice: row.unitPrice.toString(),
-          moq: row.moq?.toString() ?? null,
-          pricedAt: row.createdAt.toISOString(),
-          source: "catalogue",
-        }),
-      );
-    if (fromCatalogue.length) return fromCatalogue;
+    brandId = boardItem?.brandId ?? null;
+    productId = productId ?? boardItem?.productId ?? null;
   }
+  if (!brandId) return [];
 
-  const registered = await prisma.supplier.findMany({
-    where: { companyId, status: "ACTIVE" },
-    orderBy: [{ name: "asc" }],
+  const eligible = await prisma.supplier.findMany({
+    where: {
+      companyId,
+      status: "ACTIVE",
+      OR: [
+        { supportsAllBrands: true },
+        { brands: { some: { brandId } } },
+      ],
+    },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
     take: 50,
     select: {
       id: true,
@@ -372,16 +355,47 @@ export async function listRecentSuppliersForSku(sku: string): Promise<OsfBoardSu
       cosmoSupplierCode: true,
     },
   });
+  if (!eligible.length) return [];
 
-  return registered.map(
-    (row): OsfBoardSupplierRow => ({
+  const priceBySupplier = new Map<
+    string,
+    { unitPrice: string; moq: string | null; pricedAt: string }
+  >();
+  if (productId) {
+    const revisions = await prisma.supplierCataloguePriceRevision.findMany({
+      where: {
+        companyId,
+        productId,
+        supplierId: { in: eligible.map((row) => row.id) },
+      },
+      orderBy: [{ createdAt: "desc" }],
+      distinct: ["supplierId"],
+      select: {
+        supplierId: true,
+        unitPrice: true,
+        moq: true,
+        createdAt: true,
+      },
+    });
+    for (const row of revisions) {
+      priceBySupplier.set(row.supplierId, {
+        unitPrice: row.unitPrice.toString(),
+        moq: row.moq?.toString() ?? null,
+        pricedAt: row.createdAt.toISOString(),
+      });
+    }
+  }
+
+  return eligible.map((row): OsfBoardSupplierRow => {
+    const price = priceBySupplier.get(row.id);
+    return {
       supplierId: row.id,
       name: row.name,
       cosmoSupplierCode: row.cosmoSupplierCode,
-      unitPrice: null,
-      moq: null,
-      pricedAt: null,
-      source: "registered",
-    }),
-  );
+      unitPrice: price?.unitPrice ?? null,
+      moq: price?.moq ?? null,
+      pricedAt: price?.pricedAt ?? null,
+      source: price ? "catalogue" : "registered",
+    };
+  });
 }

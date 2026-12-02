@@ -16,6 +16,11 @@ export type OsfBoardBucketItem = {
   brandName: string;
   reorderQty: string;
   productId: string | null;
+  /** Optional display fields captured from the board card for the bucket layout. */
+  photo?: string | null;
+  rop?: string | null;
+  stockOnHand?: string | null;
+  priorityLabel?: string | null;
   lines: OsfBoardBucketLine[];
 };
 
@@ -77,8 +82,19 @@ function normalizeItem(entry: unknown): OsfBoardBucketItem | null {
     brandName: row.brandName,
     reorderQty: row.reorderQty,
     productId: row.productId,
+    photo: optionalStringOrNull(row.photo),
+    rop: optionalStringOrNull(row.rop),
+    stockOnHand: optionalStringOrNull(row.stockOnHand),
+    priorityLabel: optionalStringOrNull(row.priorityLabel),
     lines,
   };
+}
+
+function optionalStringOrNull(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value === "string") return value;
+  return undefined;
 }
 
 /** Parse stored JSON into a de-duplicated bucket list (latest wins by workingItemId). */

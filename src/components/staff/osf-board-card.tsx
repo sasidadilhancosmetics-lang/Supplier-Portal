@@ -30,6 +30,7 @@ export type OsfBoardCardItem = {
   id: string;
   sku: string;
   name: string;
+  brandId: string | null;
   brandName: string;
   productId: string | null;
   erp1Priority: string | null;
@@ -46,8 +47,7 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
   const { addItemToBucket, isInBucket } = useOsfBoardBucket();
   const [pending, startTransition] = useTransition();
   const [suppliers, setSuppliers] = useState<RecentSupplierRow[] | null>(null);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [selectValue, setSelectValue] = useState("");
+  const [listOpen, setListOpen] = useState(false);
   const [dialogSupplier, setDialogSupplier] = useState<RecentSupplierRow | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [line, setLine] = useState<OsfBoardBucketLine | null>(null);
@@ -62,7 +62,7 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
     setError(null);
     setMessage(null);
     if (suppliers) {
-      setPickerOpen(true);
+      setListOpen((open) => !open);
       return;
     }
     startTransition(async () => {
@@ -72,15 +72,11 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
         return;
       }
       setSuppliers(result.suppliers);
-      setPickerOpen(true);
+      setListOpen(true);
     });
   };
 
-  const handleSelectSupplier = (supplierId: string) => {
-    setSelectValue("");
-    if (!supplierId || !suppliers) return;
-    const supplier = suppliers.find((row) => row.supplierId === supplierId);
-    if (!supplier) return;
+  const handlePickSupplier = (supplier: RecentSupplierRow) => {
     setDialogSupplier(supplier);
     setDialogOpen(true);
   };
@@ -106,6 +102,10 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
       brandName: item.brandName,
       reorderQty: item.reorderQty,
       productId: item.productId,
+      photo: item.photo,
+      rop: item.rop,
+      stockOnHand: item.stockOnHand,
+      priorityLabel: priority || null,
       lines: line ? [line] : [],
     });
     if (!result.ok) {
@@ -213,24 +213,24 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
             </button>
           </div>
 
-          {pickerOpen && suppliers?.length ? (
-            <label className="grid gap-1 text-sm">
-              <span className="sr-only">Select supplier</span>
-              <select
-                value={selectValue}
-                disabled={pending}
-                onChange={(event) => handleSelectSupplier(event.target.value)}
-                className="min-h-11 w-full rounded-md border border-primary bg-primary px-3 text-center text-sm font-medium text-primary-foreground"
-              >
-                <option value="">Select supplier</option>
-                {suppliers.map((row) => (
-                  <option key={row.supplierId} value={row.supplierId}>
-                    {row.name}
-                    {row.unitPrice ? ` · LKR ${row.unitPrice}` : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {listOpen && suppliers?.length ? (
+            <ul className="space-y-2" role="listbox" aria-label="Allowed suppliers">
+              {suppliers.map((row) => (
+                <li key={row.supplierId}>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => handlePickSupplier(row)}
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border bg-secondary px-3 text-left text-sm transition-colors duration-150 hover:border-primary"
+                  >
+                    <span className="min-w-0 truncate font-medium">{row.name}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {row.unitPrice ? `LKR ${row.unitPrice}` : "No price"}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           ) : null}
 
           {line ? (
@@ -243,9 +243,9 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
           {message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
 
-          {pickerOpen && suppliers && !suppliers.length ? (
+          {listOpen && suppliers && !suppliers.length ? (
             <p className="text-sm text-muted-foreground" role="status">
-              No active registered suppliers yet.
+              No suppliers are allowed for this brand yet. Assign the brand under Admin → Suppliers (or enable All Brands), then try again.
             </p>
           ) : null}
         </div>
