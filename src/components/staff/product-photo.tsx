@@ -7,21 +7,28 @@ export function ProductPhoto({
   url,
   alt,
   large = false,
+  variant = "thumb",
 }: {
   url?: string;
   alt?: string;
   large?: boolean;
+  variant?: "thumb" | "hero";
 }) {
   const [failedUrl, setFailedUrl] = useState<string>();
   const [open, setOpen] = useState(false);
-  const size = large ? 128 : 56;
+  const isHero = variant === "hero";
+  const size = isHero ? 320 : large ? 128 : 56;
   const showImage = Boolean(url && failedUrl !== url);
   const label = alt?.trim() || "Product photo";
 
   const thumb = (
     <div
       aria-hidden={alt === undefined && !showImage ? true : undefined}
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted ${large ? "size-32" : "size-14"}`}
+      className={
+        isHero
+          ? "flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-muted"
+          : `flex shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted ${large ? "size-32" : "size-14"}`
+      }
     >
       {showImage ? (
         // Direct, allowlisted Shopify CDN image.
@@ -49,7 +56,11 @@ export function ProductPhoto({
       <Dialog.Trigger
         type="button"
         aria-label={`View larger ${label}`}
-        className="rounded-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+        className={
+          isHero
+            ? "block w-full focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+            : "rounded-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+        }
       >
         {thumb}
       </Dialog.Trigger>

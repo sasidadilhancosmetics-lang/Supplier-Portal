@@ -29,8 +29,6 @@ import {
 } from "@/lib/osf-board/bucket-storage";
 import { cn } from "@/lib/utils";
 
-type PageSelectionItem = OsfBoardBucketItem;
-
 type ItemSupplierState = {
   suppliers: RecentSupplierRow[] | null;
   qtyBySupplier: Record<string, string>;
@@ -41,16 +39,13 @@ type ItemSupplierState = {
 type BucketContextValue = {
   companyId: string;
   bucket: OsfBoardBucketItem[];
-  pageSelected: Set<string>;
-  togglePageSelected: (item: PageSelectionItem) => void;
-  isPageSelected: (workingItemId: string) => boolean;
-  addSelectedToBucket: () => void;
+  addItemToBucket: (item: OsfBoardBucketItem) => { ok: boolean; reason?: string };
+  isInBucket: (workingItemId: string) => boolean;
   removeFromBucket: (workingItemId: string) => void;
   clearBucket: () => void;
   openPanel: () => void;
   panelOpen: boolean;
   setPanelOpen: (open: boolean) => void;
-  pageSelectedCount: number;
 };
 
 const BucketContext = createContext<BucketContextValue | null>(null);
@@ -72,7 +67,6 @@ export function OsfBoardBucketProvider({
 }) {
   const [bucket, setBucket] = useState<OsfBoardBucketItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
-  const [pageSelected, setPageSelected] = useState<Map<string, PageSelectionItem>>(new Map());
   const [panelOpen, setPanelOpen] = useState(false);
 
   useEffect(() => {
@@ -85,32 +79,28 @@ export function OsfBoardBucketProvider({
     writeOsfBoardBucket(companyId, bucket);
   }, [bucket, companyId, hydrated]);
 
-  const togglePageSelected = useCallback((item: PageSelectionItem) => {
-    setPageSelected((prev) => {
-      const next = new Map(prev);
-      if (next.has(item.workingItemId)) {
-        next.delete(item.workingItemId);
-      } else {
-        next.set(item.workingItemId, item);
+  const addItemToBucket = useCallback((item: OsfBoardBucketItem) => {
+    let result: { ok: boolean; reason?: string } = { ok: true };
+    setBucket((prev) => {
+      if (prev.some((row) => row.workingItemId === item.workingItemId)) {
+        result = { ok: true };
+        return prev.map((row) => (row.workingItemId === item.workingItemId ? item : row));
       }
-      return next;
+      const merged = mergeOsfBoardBucketItems(prev, [item]);
+      if (merged.skipped > 0) {
+        result = { ok: false, reason: `Bucket is full (max ${OSF_BOARD_BUCKET_MAX_ITEMS}).` };
+        return prev;
+      }
+      result = { ok: true };
+      return merged.items;
     });
+    return result;
   }, []);
 
-  const isPageSelected = useCallback(
-    (workingItemId: string) => pageSelected.has(workingItemId),
-    [pageSelected],
+  const isInBucket = useCallback(
+    (workingItemId: string) => bucket.some((item) => item.workingItemId === workingItemId),
+    [bucket],
   );
-
-  const addSelectedToBucket = useCallback(() => {
-    const incoming = [...pageSelected.values()];
-    if (!incoming.length) return;
-    setBucket((prev) => {
-      const { items } = mergeOsfBoardBucketItems(prev, incoming);
-      return items;
-    });
-    setPageSelected(new Map());
-  }, [pageSelected]);
 
   const removeFromBucket = useCallback((workingItemId: string) => {
     setBucket((prev) => prev.filter((item) => item.workingItemId !== workingItemId));
@@ -127,24 +117,19 @@ export function OsfBoardBucketProvider({
     () => ({
       companyId,
       bucket,
-      pageSelected: new Set(pageSelected.keys()),
-      togglePageSelected,
-      isPageSelected,
-      addSelectedToBucket,
+      addItemToBucket,
+      isInBucket,
       removeFromBucket,
       clearBucket,
       openPanel,
       panelOpen,
       setPanelOpen,
-      pageSelectedCount: pageSelected.size,
     }),
     [
       companyId,
       bucket,
-      pageSelected,
-      togglePageSelected,
-      isPageSelected,
-      addSelectedToBucket,
+      addItemToBucket,
+      isInBucket,
       removeFromBucket,
       clearBucket,
       openPanel,
@@ -155,78 +140,74 @@ export function OsfBoardBucketProvider({
   return (
     <BucketContext.Provider value={value}>
       {children}
-      <OsfBoardBucketBar />
+      <OsfBoardBucketBadge />
       <OsfBoardBucketPanel />
     </BucketContext.Provider>
   );
 }
 
-export function OsfBoardBucketCheckbox({ item }: { item: OsfBoardBucketItem }) {
-  const { isPageSelected, togglePageSelected } = useBucketContext();
-  const checked = isPageSelected(item.workingItemId);
-  const inputId = `osf-bucket-${item.workingItemId}`;
+export function OsfBoardAddButton({ item }: { item: OsfBoardBucketItem }) {
+  const { addItemToBucket, isInBucket, openPanel } = useBucketContext();
+  const inBucket = isInBucket(item.workingItemId);
+  const [flash, setFlash] = useState<string | null>(null);
+
+  const handleAdd = () => {
+    const result = addItemToBucket(item);
+    if (!result.ok) {
+      setFlash(result.reason ?? "Unable to add.");
+      return;
+    }
+    setFlash(null);
+  };
 
   return (
-    <label
-      htmlFor={inputId}
-      className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm"
-    >
-      <input
-        id={inputId}
-        type="checkbox"
-        checked={checked}
-        onChange={() => togglePageSelected(item)}
-        className="size-4 shrink-0 accent-[color:var(--primary,#39FF14)]"
-      />
-      <span>Select</span>
-    </label>
-  );
-}
-
-function OsfBoardBucketBar() {
-  const {
-    bucket,
-    pageSelectedCount,
-    addSelectedToBucket,
-    openPanel,
-  } = useBucketContext();
-
-  if (!pageSelectedCount && !bucket.length) return null;
-
-  return (
-    <div
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur-sm"
-      role="region"
-      aria-label="OSF board bucket"
-    >
-      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-2">
-        <p className="min-w-0 flex-1 text-sm" role="status">
-          {pageSelectedCount
-            ? `${pageSelectedCount} selected on this page`
-            : null}
-          {pageSelectedCount && bucket.length ? " · " : null}
-          {bucket.length ? `${bucket.length} in bucket` : null}
+    <div className="min-w-0">
+      <button
+        type="button"
+        onClick={handleAdd}
+        aria-pressed={inBucket}
+        className={cn(
+          buttonVariants({
+            className: "min-h-11 w-full px-2 text-xs sm:text-sm",
+          }),
+        )}
+      >
+        {inBucket ? "Added" : "ADD"}
+      </button>
+      {flash ? (
+        <p role="alert" className="mt-1 text-xs text-destructive">
+          {flash}
         </p>
-        {pageSelectedCount ? (
-          <button
-            type="button"
-            onClick={addSelectedToBucket}
-            className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
-          >
-            Add to bucket
-            {bucket.length >= OSF_BOARD_BUCKET_MAX_ITEMS ? " (full)" : ""}
-          </button>
-        ) : null}
+      ) : null}
+      {inBucket ? (
         <button
           type="button"
           onClick={openPanel}
-          disabled={!bucket.length}
-          className={cn(buttonVariants({ className: "min-h-11" }))}
+          className="mt-1 w-full text-center text-xs underline"
         >
-          Open bucket{bucket.length ? ` (${bucket.length})` : ""}
+          View bucket
         </button>
-      </div>
+      ) : null}
     </div>
+  );
+}
+
+function OsfBoardBucketBadge() {
+  const { bucket, openPanel } = useBucketContext();
+  if (!bucket.length) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={openPanel}
+      className="fixed end-3 top-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] z-40 inline-flex min-h-11 items-center gap-2 rounded-full border border-primary bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-lg sm:end-6"
+      aria-label={`Open request bucket, ${bucket.length} item${bucket.length === 1 ? "" : "s"}`}
+    >
+      <span aria-hidden="true">Bucket</span>
+      <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-primary-foreground px-2 py-0.5 text-xs font-bold text-primary tabular-nums">
+        {bucket.length}
+      </span>
+    </button>
   );
 }
 
@@ -465,7 +446,7 @@ function OsfBoardBucketPanel() {
 
             {!bucket.length ? (
               <p role="status" className="text-sm text-muted-foreground">
-                Bucket is empty. Select items on the board and choose Add to bucket.
+                Bucket is empty. Tap ADD on a board card to collect items here.
               </p>
             ) : (
               <>

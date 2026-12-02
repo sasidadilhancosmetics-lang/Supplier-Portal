@@ -20,6 +20,8 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- OSF board card + bucket UX (2 December, local): photo-first cards with Load Suppliers + ADD; top-right Bucket badge with count opens supplier/qty panel; localStorage until Send/Clear. Bulk send via existing `sendOsfBoardRequests`. 10 focused tests PASS. Deploy Portal.
+
 - OSF board multi-item bucket (2 December, local): `/staff/osf` select → Add to bucket (localStorage until Send/Clear) → assign suppliers/qty (one-for-all, per-item, or multi-supplier) → bulk send via existing `sendOsfBoardRequests`. Single-row Load suppliers path unchanged. 10 focused tests PASS. Deploy Portal.
 
 - Attractive OSF analyze dashboards (2 December, local): `/admin` and `/staff` are OSF reorder-pulse dashboards (green hero, coverage ring, threshold charts; default 70%). Old Summary KPI grid removed. `/staff/osf` board unchanged. Deploy Portal.
