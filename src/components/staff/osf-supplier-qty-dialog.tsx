@@ -14,7 +14,7 @@ export function OsfSupplierQtyDialog({
   onOpenChange,
   supplier,
   defaultQty,
-  confirmLabel = "Confirm",
+  confirmLabel = "Add",
   onConfirm,
 }: {
   open: boolean;
@@ -48,42 +48,45 @@ export function OsfSupplierQtyDialog({
     <Dialog.Root modal open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm" />
-        <Dialog.Popup className="fixed inset-x-4 top-1/2 z-50 w-auto max-w-md -translate-y-1/2 rounded-xl border bg-card p-4 shadow-lg sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:p-5">
-          <Dialog.Title className="text-base font-semibold [overflow-wrap:anywhere]">
-            {supplier.name}
+        <Dialog.Popup className="fixed inset-x-4 top-1/2 z-50 w-auto max-w-lg -translate-y-1/2 rounded-xl border bg-card p-4 shadow-lg sm:inset-x-auto sm:left-1/2 sm:w-full sm:-translate-x-1/2 sm:p-5">
+          <Dialog.Title className="sr-only">
+            Enter quantity for {supplier.name}
           </Dialog.Title>
-          <div className="mt-3 space-y-1 text-sm">
-            <p>
-              <span className="text-muted-foreground">Recent price: </span>
-              <span className="font-medium tabular-nums">{priceLabel}</span>
-            </p>
-            <p>
-              <span className="text-muted-foreground">Price date: </span>
-              <span className="tabular-nums">
-                {supplier.pricedAt ? formatDateTime(supplier.pricedAt) : "—"}
-              </span>
-            </p>
-            {supplier.cosmoSupplierCode ? (
-              <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                {supplier.cosmoSupplierCode}
+
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0 flex-1 space-y-2">
+              <p className="text-base font-semibold [overflow-wrap:anywhere]">
+                {supplier.name}
               </p>
-            ) : null}
+              <p className="text-sm font-medium">
+                Recent price ={" "}
+                <span className="tabular-nums">{priceLabel}</span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Date: {supplier.pricedAt ? formatDateTime(supplier.pricedAt) : "—"}
+              </p>
+            </div>
+
+            <label className="grid w-28 shrink-0 gap-1 text-center text-sm">
+              <span className="font-medium">QTY</span>
+              <input
+                autoFocus
+                inputMode="decimal"
+                value={qty}
+                onChange={(event) => setQty(event.target.value)}
+                className="min-h-11 w-full rounded-md border bg-background px-2 text-center tabular-nums"
+              />
+            </label>
           </div>
 
-          <label className="mt-4 grid gap-1 text-sm">
-            Qty
-            <input
-              autoFocus
-              inputMode="decimal"
-              value={qty}
-              onChange={(event) => setQty(event.target.value)}
-              className="min-h-11 w-full rounded-md border bg-background px-3"
-            />
-          </label>
-
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-5 flex flex-wrap gap-2">
             <Dialog.Close
-              className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
+              className={cn(
+                buttonVariants({
+                  variant: "outline",
+                  className: "min-h-11 flex-1 justify-center",
+                }),
+              )}
             >
               Cancel
             </Dialog.Close>
@@ -91,7 +94,7 @@ export function OsfSupplierQtyDialog({
               type="button"
               disabled={!qty.trim()}
               onClick={handleConfirm}
-              className={cn(buttonVariants({ className: "min-h-11 flex-1" }))}
+              className={cn(buttonVariants({ className: "min-h-11 flex-1 justify-center" }))}
             >
               {confirmLabel}
             </button>

@@ -1,6 +1,14 @@
 export const OSF_BOARD_BUCKET_MAX_ITEMS = 100;
 export const OSF_BOARD_BUCKET_MAX_ALLOCATIONS = 100;
 
+export type OsfBoardBucketLine = {
+  supplierId: string;
+  supplierName: string;
+  quantity: string;
+  unitPrice: string | null;
+  pricedAt: string | null;
+};
+
 export type OsfBoardBucketItem = {
   workingItemId: string;
   sku: string;
@@ -8,18 +16,33 @@ export type OsfBoardBucketItem = {
   brandName: string;
   reorderQty: string;
   productId: string | null;
+  lines: OsfBoardBucketLine[];
 };
 
-const STORAGE_PREFIX = "osf-board-bucket:v1:";
+const STORAGE_PREFIX = "osf-board-bucket:v2:";
 
 export function osfBoardBucketStorageKey(companyId: string): string {
   const scoped = companyId.trim() || "default";
   return `${STORAGE_PREFIX}${scoped}`;
 }
 
+function isBucketLine(value: unknown): value is OsfBoardBucketLine {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.supplierId === "string" &&
+    row.supplierId.length > 0 &&
+    typeof row.supplierName === "string" &&
+    typeof row.quantity === "string" &&
+    (row.unitPrice === null || typeof row.unitPrice === "string") &&
+    (row.pricedAt === null || typeof row.pricedAt === "string")
+  );
+}
+
 function isBucketItem(value: unknown): value is OsfBoardBucketItem {
   if (!value || typeof value !== "object") return false;
   const row = value as Record<string, unknown>;
+  const lines = Array.isArray(row.lines) ? row.lines.filter(isBucketLine) : [];
   return (
     typeof row.workingItemId === "string" &&
     row.workingItemId.length > 0 &&
@@ -27,8 +50,35 @@ function isBucketItem(value: unknown): value is OsfBoardBucketItem {
     typeof row.name === "string" &&
     typeof row.brandName === "string" &&
     typeof row.reorderQty === "string" &&
-    (row.productId === null || typeof row.productId === "string")
+    (row.productId === null || typeof row.productId === "string") &&
+    Array.isArray(lines)
   );
+}
+
+function normalizeItem(entry: unknown): OsfBoardBucketItem | null {
+  if (!entry || typeof entry !== "object") return null;
+  const row = entry as Record<string, unknown>;
+  if (
+    typeof row.workingItemId !== "string" ||
+    !row.workingItemId ||
+    typeof row.sku !== "string" ||
+    typeof row.name !== "string" ||
+    typeof row.brandName !== "string" ||
+    typeof row.reorderQty !== "string" ||
+    !(row.productId === null || typeof row.productId === "string")
+  ) {
+    return null;
+  }
+  const lines = Array.isArray(row.lines) ? row.lines.filter(isBucketLine) : [];
+  return {
+    workingItemId: row.workingItemId,
+    sku: row.sku,
+    name: row.name,
+    brandName: row.brandName,
+    reorderQty: row.reorderQty,
+    productId: row.productId,
+    lines,
+  };
 }
 
 /** Parse stored JSON into a de-duplicated bucket list (latest wins by workingItemId). */
@@ -39,15 +89,9 @@ export function parseOsfBoardBucket(raw: string | null | undefined): OsfBoardBuc
     if (!Array.isArray(parsed)) return [];
     const byId = new Map<string, OsfBoardBucketItem>();
     for (const entry of parsed) {
-      if (!isBucketItem(entry)) continue;
-      byId.set(entry.workingItemId, {
-        workingItemId: entry.workingItemId,
-        sku: entry.sku,
-        name: entry.name,
-        brandName: entry.brandName,
-        reorderQty: entry.reorderQty,
-        productId: entry.productId,
-      });
+      const item = normalizeItem(entry);
+      if (!item) continue;
+      byId.set(item.workingItemId, item);
       if (byId.size >= OSF_BOARD_BUCKET_MAX_ITEMS) break;
     }
     return [...byId.values()];
@@ -59,8 +103,10 @@ export function parseOsfBoardBucket(raw: string | null | undefined): OsfBoardBuc
 export function serializeOsfBoardBucket(items: OsfBoardBucketItem[]): string {
   const byId = new Map<string, OsfBoardBucketItem>();
   for (const item of items) {
-    if (!isBucketItem(item)) continue;
-    byId.set(item.workingItemId, item);
+    if (!isBucketItem(item) && !normalizeItem(item)) continue;
+    const normalized = normalizeItem(item);
+    if (!normalized) continue;
+    byId.set(normalized.workingItemId, normalized);
     if (byId.size >= OSF_BOARD_BUCKET_MAX_ITEMS) break;
   }
   return JSON.stringify([...byId.values()]);
@@ -69,7 +115,15 @@ export function serializeOsfBoardBucket(items: OsfBoardBucketItem[]): string {
 export function readOsfBoardBucket(companyId: string): OsfBoardBucketItem[] {
   if (typeof window === "undefined") return [];
   try {
-    return parseOsfBoardBucket(window.localStorage.getItem(osfBoardBucketStorageKey(companyId)));
+    const key = osfBoardBucketStorageKey(companyId);
+    const current = window.localStorage.getItem(key);
+    if (current) return parseOsfBoardBucket(current);
+    // Migrate v1 rows (no lines) once.
+    const legacy = window.localStorage.getItem(`osf-board-bucket:v1:${companyId.trim() || "default"}`);
+    if (!legacy) return [];
+    const migrated = parseOsfBoardBucket(legacy);
+    writeOsfBoardBucket(companyId, migrated);
+    return migrated;
   } catch {
     return [];
   }
@@ -91,6 +145,7 @@ export function clearOsfBoardBucket(companyId: string): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.removeItem(osfBoardBucketStorageKey(companyId));
+    window.localStorage.removeItem(`osf-board-bucket:v1:${companyId.trim() || "default"}`);
   } catch {
     // ignore
   }
@@ -104,8 +159,16 @@ export function mergeOsfBoardBucketItems(
   let added = 0;
   let skipped = 0;
   for (const item of incoming) {
-    if (byId.has(item.workingItemId)) {
-      byId.set(item.workingItemId, item);
+    const prev = byId.get(item.workingItemId);
+    if (prev) {
+      const lineBySupplier = new Map(prev.lines.map((line) => [line.supplierId, line]));
+      for (const line of item.lines) {
+        lineBySupplier.set(line.supplierId, line);
+      }
+      byId.set(item.workingItemId, {
+        ...item,
+        lines: [...lineBySupplier.values()],
+      });
       continue;
     }
     if (byId.size >= OSF_BOARD_BUCKET_MAX_ITEMS) {

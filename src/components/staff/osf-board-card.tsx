@@ -5,13 +5,13 @@ import { useState, useTransition } from "react";
 
 import {
   loadRecentSuppliersAction,
-  sendOsfBoardAllocationAction,
   type RecentSupplierRow,
 } from "@/app/staff/osf/actions";
-import { OsfBoardAddButton } from "@/components/staff/osf-board-bucket";
+import { useOsfBoardBucket } from "@/components/staff/osf-board-bucket";
 import { OsfSupplierQtyDialog } from "@/components/staff/osf-supplier-qty-dialog";
 import { ProductPhoto } from "@/components/staff/product-photo";
 import { buttonVariants } from "@/components/ui/button";
+import type { OsfBoardBucketLine } from "@/lib/osf-board/bucket-storage";
 import { formatCataloguePrice } from "@/lib/supplier/catalogue-price-format";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +24,7 @@ const priceLabels = [
 ] as const;
 
 const actionButtonClass =
-  "h-11 min-h-11 w-full justify-center px-3 text-center text-xs leading-tight transition-colors duration-150 sm:text-sm";
+  "h-11 min-h-11 w-full justify-center px-3 text-center text-sm leading-tight transition-colors duration-150";
 
 export type OsfBoardCardItem = {
   id: string;
@@ -43,28 +43,28 @@ export type OsfBoardCardItem = {
 };
 
 export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
+  const { addItemToBucket, isInBucket } = useOsfBoardBucket();
   const [pending, startTransition] = useTransition();
   const [suppliers, setSuppliers] = useState<RecentSupplierRow[] | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [selectValue, setSelectValue] = useState("");
   const [dialogSupplier, setDialogSupplier] = useState<RecentSupplierRow | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [pendingLine, setPendingLine] = useState<{
-    supplier: RecentSupplierRow;
-    quantity: string;
-  } | null>(null);
+  const [line, setLine] = useState<OsfBoardBucketLine | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const priority = [item.erp1Priority, item.erp2Priority].filter(Boolean).join(" / ");
   const prices = priceLabels.filter(([key]) => item.prices[key] != null);
+  const inBucket = isInBucket(item.id);
 
-  const ensureSuppliers = (onReady?: (rows: RecentSupplierRow[]) => void) => {
-    if (suppliers) {
-      onReady?.(suppliers);
-      return;
-    }
+  const handleSupplierClick = () => {
     setError(null);
     setMessage(null);
+    if (suppliers) {
+      setPickerOpen(true);
+      return;
+    }
     startTransition(async () => {
       const result = await loadRecentSuppliersAction(item.sku);
       if (!result.ok || !result.suppliers) {
@@ -72,12 +72,8 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
         return;
       }
       setSuppliers(result.suppliers);
-      onReady?.(result.suppliers);
+      setPickerOpen(true);
     });
-  };
-
-  const handleOpenSupplierPicker = () => {
-    ensureSuppliers();
   };
 
   const handleSelectSupplier = (supplierId: string) => {
@@ -91,28 +87,37 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
 
   const handleConfirmQty = (quantity: string) => {
     if (!dialogSupplier) return;
-    setPendingLine({ supplier: dialogSupplier, quantity });
+    setLine({
+      supplierId: dialogSupplier.supplierId,
+      supplierName: dialogSupplier.name,
+      quantity,
+      unitPrice: dialogSupplier.unitPrice,
+      pricedAt: dialogSupplier.pricedAt,
+    });
     setMessage(null);
     setError(null);
   };
 
-  const handleSend = () => {
-    if (!pendingLine) return;
-    setError(null);
-    setMessage(null);
-    startTransition(async () => {
-      const result = await sendOsfBoardAllocationAction({
-        workingItemId: item.id,
-        supplierId: pendingLine.supplier.supplierId,
-        quantity: pendingLine.quantity,
-      });
-      if (!result.ok) {
-        setError(result.error ?? "Unable to send request.");
-        return;
-      }
-      setMessage(`Sent ${result.requestCount ?? 1} supplier request(s).`);
-      setPendingLine(null);
+  const handleAdd = () => {
+    const result = addItemToBucket({
+      workingItemId: item.id,
+      sku: item.sku,
+      name: item.name,
+      brandName: item.brandName,
+      reorderQty: item.reorderQty,
+      productId: item.productId,
+      lines: line ? [line] : [],
     });
+    if (!result.ok) {
+      setError(result.reason ?? "Unable to add to bucket.");
+      return;
+    }
+    setMessage(
+      line
+        ? "Added to bucket with supplier and qty."
+        : "Added to bucket. Choose supplier inside the bucket when ready.",
+    );
+    setError(null);
   };
 
   return (
@@ -187,36 +192,35 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
             </span>
           </Link>
 
-          <div className="grid grid-cols-2 items-start gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               disabled={pending}
               aria-busy={pending || undefined}
-              onClick={handleOpenSupplierPicker}
+              onClick={handleSupplierClick}
               className={cn(buttonVariants({ className: actionButtonClass }))}
             >
-              {suppliers ? "Select supplier" : "Load suppliers"}
+              Supplier
             </button>
-            <OsfBoardAddButton
-              item={{
-                workingItemId: item.id,
-                sku: item.sku,
-                name: item.name,
-                brandName: item.brandName,
-                reorderQty: item.reorderQty,
-                productId: item.productId,
-              }}
-            />
+            <button
+              type="button"
+              disabled={pending}
+              onClick={handleAdd}
+              aria-pressed={inBucket}
+              className={cn(buttonVariants({ className: actionButtonClass }))}
+            >
+              {inBucket ? "Added" : "ADD"}
+            </button>
           </div>
 
-          {suppliers?.length ? (
+          {pickerOpen && suppliers?.length ? (
             <label className="grid gap-1 text-sm">
-              <span className="sr-only">Choose supplier</span>
+              <span className="sr-only">Select supplier</span>
               <select
                 value={selectValue}
                 disabled={pending}
                 onChange={(event) => handleSelectSupplier(event.target.value)}
-                className="min-h-11 w-full rounded-md border border-primary bg-primary px-3 text-sm font-medium text-primary-foreground"
+                className="min-h-11 w-full rounded-md border border-primary bg-primary px-3 text-center text-sm font-medium text-primary-foreground"
               >
                 <option value="">Select supplier</option>
                 {suppliers.map((row) => (
@@ -229,31 +233,19 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
             </label>
           ) : null}
 
-          {pendingLine ? (
+          {line ? (
             <div className="flex min-h-11 items-center justify-between gap-3 rounded-md border bg-secondary px-3 py-2 text-sm">
-              <span className="min-w-0 truncate font-medium">{pendingLine.supplier.name}</span>
-              <span className="shrink-0 tabular-nums">{pendingLine.quantity}</span>
+              <span className="min-w-0 truncate font-medium">{line.supplierName}</span>
+              <span className="shrink-0 tabular-nums">{line.quantity}</span>
             </div>
-          ) : null}
-
-          {pendingLine ? (
-            <button
-              type="button"
-              disabled={pending}
-              aria-busy={pending || undefined}
-              onClick={handleSend}
-              className={cn(buttonVariants({ className: actionButtonClass }))}
-            >
-              Send request
-            </button>
           ) : null}
 
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
           {message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
 
-          {suppliers && !suppliers.length ? (
+          {pickerOpen && suppliers && !suppliers.length ? (
             <p className="text-sm text-muted-foreground" role="status">
-              No active registered suppliers yet. Approve a supplier on Admin → Suppliers, then try again.
+              No active registered suppliers yet.
             </p>
           ) : null}
         </div>
@@ -264,7 +256,7 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
         onOpenChange={setDialogOpen}
         supplier={dialogSupplier}
         defaultQty={item.reorderQty}
-        confirmLabel="Save qty"
+        confirmLabel="Add"
         onConfirm={handleConfirmQty}
       />
     </article>
