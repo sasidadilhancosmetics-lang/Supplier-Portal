@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import type { StaffPermissionCode } from "@/generated/prisma/client";
 
 import { BrandLogo } from "@/components/brand-logo";
@@ -9,7 +11,26 @@ import {
 } from "@/lib/auth/nav";
 import { loadStaffPermissionCodes } from "@/lib/auth/permissions";
 import { getAuthState } from "@/lib/auth/session";
+import type { AuthState } from "@/lib/auth/types";
 import { countUnreadNotificationsForUser } from "@/lib/notifications";
+import type { NavItem } from "@/lib/auth/nav";
+
+async function SiteHeaderWithBadges({
+  auth,
+  navItems,
+}: {
+  auth: Extract<AuthState, { status: "provisioned" }>;
+  navItems: readonly NavItem[];
+}) {
+  const unread = await countUnreadNotificationsForUser(auth.user.id);
+  let badged = navItems;
+  if (auth.user.role === "SUPPLIER") {
+    badged = withSupplierNotificationBadge(navItems, unread);
+  } else if (auth.user.role === "ADMIN" || auth.user.role === "STAFF") {
+    badged = withCompanyNotificationBadge(navItems, unread);
+  }
+  return <SiteHeader auth={auth} navItems={badged} />;
+}
 
 export async function SiteHeaderAsync() {
   const auth = await getAuthState();
@@ -17,21 +38,20 @@ export async function SiteHeaderAsync() {
     return <SiteHeader auth={auth} navItems={navItemsForAuth(auth)} />;
   }
 
-  const [staffPermissions, unread] = await Promise.all([
+  const staffPermissions =
     auth.user.role === "STAFF"
-      ? loadStaffPermissionCodes(auth.user.id)
-      : Promise.resolve(new Set<StaffPermissionCode>()),
-    countUnreadNotificationsForUser(auth.user.id),
-  ]);
+      ? await loadStaffPermissionCodes(auth.user.id)
+      : new Set<StaffPermissionCode>();
 
-  let navItems = navItemsForAuth(auth, staffPermissions);
-  if (auth.user.role === "SUPPLIER") {
-    navItems = withSupplierNotificationBadge(navItems, unread);
-  } else if (auth.user.role === "ADMIN" || auth.user.role === "STAFF") {
-    navItems = withCompanyNotificationBadge(navItems, unread);
-  }
+  const navItems = navItemsForAuth(auth, staffPermissions);
 
-  return <SiteHeader auth={auth} navItems={navItems} />;
+  // Stream unread badges after shell nav — sidebar can paint without waiting
+  // on the notification COUNT round-trip.
+  return (
+    <Suspense fallback={<SiteHeader auth={auth} navItems={navItems} />}>
+      <SiteHeaderWithBadges auth={auth} navItems={navItems} />
+    </Suspense>
+  );
 }
 
 export function SiteHeaderFallback() {

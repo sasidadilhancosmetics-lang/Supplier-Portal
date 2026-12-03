@@ -4,7 +4,14 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Popover } from "@base-ui/react/popover";
 import { Tooltip } from "@base-ui/react/tooltip";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 
 import { AuthControls } from "@/components/auth-controls";
 import { BrandLogo } from "@/components/brand-logo";
@@ -40,12 +47,105 @@ const iconPaths: Record<string, string> = {
 const desktopQuery = "(min-width: 64rem)";
 const buttonClass = "inline-flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
+function HoverPrefetchLink({
+  href,
+  className,
+  children,
+  ...rest
+}: {
+  href: string;
+  className?: string;
+  children: ReactNode;
+} & Omit<ComponentProps<typeof Link>, "href" | "prefetch" | "children" | "className">) {
+  const [warmed, setWarmed] = useState(false);
+  return (
+    <Link
+      href={href}
+      prefetch={warmed ? true : false}
+      className={className}
+      onMouseEnter={() => setWarmed(true)}
+      onFocus={() => setWarmed(true)}
+      onTouchStart={() => setWarmed(true)}
+      {...rest}
+    >
+      {children}
+    </Link>
+  );
+}
+
+function HomeLink({ href, collapsed }: { href: string; collapsed: boolean }) {
+  return (
+    <HoverPrefetchLink
+      href={href}
+      aria-label="Supplier Portal home"
+      className={cn(buttonClass, collapsed ? "" : "w-auto min-w-0 flex-1 justify-start px-1")}
+    >
+      <BrandLogo variant={collapsed ? "mark" : "full"} size="sm" decorative />
+    </HoverPrefetchLink>
+  );
+}
+
 function Icon({ name }: { name: string }) {
   return (
     <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor"
       strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={iconPaths[name] ?? iconPaths.Dashboard} />
     </svg>
+  );
+}
+
+/**
+ * Prefetch only after hover/focus/touch — avoids warming every sidebar RSC on
+ * first paint (Auth0+Neon storm), but warms the next tab before click.
+ */
+function SidebarNavLink({
+  item,
+  active,
+  compact,
+  warmed,
+  pending,
+  onWarm,
+  onNavigate,
+}: {
+  item: NavItem;
+  active: boolean;
+  compact?: boolean;
+  warmed: boolean;
+  pending: boolean;
+  onWarm: () => void;
+  onNavigate?: () => void;
+}) {
+  return (
+    <Link
+      href={item.href}
+      prefetch={warmed ? true : false}
+      aria-label={compact ? item.label : undefined}
+      aria-current={active ? "page" : undefined}
+      aria-busy={pending || undefined}
+      onMouseEnter={onWarm}
+      onFocus={onWarm}
+      onTouchStart={onWarm}
+      onNavigate={onNavigate}
+      className={cn(
+        "flex min-h-11 items-center gap-3 rounded-lg text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-ring",
+        compact ? "justify-center" : "px-3",
+        active
+          ? "bg-sidebar-primary text-sidebar-primary-foreground"
+          : "text-sidebar-foreground hover:bg-sidebar-accent",
+        pending && !active ? "opacity-70" : null,
+      )}
+    >
+      <Icon name={item.label} />
+      {compact ? null : <span>{item.label}</span>}
+      {!compact && (item.badgeCount ?? 0) > 0 ? (
+        <span
+          aria-label={`${item.badgeCount} unread`}
+          className="ms-auto rounded-md bg-primary px-1.5 text-xs text-primary-foreground"
+        >
+          {item.badgeCount! > 99 ? "99+" : item.badgeCount}
+        </span>
+      ) : null}
+    </Link>
   );
 }
 
@@ -57,40 +157,56 @@ function SidebarLinks({ groups, current, compact, onNavigate, id, label }: {
   id?: string;
   label: string;
 }) {
+  const pathname = usePathname();
+  const [warmedHrefs, setWarmedHrefs] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
+
+  const warm = (href: string) => {
+    setWarmedHrefs((prev) => {
+      if (prev.has(href)) return prev;
+      const next = new Set(prev);
+      next.add(href);
+      return next;
+    });
+  };
+
   return (
     <nav id={id} aria-label={label} className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2">
-      {groups.map(({ label, links }) => (
-        <div key={label ?? "Dashboard"} className={label ? "border-t border-sidebar-border pt-2" : undefined}>
-          {label ? (
+      {groups.map(({ label: groupLabel, links }) => (
+        <div key={groupLabel ?? "Dashboard"} className={groupLabel ? "border-t border-sidebar-border pt-2" : undefined}>
+          {groupLabel ? (
             <p className={compact ? "sr-only" : "px-3 pb-1 text-xs font-semibold text-muted-foreground"}>
-              {label}
+              {groupLabel}
             </p>
           ) : null}
-          <ul className="grid gap-1" aria-label={label ?? undefined}>
+          <ul className="grid gap-1" aria-label={groupLabel ?? undefined}>
             {links.map((item) => {
               const active = item.href === current;
-              const link = (
-                <Link href={item.href} prefetch={false} aria-label={compact ? item.label : undefined}
-                  aria-current={active ? "page" : undefined} onNavigate={onNavigate}
-                  className={cn(
-                    "flex min-h-11 items-center gap-3 rounded-lg text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-ring",
-                    compact ? "justify-center" : "px-3",
-                    active ? "bg-sidebar-primary text-sidebar-primary-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent",
-                  )}>
-                  <Icon name={item.label} />
-                  {compact ? null : <span>{item.label}</span>}
-                  {!compact && (item.badgeCount ?? 0) > 0 ? (
-                    <span aria-label={`${item.badgeCount} unread`} className="ms-auto rounded-md bg-primary px-1.5 text-xs text-primary-foreground">
-                      {item.badgeCount! > 99 ? "99+" : item.badgeCount}
-                    </span>
-                  ) : null}
-                </Link>
+              const navLink = (
+                <SidebarNavLink
+                  item={item}
+                  active={active}
+                  compact={compact}
+                  warmed={warmedHrefs.has(item.href)}
+                  pending={pendingHref === item.href}
+                  onWarm={() => warm(item.href)}
+                  onNavigate={() => {
+                    setPendingHref(item.href);
+                    onNavigate?.();
+                  }}
+                />
               );
               return (
                 <li key={item.href}>
                   {compact ? (
                     <Tooltip.Root>
-                      <Tooltip.Trigger render={link} delay={200} />
+                      <Tooltip.Trigger render={navLink} delay={200} />
                       <Tooltip.Portal>
                         <Tooltip.Positioner side="right" sideOffset={8} className="z-50">
                           <Tooltip.Popup role="tooltip" className="rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground shadow-md">
@@ -99,7 +215,9 @@ function SidebarLinks({ groups, current, compact, onNavigate, id, label }: {
                         </Tooltip.Positioner>
                       </Tooltip.Portal>
                     </Tooltip.Root>
-                  ) : link}
+                  ) : (
+                    navLink
+                  )}
                 </li>
               );
             })}
@@ -182,10 +300,7 @@ export function WorkspaceNavigation({ auth, navItems, pathname, homeHref, worksp
     <>
       <aside data-collapsed={collapsed} className="company-sidebar fixed inset-y-0 start-0 z-30 flex-col border-e border-sidebar-border bg-sidebar">
         <div className={cn("flex shrink-0 border-b border-sidebar-border p-2", collapsed ? "flex-col items-center" : "items-center justify-between gap-1")}>
-          <Link href={homeHref} prefetch={false} aria-label="Supplier Portal home"
-            className={cn(buttonClass, collapsed ? "" : "w-auto min-w-0 flex-1 justify-start px-1")}>
-            <BrandLogo variant={collapsed ? "mark" : "full"} size="sm" decorative />
-          </Link>
+          <HomeLink href={homeHref} collapsed={collapsed} />
           <button ref={collapseRef} type="button" aria-controls={linksId} aria-expanded={!collapsed}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className={buttonClass} onClick={toggleSidebar}>
@@ -220,18 +335,20 @@ export function WorkspaceNavigation({ auth, navItems, pathname, homeHref, worksp
           <span title={context} className="min-w-0 flex-1 truncate text-sm font-semibold sm:text-base">{context}</span>
 
           {notifications ? (
-            <Link href={notifications.href} prefetch={false}
+            <HoverPrefetchLink
+              href={notifications.href}
               aria-current={active === notifications ? "page" : undefined}
               aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
               title="Notifications"
-              className={cn(buttonClass, "relative", active === notifications && "bg-secondary text-primary")}>
+              className={cn(buttonClass, "relative", active === notifications && "bg-secondary text-primary")}
+            >
               <Icon name="Notifications" />
               {unread > 0 ? (
                 <span aria-hidden="true" className="absolute end-0 top-0 min-w-4 rounded-md bg-primary px-1 text-center text-[10px] font-semibold text-primary-foreground">
                   {unread > 99 ? "99+" : unread}
                 </span>
               ) : null}
-            </Link>
+            </HoverPrefetchLink>
           ) : null}
 
           <Popover.Root>

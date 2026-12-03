@@ -20,6 +20,10 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- Staff supplier requests list redesign (3 December, local): `/staff/requests` matches Requirements-style status tabs + whole-row cards, plain-language status badges, pagination, and quieter filters. Extended `ui-ux-performance` with list-page references. Label unit tests PASS; `tsc` PASS. Deploy Portal.
+
+- Sidebar nav feel (3 December, local): Hover/focus prefetch for sidebar tabs (not all-at-once); `loading.tsx` skeletons under `/staff`, `/admin`, `/supplier`; unread badges stream after header shell. Cosmo still feels snappier because Portal tabs are Auth0+Neon server navigations — see [performance.md](performance.md). Deploy Portal.
+
 - Performance pass (3 December, local): Diagnosed Neon cold wake + over-fetching. Trimmed `/admin`/`/staff` dashboards to alerts + OSF analytics; capped SUBMITTED offer scans; memoized supplier ACTIVE lookups; slimmed supplier request list; batched delivery holds; OSF board uses `PAGE_SIZE+1` (no full COUNT) + distinct brands; photo thumbs drop per-row Dialog; content Link prefetch={false} on dashboards/OSF/catalogue pagination; `PERF_LOG` timing helper. Prepared (unapplied) `OsfWorkingItem_board_sort_idx` migration. See [performance.md](performance.md). Deploy Portal for app fixes; Neon index/scale changes need separate approval.
 
 - Requirements index redesign (2 December, local): `/staff/requirements` uses card rows, status tabs, clearer header/empty state; same list data and routes. Deploy Portal.

@@ -2,10 +2,11 @@
 name: ui-ux-performance
 description: >-
   Supplier Portal UI/UX and performance. Use for supplier/staff pages, forms,
-  redirects and flash messages, dialogs, mobile layout, accessibility, motion,
-  brand styling, supplier-minimal UX, or bundle/performance work. Preserve
-  Electric Green, Brilliant Black, and White; keep supplier UX mobile-first with
-  reduced-motion support.
+  list/index redesigns, filters, tables vs cards, redirects and flash messages,
+  dialogs, mobile layout, accessibility, motion, brand styling, supplier-minimal
+  UX, or bundle/performance work — even when the user only says "redesign this
+  page" or "make the list clearer." Preserve Electric Green, Brilliant Black,
+  and White; keep supplier UX mobile-first with reduced-motion support.
 ---
 
 # UI/UX and performance
@@ -13,6 +14,10 @@ description: >-
 ## Canonical references
 
 - Brand and interaction patterns in `src/app/**` and `src/components/**`
+- List/index patterns: [references/list-pages.md](references/list-pages.md) — read before redesigning browse pages
+- Audience split: [references/staff-vs-supplier.md](references/staff-vs-supplier.md)
+- Living staff list examples: `src/app/staff/requirements/page.tsx`, `src/app/staff/requests/page.tsx`
+- Living supplier list example: `src/app/supplier/requests/page.tsx`
 - Reserve vs deadline copy: [docs/supplier-requests-availability.md](../../../docs/supplier-requests-availability.md)
 - Orders UI notes: [docs/orders-allocation.md](../../../docs/orders-allocation.md)
 - Domain role split: `supplier-portal-architecture`
@@ -47,6 +52,16 @@ Business validation and audit requirements must remain intact. UI work must not 
 
 Do not replace with purple gradients, cream/serif defaults, or unrelated theme packs.
 
+## List and filter hard rules
+
+1. Status-only filters → **tabs** (Links), not a lone select + neon Apply in an empty card.
+2. Row identity + status + one next action beat sparse multi-column tables for triage lists.
+3. Never show raw enums in UI; use plain-language labels and badge variants.
+4. Whole-row navigation preferred; Electric Green belongs on the useful next action, not filter chrome.
+5. Keep pagination when the query returns paging fields.
+
+Details and examples → [references/list-pages.md](references/list-pages.md).
+
 ## UX hard rules
 
 1. **Mobile-first** supplier flows; touch targets ~`min-h-11`.
@@ -80,6 +95,16 @@ Before shipping supplier UI changes, ask:
 3. Is unnecessary business complexity exposed?
 4. Does this pass the mobile validation above, including keyboard-open form checks where applicable?
 5. Are draft and final submission meanings clear?
+
+## Staff list review checklist
+
+Before shipping staff index redesigns, ask:
+
+1. Do status tabs / filters stay quieter than the rows?
+2. Is each row’s next action obvious without hunting for a single cell link?
+3. Are statuses human-readable with meaningful badge weight?
+4. Does empty state tell the user what to do next?
+5. Is pagination preserved when the API pages results?
 
 ## Performance
 

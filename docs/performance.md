@@ -2,17 +2,22 @@
 
 Updated 3 December 2026. Local code fixes do not change Neon or Vercel settings.
 
-## Why it feels slow
+## Why Cosmo feels faster than Portal sidebar tabs
+
+Cosmo OS is mostly **integration / webhook / admin UI** traffic; many screens keep client state and feel SPA-like. Supplier Portal sidebar tabs are **full App Router server navigations**: Auth0 session → Neon identity → page queries on every click. That is why tab-to-tab can land around ~2s even after query trim — Cosmo webhook log volume is unrelated.
 
 | Cause | Symptom | Status |
 |---|---|---|
 | Neon scale-to-zero cold wake | First click after idle takes seconds; later navigations faster | Environmental — see below |
 | Auth0 → Neon identity on every nav | Every authenticated page waits on session + identity | Memoized per request; irreducible across requests |
+| No immediate loading UI | Sidebar click freezes on old page until RSC returns | `staff`/`admin`/`supplier` `loading.tsx` skeletons |
+| Sidebar `prefetch={false}` always | Every tab is a cold RSC fetch | Hover/focus/touch warms that one destination only |
+| Header waited on unread COUNT | Shell blocked on notification query | Unread badges stream after nav shell |
 | Over-fetching dashboards | `/admin` and `/staff` loaded unused KPI/audit/recent payloads | Fixed locally (alerts + OSF analytics only) |
 | Unbounded / deep list queries | Supplier requests nested every offer; deliveries holds N+1 | Slimmed / batched locally |
 | OSF board `COUNT(*)` + brand EXISTS | Full filtered count on every page | Replaced with `PAGE_SIZE+1` hasMore; brands via distinct join |
 | Duplicate supplier ACTIVE lookups | Layout + `requireSupplier` + nested helpers | `React.cache` shared `loadSupplierAccount` |
-| Content Link prefetch | Prefetch storms against Auth0/Neon pages | Sidebar already false; dashboards/OSF/catalogue pagination aligned |
+| Content Link prefetch | Prefetch storms against Auth0/Neon pages | Dashboards/OSF/catalogue pagination stay `prefetch={false}` |
 | Per-row Dialog islands | Product photos hydrated Base UI Dialog per card | Thumbs open CDN image in a new tab |
 
 ## Measure locally
