@@ -142,12 +142,14 @@ export async function listSupplierDeliverableOrders() {
     },
   });
 
+  const allItemIds = orders.flatMap((po) => po.items.map((i) => i.id));
+  const holdsByItem = await loadSubmittedDeliveryHolds(
+    prisma as never,
+    allItemIds,
+  );
+
   const rows = [];
   for (const po of orders) {
-    const holds = await loadSubmittedDeliveryHolds(
-      prisma as never,
-      po.items.map((i) => i.id),
-    );
     let remaining = new Prisma.Decimal(0);
     let earliest: Date | null = null;
     for (const item of po.items) {
@@ -155,7 +157,7 @@ export async function listSupplierDeliverableOrders() {
         quantityOrdered: item.quantityOrdered,
         quantityCancelled: item.quantityCancelled,
         quantityVerifiedReceived: item.quantityVerifiedReceived,
-        submittedHold: holds.get(item.id) ?? 0,
+        submittedHold: holdsByItem.get(item.id) ?? 0,
       });
       remaining = remaining.plus(rem);
       if (item.originalExpectedDeliveryAt) {

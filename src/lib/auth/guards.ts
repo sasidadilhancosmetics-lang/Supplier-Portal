@@ -18,8 +18,8 @@ import {
 import { AuthorizationError, isAuthorizationError } from "@/lib/auth/errors";
 import { loadStaffPermissionCodes } from "@/lib/auth/permissions";
 import { getAuthState } from "@/lib/auth/session";
+import { loadSupplierAccount } from "@/lib/auth/supplier-account";
 import type { ProvisionedAppUser } from "@/lib/auth/types";
-import { prisma } from "@/lib/db";
 
 function handlePageAuthError(error: unknown): never {
   if (!isAuthorizationError(error)) {
@@ -139,13 +139,7 @@ export async function requireSupplierIdentity(): Promise<ProvisionedAppUser> {
 export async function requireSupplier(): Promise<ProvisionedAppUser> {
   const user = await requireSupplierIdentity();
 
-  const supplier = await prisma.supplier.findFirst({
-    where: {
-      id: user.supplierId!,
-      companyId: user.companyId,
-    },
-    select: { id: true, status: true },
-  });
+  const supplier = await loadSupplierAccount(user.supplierId!, user.companyId);
 
   if (!supplier) {
     // Do not reveal whether the supplier id was wrong vs missing.

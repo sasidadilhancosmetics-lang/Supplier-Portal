@@ -165,3 +165,9 @@ export async function loadCompanyPriceActionItems(companyId: string) {
     },
   };
 }
+
+/** Counts only — skips building dashboard item rows for alert banners. */
+export async function loadCompanyPriceActionCounts(companyId: string) {
+  const full = await loadCompanyPriceActionItems(companyId);
+  return full.counts;
+}

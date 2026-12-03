@@ -53,22 +53,24 @@ export async function listSupplierRequestsForSupplier(rawQuery: {
       orderBy: [{ sentAt: "desc" }, { createdAt: "desc" }],
       skip: (parsed.data.page - 1) * REQUEST_PAGE_SIZE,
       take: REQUEST_PAGE_SIZE * 3,
-      include: {
+      select: {
+        id: true,
+        status: true,
+        responseDeadline: true,
+        sentAt: true,
+        respondedAt: true,
         brand: { select: { id: true, name: true } },
         requirement: { select: { notes: true, title: true } },
         _count: { select: { items: true } },
-        items: {
-          select: {
-            availabilityOffer: {
-              select: {
-                priceAgreement: { select: { status: true } },
-              },
-            },
-          },
-        },
       },
     }),
   ]);
+
+  const counterPendingIds = await loadCounterPendingRequestIds(
+    companyId,
+    supplierId,
+    rows.map((row) => row.id),
+  );
 
   type ListRow = {
     id: string;
@@ -85,10 +87,7 @@ export async function listSupplierRequestsForSupplier(rawQuery: {
 
   const grouped = new Map<string, ListRow & { brandNames: string[] }>();
   for (const row of rows) {
-    const hasCounter = row.items.some(
-      (item) =>
-        item.availabilityOffer?.priceAgreement?.status === "COUNTER_PENDING",
-    );
+    const hasCounter = counterPendingIds.has(row.id);
     const resolved = resolveBoardSendGroup({
       id: row.id,
       sentAt: row.sentAt,
@@ -163,6 +162,38 @@ export async function listSupplierRequestsForSupplier(rawQuery: {
     pageCount: Math.max(1, Math.ceil(total / REQUEST_PAGE_SIZE)),
     status: parsed.data.status ?? null,
   };
+}
+
+async function loadCounterPendingRequestIds(
+  companyId: string,
+  supplierId: string,
+  requestIds: string[],
+) {
+  if (requestIds.length === 0) return new Set<string>();
+
+  const counters = await prisma.priceAgreement.findMany({
+    where: {
+      companyId,
+      supplierId,
+      status: "COUNTER_PENDING",
+      availabilityOffer: {
+        requestItem: { supplierRequestId: { in: requestIds } },
+      },
+    },
+    select: {
+      availabilityOffer: {
+        select: {
+          requestItem: { select: { supplierRequestId: true } },
+        },
+      },
+    },
+  });
+
+  return new Set(
+    counters.map(
+      (row) => row.availabilityOffer.requestItem.supplierRequestId,
+    ),
+  );
 }
 
 async function loadActionRequiredRequestIds(

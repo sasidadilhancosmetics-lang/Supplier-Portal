@@ -32,4 +32,6 @@ export {
 export { authorizationErrorResponse } from "./http";
 export { loadStaffPermissionCodes } from "./permissions";
 export { getAuthState } from "./session";
+export { loadSupplierAccount } from "./supplier-account";
+export type { SupplierAccountRow } from "./supplier-account";
 export type { AuthState, ProvisionedAppUser } from "./types";

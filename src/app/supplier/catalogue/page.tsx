@@ -37,8 +37,8 @@ export default async function CataloguePage({ searchParams }: {
       ) : null}
       {page > 1 || hasMore ? (
         <nav aria-label="Catalogue pages" className="flex gap-4">
-          {page > 1 ? <Link className="inline-flex min-h-11 items-center underline" href={pageHref(page - 1)}>Previous</Link> : null}
-          {hasMore && page < 1000 ? <Link className="inline-flex min-h-11 items-center underline" href={pageHref(page + 1)}>Next</Link> : null}
+          {page > 1 ? <Link className="inline-flex min-h-11 items-center underline" href={pageHref(page - 1)} prefetch={false}>Previous</Link> : null}
+          {hasMore && page < 1000 ? <Link className="inline-flex min-h-11 items-center underline" href={pageHref(page + 1)} prefetch={false}>Next</Link> : null}
         </nav>
       ) : null}
     </div>

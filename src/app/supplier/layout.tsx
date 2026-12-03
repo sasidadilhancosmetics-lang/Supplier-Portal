@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { SupplierStatusBadge } from "@/components/admin/supplier-status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireSupplierIdentityPage } from "@/lib/auth/guards";
-import { prisma } from "@/lib/db";
+import { loadSupplierAccount } from "@/lib/auth/supplier-account";
 import { cn } from "@/lib/utils";
 
 export const instant = false;
@@ -17,16 +17,7 @@ export default async function SupplierLayout({
 }>) {
   const user = await requireSupplierIdentityPage();
 
-  const supplier = await prisma.supplier.findFirst({
-    where: { id: user.supplierId!, companyId: user.companyId },
-    select: {
-      id: true,
-      name: true,
-      status: true,
-      rejectionReason: true,
-      registrationSource: true,
-    },
-  });
+  const supplier = await loadSupplierAccount(user.supplierId!, user.companyId);
 
   if (!supplier) {
     redirect("/");

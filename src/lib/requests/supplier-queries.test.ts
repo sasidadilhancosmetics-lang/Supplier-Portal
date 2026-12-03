@@ -23,25 +23,15 @@ vi.mock("@/lib/db", () => ({ prisma }));
 
 import { listSupplierRequestsForSupplier } from "./supplier-queries";
 
-const listRow = (
-  id: string,
-  status: string,
-  hasCounter: boolean,
-) => ({
+const listRow = (id: string, status: string) => ({
   id,
   status,
   brand: { id: "b1", name: "Brand" },
+  requirement: { notes: null, title: null },
   _count: { items: 1 },
   responseDeadline: null,
   sentAt: new Date(),
   respondedAt: status === "RESPONDED" ? new Date() : null,
-  items: [
-    {
-      availabilityOffer: hasCounter
-        ? { priceAgreement: { status: "COUNTER_PENDING" } }
-        : null,
-    },
-  ],
 });
 
 describe("listSupplierRequestsForSupplier", () => {
@@ -56,22 +46,31 @@ describe("listSupplierRequestsForSupplier", () => {
     prisma.$transaction.mockImplementation(
       async (ops: Array<Promise<unknown>>) => Promise.all(ops),
     );
+    prisma.priceAgreement.findMany.mockResolvedValue([]);
   });
 
   it("filters Action Required to open requests and pending counters", async () => {
     prisma.supplierRequest.findMany
       .mockResolvedValueOnce([{ id: "sr_open" }])
       .mockResolvedValueOnce([
-        listRow("sr_open", "NEW", false),
-        listRow("sr_counter", "RESPONDED", true),
+        listRow("sr_open", "NEW"),
+        listRow("sr_counter", "RESPONDED"),
       ]);
-    prisma.priceAgreement.findMany.mockResolvedValue([
-      {
-        availabilityOffer: {
-          requestItem: { supplierRequestId: "sr_counter" },
+    prisma.priceAgreement.findMany
+      .mockResolvedValueOnce([
+        {
+          availabilityOffer: {
+            requestItem: { supplierRequestId: "sr_counter" },
+          },
         },
-      },
-    ]);
+      ])
+      .mockResolvedValueOnce([
+        {
+          availabilityOffer: {
+            requestItem: { supplierRequestId: "sr_counter" },
+          },
+        },
+      ]);
     prisma.supplierRequest.count.mockResolvedValue(2);
 
     const result = await listSupplierRequestsForSupplier({
@@ -112,7 +111,7 @@ describe("listSupplierRequestsForSupplier", () => {
   it("ALL filter returns every status without status predicate", async () => {
     prisma.supplierRequest.count.mockResolvedValue(1);
     prisma.supplierRequest.findMany.mockResolvedValue([
-      listRow("sr_done", "RESPONDED", false),
+      listRow("sr_done", "RESPONDED"),
     ]);
 
     const result = await listSupplierRequestsForSupplier({

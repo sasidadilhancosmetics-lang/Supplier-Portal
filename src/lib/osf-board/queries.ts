@@ -2,6 +2,8 @@ import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
 
+import { cache } from "react";
+
 import { requireStaffPermission } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { companyPricesSchema } from "@/lib/integrations/cosmo/catalogue-schema";
@@ -10,8 +12,25 @@ import {
   parseCoverageThreshold,
   stockCoverage,
 } from "@/lib/osf-imports/stock-coverage";
+import { withServerTiming } from "@/lib/perf/server-timing";
 import { catalogueImageUrl } from "@/lib/supplier/catalogue-image";
 import { isOsfPriorityStatus } from "@/lib/osf-board/osf-priorities";
+
+/** Distinct brands present on the OSF board — one query per request. */
+const listOsfBoardBrands = cache(async (companyId: string) => {
+  const rows = await prisma.$queryRaw<Array<{ id: string; name: string }>>(
+    Prisma.sql`
+      SELECT DISTINCT b."id", b."name"
+      FROM "OsfWorkingItem" w
+      INNER JOIN "Brand" b
+        ON b."id" = w."brandId" AND b."companyId" = w."companyId"
+      WHERE w."companyId" = ${companyId}
+        AND w."brandId" IS NOT NULL
+      ORDER BY b."name" ASC, b."id" ASC
+    `,
+  );
+  return rows;
+});
 
 const PAGE_SIZE = 40;
 
@@ -176,6 +195,7 @@ export async function listOsfBoard(raw: {
   coveragePct?: string;
   page?: string;
 }) {
+  return withServerTiming("listOsfBoard", async () => {
   const user = await requireStaffPermission("SEND_SUPPLIER_REQUEST");
   const { companyId } = user;
   const search = typeof raw.q === "string" ? raw.q.trim().slice(0, 100) : "";
@@ -188,11 +208,9 @@ export async function listOsfBoard(raw: {
   const skip = (page - 1) * PAGE_SIZE;
   const where = boardWhere({ companyId, brandId, search, priority });
 
-  const brandsPromise = prisma.brand.findMany({
-    where: { companyId, osfWorkingItems: { some: { companyId } } },
-    select: { id: true, name: true },
-    orderBy: [{ name: "asc" }, { id: "asc" }],
-  });
+  // PAGE_SIZE+1 avoids a full filtered COUNT(*) on every navigation.
+  const fetchSize = PAGE_SIZE + 1;
+  const brandsPromise = listOsfBoardBrands(companyId);
   const syncPromise = prisma.cosmoSyncState.findUnique({
     where: { companyId_purpose: { companyId, purpose: "OSF_WORKING_SET" } },
   });
@@ -225,35 +243,35 @@ export async function listOsfBoard(raw: {
     `);
     const whereSql = Prisma.join(filterSql, " AND ");
 
-    const [countRows, idRows, brands, sync] = await Promise.all([
-      prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
-        SELECT COUNT(*)::bigint AS count
-        FROM "OsfWorkingItem"
-        WHERE ${whereSql}
-      `),
+    const [idRows, brands, sync] = await Promise.all([
       prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
         SELECT "id"
         FROM "OsfWorkingItem"
         WHERE ${whereSql}
         ORDER BY "brandName" ASC, "name" ASC, "sku" ASC
-        LIMIT ${PAGE_SIZE} OFFSET ${skip}
+        LIMIT ${fetchSize} OFFSET ${skip}
       `),
       brandsPromise,
       syncPromise,
     ]);
 
-    const totalMatching = Number(countRows[0]?.count ?? 0);
-    const pageIds = idRows.map((row) => row.id);
+    const hasMore = idRows.length > PAGE_SIZE;
+    const pageIds = idRows.slice(0, PAGE_SIZE).map((row) => row.id);
     const items = await hydrateBoardPage(companyId, pageIds);
+    const shown = skip + items.length;
 
     return {
       companyId,
       brands,
       sync: mapSync(sync),
       page,
-      hasMore: totalMatching > skip + PAGE_SIZE,
+      hasMore,
       items,
-      totalMatching,
+      /** Exact total when known; null when more pages exist (COUNT skipped). */
+      totalMatching: hasMore ? null : shown,
+      matchingLabel: hasMore
+        ? `${shown}+ matching items`
+        : `${shown} matching item${shown === 1 ? "" : "s"}`,
       q: search,
       brandId,
       priority,
@@ -261,13 +279,12 @@ export async function listOsfBoard(raw: {
     };
   }
 
-  const [totalMatching, rows, brands, sync] = await Promise.all([
-    prisma.osfWorkingItem.count({ where }),
+  const [rows, brands, sync] = await Promise.all([
     prisma.osfWorkingItem.findMany({
       where,
       orderBy: [{ brandName: "asc" }, { name: "asc" }, { sku: "asc" }],
       skip,
-      take: PAGE_SIZE,
+      take: fetchSize,
       include: {
         product: {
           select: {
@@ -284,19 +301,27 @@ export async function listOsfBoard(raw: {
     syncPromise,
   ]);
 
+  const hasMore = rows.length > PAGE_SIZE;
+  const pageRows = rows.slice(0, PAGE_SIZE);
+  const shown = skip + pageRows.length;
+
   return {
     companyId,
     brands,
     sync: mapSync(sync),
     page,
-    hasMore: totalMatching > skip + PAGE_SIZE,
-    items: rows.map(mapBoardRow),
-    totalMatching,
+    hasMore,
+    items: pageRows.map(mapBoardRow),
+    totalMatching: hasMore ? null : shown,
+    matchingLabel: hasMore
+      ? `${shown}+ matching items`
+      : `${shown} matching item${shown === 1 ? "" : "s"}`,
     q: search,
     brandId,
     priority,
     coveragePct: "",
   };
+  });
 }
 
 export type OsfBoardSupplierRow = {

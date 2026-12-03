@@ -72,7 +72,7 @@ async function Board({
           </div>
           <div className="flex flex-wrap items-start gap-3">
             <OsfBoardSyncButton />
-            <Link href="/staff/osf-imports" className="inline-flex min-h-11 items-center text-sm underline">
+            <Link href="/staff/osf-imports" prefetch={false} className="inline-flex min-h-11 items-center text-sm underline">
               Upload / OSF Imports
             </Link>
           </div>
@@ -134,7 +134,7 @@ async function Board({
         </Form>
 
         <p className="text-sm text-muted-foreground">
-          {model.totalMatching} matching item{model.totalMatching === 1 ? "" : "s"}
+          {model.matchingLabel}
         </p>
 
         {!model.items.length ? (
@@ -155,8 +155,8 @@ async function Board({
 
         {model.page > 1 || model.hasMore ? (
           <nav aria-label="OSF board pages" className="flex gap-4">
-            {model.page > 1 ? <Link className="min-h-11 underline" href={pageHref(model.page - 1)}>Previous</Link> : null}
-            {model.hasMore ? <Link className="min-h-11 underline" href={pageHref(model.page + 1)}>Next</Link> : null}
+            {model.page > 1 ? <Link className="min-h-11 underline" href={pageHref(model.page - 1)} prefetch={false}>Previous</Link> : null}
+            {model.hasMore ? <Link className="min-h-11 underline" href={pageHref(model.page + 1)} prefetch={false}>Next</Link> : null}
           </nav>
         ) : null}
       </div>

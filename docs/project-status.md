@@ -1,6 +1,6 @@
 # Supplier Portal and Cosmo OS status
 
-Updated 2 December 2026. Refresh this record after meaningful work. Prior results are evidence from the named run, not a guarantee about a later working tree.
+Updated 3 December 2026. Refresh this record after meaningful work. Prior results are evidence from the named run, not a guarantee about a later working tree.
 
 ## Working agreement
 
@@ -19,6 +19,8 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 - Responsive company sidebar with permission filtering, collapse preference, accessible mobile drawer, and separate Supplier navigation.
 
 ## Latest verification
+
+- Performance pass (3 December, local): Diagnosed Neon cold wake + over-fetching. Trimmed `/admin`/`/staff` dashboards to alerts + OSF analytics; capped SUBMITTED offer scans; memoized supplier ACTIVE lookups; slimmed supplier request list; batched delivery holds; OSF board uses `PAGE_SIZE+1` (no full COUNT) + distinct brands; photo thumbs drop per-row Dialog; content Link prefetch={false} on dashboards/OSF/catalogue pagination; `PERF_LOG` timing helper. Prepared (unapplied) `OsfWorkingItem_board_sort_idx` migration. See [performance.md](performance.md). Deploy Portal for app fixes; Neon index/scale changes need separate approval.
 
 - Requirements index redesign (2 December, local): `/staff/requirements` uses card rows, status tabs, clearer header/empty state; same list data and routes. Deploy Portal.
 

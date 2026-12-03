@@ -99,6 +99,7 @@ export async function loadSupplierActionRequired() {
         currentQuote: { kind: "COMPANY_COUNTER" },
       },
       orderBy: { updatedAt: "desc" },
+      take: ACTION_LIST_LIMIT,
       include: {
         currentQuote: {
           select: {

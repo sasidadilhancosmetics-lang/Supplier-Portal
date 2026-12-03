@@ -67,6 +67,7 @@ export function DashboardAlerts({ alerts }: { alerts: DashboardAlert[] }) {
               {alert.href ? (
                 <Link
                   href={alert.href}
+                  prefetch={false}
                   className={cn(
                     buttonVariants({
                       variant: "outline",
@@ -141,6 +142,7 @@ export function DashboardStats({
             {stat.href ? (
               <Link
                 href={stat.href}
+                prefetch={false}
                 className={cn(
                   "block rounded-xl border border-border bg-card transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
                   compact ? "px-3 py-2.5 sm:px-4 sm:py-3" : "px-4 py-3",
@@ -178,6 +180,7 @@ export function DashboardQuickActions({
         <Link
           key={action.id}
           href={action.href}
+          prefetch={false}
           className={cn(
             buttonVariants({
               variant: action.primary ? "default" : "outline",
@@ -219,6 +222,7 @@ export function DashboardRecentList({
         {viewAllHref ? (
           <Link
             href={viewAllHref}
+            prefetch={false}
             className={cn(
               buttonVariants({
                 variant: "outline",
@@ -238,6 +242,7 @@ export function DashboardRecentList({
               <li key={row.id}>
                 <Link
                   href={row.href}
+                  prefetch={false}
                   className="flex flex-col gap-0.5 py-3 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
                 >
                   <span className="font-medium">{row.title}</span>

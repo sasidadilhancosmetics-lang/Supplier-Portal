@@ -672,6 +672,8 @@ model OsfWorkingItem {
   @@unique([companyId, sku])
   @@index([companyId, brandId])
   @@index([companyId, sourceUpdatedAt])
+  /// Board default sort: brandName, name, sku (apply migration when approved).
+  @@index([companyId, brandName, name, sku], map: "OsfWorkingItem_board_sort_idx")
 }
 
 /// Cosmo OS company suppliers directory (reference list for Admin mapping).
