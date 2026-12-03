@@ -20,7 +20,9 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
-- CI + Playwright auth path (3 December, local): `9da4510` Actions died in 0s (workflow file issue) from job `if:` comparing `secrets.*`. Split: `ci.yml` = lint/typecheck/Vitest + Prisma placeholder URLs; `e2e.yml` = Playwright gated by variable `RUN_PLAYWRIGHT_E2E`. Needs commit/push.
+- Staff Products nav removed (3 December, local): Staff ordering entry is OSF board only. `/staff/products` and `/staff/products/[id]` redirect Staff to `/staff/osf`; Admin Products remains company catalogue. Price comparison routes unchanged. Nav unit tests updated. Deploy Portal.
+
+- CI + Playwright auth path (3 December, local): Workflow parse + Prisma install fixed; E2E correctly skipped without `RUN_PLAYWRIGHT_E2E`. CI `0fc4a54` failed on ESLint (try/catch JSX + setState-in-effect). Fixed reschedule page, company nav pending clear, OSF bucket/qty dialog patterns. Lint clean on touched files; needs commit/push for green CI.
 
 - Staff orders list redesign (3 December, local): `/staff/orders` matches Requirements/Requests pattern (status tabs, whole-row cards, badges, pagination). Same list query; `AWAITING_CONFIRMATION` filter alias preserved. Label unit tests PASS. Deploy Portal.
 

@@ -12,7 +12,7 @@ The company catalogue is separate from purchasing requirements. A catalogue impo
 
 ## Admin and supplier access
 
-- **Products** is the Admin catalogue: browse brands, then items under a brand, with photos and all supplied company prices (Standard Selling, OGF, GCC, Discount, Compare-at when present). Optional stock appears for Admin only. Catalogue items originate in Cosmo imports.
+- **Products** (`/staff/products`) is the **Admin-only** company catalogue: browse brands, then items under a brand, with photos and all supplied company prices (Standard Selling, OGF, GCC, Discount, Compare-at when present). Optional stock appears for Admin only. Catalogue items originate in Cosmo imports. Staff do not use this page for ordering — they use the [OSF board](osf-portal-board.md); Staff hits to `/staff/products` redirect there.
 - Admin **assigns** catalogue brands from each supplier's **Manage catalogue brand access** page (primary control). Approving a supplier request is secondary; procurement brand selections and All Brands confer no standing catalogue access.
 - On the same supplier catalogue page, Admin reviews **that supplier’s** item prices for granted brands (not company prices).
 - An active supplier can request a brand from **Catalogue → Manage catalogue brands**. Approved grants allow the supplier to view its products and edit their own prices.

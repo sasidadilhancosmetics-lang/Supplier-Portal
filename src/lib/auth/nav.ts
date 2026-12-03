@@ -75,9 +75,7 @@ export function navItemsForAuth(
       items.push({ href: "/staff/osf-imports", label: "OSF Imports" });
       items.push({ href: "/staff/requirements", label: "Requirements" });
     }
-    if (staffPermissions.has("MANAGE_PRODUCTS")) {
-      items.push({ href: "/staff/products", label: "Products" });
-    }
+    // Staff ordering uses the OSF board; Products remains Admin catalogue only.
     if (staffPermissions.has("SEND_SUPPLIER_REQUEST")) {
       items.push({ href: "/staff/requests", label: "Requests" });
     }

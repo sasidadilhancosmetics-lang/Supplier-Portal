@@ -162,10 +162,13 @@ function SidebarLinks({ groups, current, compact, onNavigate, id, label }: {
     () => new Set(),
   );
   const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const [pendingPathname, setPendingPathname] = useState(pathname);
 
-  useEffect(() => {
+  // Clear pending highlight when the route changes (adjust state while rendering).
+  if (pathname !== pendingPathname) {
+    setPendingPathname(pathname);
     setPendingHref(null);
-  }, [pathname]);
+  }
 
   const warm = (href: string) => {
     setWarmedHrefs((prev) => {

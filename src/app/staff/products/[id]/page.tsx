@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { updateProductAction } from "@/app/staff/products/actions";
 import { CataloguePhotoControl } from "@/components/admin/catalogue-exclusion-controls";
@@ -8,6 +8,7 @@ import { ProductForm } from "@/components/staff/product-form";
 import { ProductPhoto } from "@/components/staff/product-photo";
 import { ProductMasterBadge } from "@/components/staff/product-status-badge";
 import { buttonVariants } from "@/components/ui/button";
+import { requireStaffAreaPage } from "@/lib/auth/guards";
 import { listBrandsForCompany } from "@/lib/brands/queries";
 import { isProductDomainError } from "@/lib/products/errors";
 import { getProduct } from "@/lib/products/queries";
@@ -32,6 +33,11 @@ export async function generateMetadata({
 }
 
 export default async function ProductDetailPage({ params }: PageProps) {
+  const user = await requireStaffAreaPage();
+  if (user.role !== "ADMIN") {
+    redirect("/staff/osf");
+  }
+
   const { id } = await params;
   let product;
   let brands;

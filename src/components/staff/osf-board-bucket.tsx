@@ -115,11 +115,23 @@ export function OsfBoardBucketProvider({
 }) {
   const [bucket, setBucket] = useState<OsfBoardBucketItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
+  const [bucketCompanyId, setBucketCompanyId] = useState(companyId);
+
+  // Reload from localStorage when company changes (adjust while rendering).
+  if (companyId !== bucketCompanyId) {
+    setBucketCompanyId(companyId);
+    setBucket([]);
+    setHydrated(false);
+  }
 
   useEffect(() => {
-    setBucket(readOsfBoardBucket(companyId));
-    setHydrated(true);
-  }, [companyId]);
+    if (hydrated) return;
+    const frame = requestAnimationFrame(() => {
+      setBucket(readOsfBoardBucket(companyId));
+      setHydrated(true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [companyId, hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -315,7 +327,10 @@ export function OsfBoardBucketView() {
   const [error, setError] = useState<string | null>(null);
   const enrichedKeyRef = useRef("");
 
-  useEffect(() => {
+  const bucketStateKey = bucket.map((item) => item.workingItemId).join("|");
+  const [syncedBucketKey, setSyncedBucketKey] = useState(bucketStateKey);
+  if (bucketStateKey !== syncedBucketKey) {
+    setSyncedBucketKey(bucketStateKey);
     setSupplierState((prev) => {
       const next: Record<string, ItemSupplierState> = {};
       for (const item of bucket) {
@@ -323,7 +338,7 @@ export function OsfBoardBucketView() {
       }
       return next;
     });
-  }, [bucket]);
+  }
 
   useEffect(() => {
     if (!hydrated || !bucket.length) {
@@ -791,6 +806,11 @@ export function OsfBoardBucketView() {
       )}
 
       <OsfSupplierQtyDialog
+        key={
+          dialog
+            ? `${dialog.mode}:${dialog.workingItemId ?? "all"}:${dialog.supplier.supplierId}:${dialog.defaultQty}`
+            : "closed"
+        }
         open={Boolean(dialog)}
         onOpenChange={(open) => {
           if (!open) setDialog(null);

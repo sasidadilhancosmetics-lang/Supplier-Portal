@@ -39,14 +39,14 @@ export default async function NewRequirementPage() {
 
       {brands.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Create a brand under{" "}
+          Brands appear after Cosmo OSF Send or catalogue import. Use the{" "}
           <Link
-            href="/staff/products"
+            href="/staff/osf"
             className="underline underline-offset-4"
           >
-            Products
+            OSF board
           </Link>{" "}
-          before drafting a requirement.
+          for items to order.
         </p>
       ) : (
         <NewRequirementForm brands={brands} />

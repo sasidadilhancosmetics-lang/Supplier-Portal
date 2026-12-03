@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import type { RecentSupplierRow } from "@/app/staff/osf/actions";
 import { buttonVariants } from "@/components/ui/button";
@@ -24,11 +24,9 @@ export function OsfSupplierQtyDialog({
   confirmLabel?: string;
   onConfirm: (quantity: string) => void;
 }) {
+  // Remount via key when supplier/defaultQty changes (see call site) so qty
+  // resets without a setState-in-effect.
   const [qty, setQty] = useState(defaultQty);
-
-  useEffect(() => {
-    if (open) setQty(defaultQty);
-  }, [open, defaultQty, supplier?.supplierId]);
 
   if (!supplier) return null;
 

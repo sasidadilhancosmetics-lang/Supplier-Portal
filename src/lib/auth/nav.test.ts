@@ -46,6 +46,7 @@ describe("navItemsForAuth", () => {
       "/admin",
       "/admin/suppliers",
       "/admin/settings/integrations",
+      "/staff/osf",
       "/staff/osf-imports",
       "/staff/requirements",
       "/staff/products",
@@ -69,11 +70,12 @@ describe("navItemsForAuth", () => {
       "VERIFY_DELIVERY",
     ]);
     const items = navItemsForAuth(provisioned("STAFF"), granted);
+    // Staff Products list removed — OSF board is the ordering entry; MANAGE_PRODUCTS alone adds no nav item.
     expect(items.map((i) => i.href)).toEqual([
       "/staff",
+      "/staff/osf",
       "/staff/osf-imports",
       "/staff/requirements",
-      "/staff/products",
       "/staff/requests",
       "/staff/deliveries",
       "/staff/notifications",
@@ -170,7 +172,8 @@ describe("company sidebar", () => {
       .some((group) => group.label === "Insights")).toBe(true);
     expect(groupCompanySidebar(allowed, "/staff/products/example").some((group) => group.label === "Insights")).toBe(false);
     expect(groupCompanySidebar(allowed, "/staff/products/new").some((group) => group.label === "Insights")).toBe(false);
-    const productsOnly = navItemsForAuth(provisioned("STAFF"), new Set(["MANAGE_PRODUCTS"]));
-    expect(groupCompanySidebar(productsOnly, path).some((group) => group.label === "Insights")).toBe(false);
+    const manageProductsOnly = navItemsForAuth(provisioned("STAFF"), new Set(["MANAGE_PRODUCTS"]));
+    expect(groupCompanySidebar(manageProductsOnly, path).some((group) => group.label === "Insights")).toBe(false);
+    expect(manageProductsOnly.some((item) => item.href === "/staff/products")).toBe(false);
   });
 });

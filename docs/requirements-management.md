@@ -24,9 +24,11 @@ SUPPLIER users cannot access `/staff/*` (layout + action guards).
 
 | Path | Purpose |
 | --- | --- |
-| `/staff/products` | List/search products |
-| `/staff/products/new` | Create **PROVISIONAL** product |
-| `/staff/products/[id]` | View/edit permitted fields |
+| `/staff/osf` | Staff ordering working set (primary product browse / allocate) |
+| `/staff/products` | **Admin catalogue** (company prices / brands). Staff redirects to `/staff/osf` |
+| `/staff/products/new` | Manual create unavailable — redirects (Admin → catalogue, Staff → OSF) |
+| `/staff/products/[id]` | **Admin** catalogue item edit; Staff redirects to `/staff/osf` |
+| `/staff/products/[id]/prices` | Price comparison (Staff + Admin; linked from requests/offers) |
 | `/staff/requirements` | List/filter requirements |
 | `/staff/requirements/new` | Create empty draft |
 | `/staff/requirements/[id]` | Edit draft items / confirm / read-only confirmed |
@@ -65,10 +67,10 @@ No migration for Stage 5A. Uses existing `Product`, `Brand`, `Requirement`, `Req
 
 ## Manual E2E (development)
 
-1. As ADMIN, open `/staff/products` → create a brand if needed → create provisional products
+1. As ADMIN, open `/staff/products` for Cosmo catalogue browse (prices / brands); ordering uses `/staff/osf`
 2. Open `/staff/requirements/new` → create draft → add products/quantities → confirm
 3. Confirm again → already confirmed (idempotent UI/server)
-4. As SUPPLIER, confirm `/staff/products` is blocked
+4. As STAFF, `/staff/products` redirects to `/staff/osf`; SUPPLIER cannot access `/staff/*`
 5. As STAFF without `CONFIRM_REQUIREMENT` / `MANAGE_PRODUCTS` grants, actions fail closed
 
 ## Unresolved decisions
