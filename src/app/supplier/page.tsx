@@ -32,7 +32,7 @@ export default async function SupplierHomePage() {
     <div className="flex flex-col gap-6 sm:gap-8">
       <DashboardHeader
         title="Dashboard"
-        description="Follow the cards in order. Reply to company requests, send new items, then finish accepted orders."
+        description="Reply to company requests, send new items, or open accepted offers and orders."
       />
 
       <SupplierWorkflowCards cards={[...data.workflowCards]} />
@@ -47,18 +47,7 @@ export default async function SupplierHomePage() {
             approachingSchedules={data.actionRequired.approachingSchedules}
           />
         </DashboardSection>
-      ) : (
-        <div
-          className="rounded-xl border border-border px-4 py-5"
-          role="status"
-        >
-          <p className="font-medium">You&apos;re all caught up</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Nothing urgent right now. Use the cards above when you need the next
-            step.
-          </p>
-        </div>
-      )}
+      ) : null}
 
       {hasUpcoming ? (
         <DashboardRecentList

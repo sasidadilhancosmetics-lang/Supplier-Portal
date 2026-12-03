@@ -397,7 +397,6 @@ export async function getSupplierDashboard() {
   const workflowCards = [
     {
       id: "company-requests",
-      step: 1,
       title: "Requests from company",
       description: "Reply with qty, price, and delivery date.",
       href: "/supplier/requests?status=ACTION_REQUIRED",
@@ -406,29 +405,26 @@ export async function getSupplierDashboard() {
     },
     {
       id: "send-new-item",
-      step: 2,
       title: "Send new item",
       description: "Offer catalogue or new items to the company.",
       href: "/supplier/offers/new",
-      emphasize: openRequests === 0,
+      emphasize: false,
     },
     {
       id: "accepted-offers",
-      step: 3,
       title: "Accepted offers",
       description: "Company approved your offers — open the order next.",
       href: "/supplier/offers?status=CONVERTED_TO_ORDER",
       count: acceptedOffers,
-      emphasize: acceptedOffers > 0 && openRequests === 0,
+      emphasize: acceptedOffers > 0,
     },
     {
       id: "confirm-orders",
-      step: 4,
       title: "Confirm orders",
       description: "Confirm purchase orders, then schedule delivery.",
       href: "/supplier/orders",
       count: ordersAwaitingConfirm,
-      emphasize: ordersAwaitingConfirm > 0 && openRequests === 0,
+      emphasize: ordersAwaitingConfirm > 0,
     },
   ] as const;
 

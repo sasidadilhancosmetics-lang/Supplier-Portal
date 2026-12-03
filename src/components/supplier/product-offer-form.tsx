@@ -77,14 +77,14 @@ export function ProductOfferForm({
     initialState,
   );
   const [mode, setMode] = useState<"catalogue" | "new">("catalogue");
-  const [productId, setProductId] = useState(catalogueProducts[0]?.productId ?? "");
+  const [productId, setProductId] = useState("");
   const [lines, setLines] = useState<DraftLine[]>([]);
-  const [qty, setQty] = useState("1");
-  const [price, setPrice] = useState(catalogueProducts[0]?.unitPrice ?? "");
+  const [qty, setQty] = useState("");
+  const [price, setPrice] = useState("");
   const [immediate, setImmediate] = useState(true);
   const [date, setDate] = useState("");
   const [newName, setNewName] = useState("");
-  const [newBrandId, setNewBrandId] = useState(brands[0]?.id ?? "");
+  const [newBrandId, setNewBrandId] = useState("");
   const [mediaBase64, setMediaBase64] = useState<string | null>(null);
   const [mediaContentType, setMediaContentType] = useState<string | null>(null);
   const [mediaPreview, setMediaPreview] = useState<string | null>(null);
@@ -266,13 +266,14 @@ export function ProductOfferForm({
                   const nextId = event.target.value;
                   setProductId(nextId);
                   const next = catalogueProducts.find((row) => row.productId === nextId);
-                  if (next?.unitPrice) setPrice(next.unitPrice);
+                  setPrice(next?.unitPrice ?? "");
+                  if (!qty.trim()) setQty("1");
                 }}
                 className="min-h-11 rounded-md border bg-background px-3"
               >
-                {!catalogueProducts.length ? (
-                  <option value="">No catalogue items yet</option>
-                ) : null}
+                <option value="">
+                  {catalogueProducts.length ? "Choose an item" : "No catalogue items yet"}
+                </option>
                 {catalogueProducts.map((row) => (
                   <option key={row.productId} value={row.productId}>
                     {row.brand} · {row.title}
@@ -307,6 +308,9 @@ export function ProductOfferForm({
                 onChange={(event) => setNewBrandId(event.target.value)}
                 className="min-h-11 rounded-md border bg-background px-3"
               >
+                <option value="">
+                  {brands.length ? "Choose a brand" : "No brands yet"}
+                </option>
                 {brands.map((brand) => (
                   <option key={brand.id} value={brand.id}>
                     {brand.name}
