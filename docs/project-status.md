@@ -20,9 +20,15 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- Dev purchasing wipe (3 December, Neon development only): Approved wipe on `holy-art-38015209` / `br-morning-glade-b3odmb6e` (`development`). Cleared requirements/requests/offers/negotiation/POs/deliveries/GRNs plus notifications, audit log, and idempotency keys. Kept suppliers (2), users (7), invitations (2), companies (9), brands (195), products (2894), OSF board (2884). Feature routes unchanged; supplier inboxes empty for a clean start. Not production; not hosted acceptance.
+
+- Soft sidebar navigation (3 December, local): `/staff`, `/admin`, and `/supplier` layouts Suspense-wrap auth so the sidebar stays mounted while main content shows `RouteLoading`. Header fallback keeps sidebar geometry. Deploy Portal.
+
 - Products tab removed for Admin and Staff (3 December, local): OSF board is the only company item browse/order entry. `/staff/products`, `/new`, `/[id]`, and legacy `/admin/catalogue` redirect to `/staff/osf`. Price comparison (`/[id]/prices`) and supplier catalogue-brand admin remain. Nav unit tests PASS. Deploy Portal.
 
 - CI + Playwright auth path (3 December, local): Latest CI (`fcfba9d`) passed install/lint/typecheck; failed 3 Cosmo ingest unit tests — route logged raw `error.message` (secrets risk). Removed message from `console.error`; route tests PASS locally. Needs commit/push.
+
+- UI skill merge (3 December, local): Extended `ui-ux-performance` with Portal-adapted `references/component-craft.md` (from ui-design-brain, MIT) — product/brand/list rules stay higher precedence; did not add that repo as a second project skill.
 
 - Staff orders list redesign (3 December, local): `/staff/orders` matches Requirements/Requests pattern (status tabs, whole-row cards, badges, pagination). Same list query; `AWAITING_CONFIRMATION` filter alias preserved. Label unit tests PASS. Deploy Portal.
 

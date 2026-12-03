@@ -10,7 +10,8 @@ Cosmo OS is mostly **integration / webhook / admin UI** traffic; many screens ke
 |---|---|---|
 | Neon scale-to-zero cold wake | First click after idle takes seconds; later navigations faster | Environmental — see below |
 | Auth0 → Neon identity on every nav | Every authenticated page waits on session + identity | Memoized per request; irreducible across requests |
-| No immediate loading UI | Sidebar click freezes on old page until RSC returns | `staff`/`admin`/`supplier` `loading.tsx` skeletons |
+| No immediate loading UI | Sidebar click freezes on old page until RSC returns | Area layouts Suspense-wrap auth gates so the sidebar stays while `RouteLoading` / `loading.tsx` stream content |
+| Layout `await` auth + `instant = false` | Whole destination blocked before any fallback | Removed top-level layout blocking; auth runs inside Suspense |
 | Sidebar `prefetch={false}` always | Every tab is a cold RSC fetch | Hover/focus/touch warms that one destination only |
 | Header waited on unread COUNT | Shell blocked on notification query | Unread badges stream after nav shell |
 | Over-fetching dashboards | `/admin` and `/staff` loaded unused KPI/audit/recent payloads | Fixed locally (alerts + OSF analytics only) |

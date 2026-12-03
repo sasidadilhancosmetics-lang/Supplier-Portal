@@ -2,7 +2,6 @@ import { Suspense } from "react";
 
 import type { StaffPermissionCode } from "@/generated/prisma/client";
 
-import { BrandLogo } from "@/components/brand-logo";
 import { SiteHeader } from "@/components/site-header";
 import {
   navItemsForAuth,
@@ -55,17 +54,30 @@ export async function SiteHeaderAsync() {
 }
 
 export function SiteHeaderFallback() {
+  // Preserve sidebar geometry so soft navigations do not collapse main content
+  // into a full-width flash while the authenticated shell streams.
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/95">
-      <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-3 sm:py-4">
-        <div className="max-w-[11rem] sm:max-w-[13.5rem]" aria-hidden>
-          <BrandLogo variant="responsive" size="md" decorative />
+    <>
+      <aside
+        aria-hidden
+        className="company-sidebar fixed inset-y-0 start-0 z-30 flex-col border-e border-sidebar-border bg-sidebar"
+        data-collapsed="false"
+      >
+        <div className="flex shrink-0 items-center border-b border-sidebar-border p-2">
+          <div className="h-11 w-28 animate-pulse rounded-lg bg-muted" />
         </div>
-        <div
-          className="h-11 w-24 animate-pulse rounded-lg bg-muted"
-          aria-hidden
-        />
-      </div>
-    </header>
+        <div className="flex flex-1 flex-col gap-2 p-2">
+          <div className="h-11 animate-pulse rounded-lg bg-muted" />
+          <div className="h-11 animate-pulse rounded-lg bg-muted" />
+          <div className="h-11 animate-pulse rounded-lg bg-muted" />
+        </div>
+      </aside>
+      <header className="sticky top-0 z-40 border-b border-border bg-background/95">
+        <div className="mx-auto flex min-h-14 w-full max-w-5xl items-center justify-between gap-3 px-3 sm:px-4">
+          <div className="h-6 w-40 animate-pulse rounded-md bg-muted" />
+          <div className="h-11 w-24 animate-pulse rounded-lg bg-muted" />
+        </div>
+      </header>
+    </>
   );
 }

@@ -16,12 +16,20 @@ description: >-
 - Brand and interaction patterns in `src/app/**` and `src/components/**`
 - List/index patterns: [references/list-pages.md](references/list-pages.md) — read before redesigning browse pages
 - Audience split: [references/staff-vs-supplier.md](references/staff-vs-supplier.md)
+- Component craft (a11y, forms, dialogs, empty/loading, anti-patterns): [references/component-craft.md](references/component-craft.md) — read when building or redesigning controls; **never** overrides brand or product rules below
 - Living staff list examples: `src/app/staff/requirements/page.tsx`, `src/app/staff/requests/page.tsx`, `src/app/staff/orders/page.tsx`
 - Living supplier list example: `src/app/supplier/requests/page.tsx`
 - Reserve vs deadline copy: [docs/supplier-requests-availability.md](../../../docs/supplier-requests-availability.md)
 - Orders UI notes: [docs/orders-allocation.md](../../../docs/orders-allocation.md)
 - Domain role split: `supplier-portal-architecture`
 - Prefer existing UI primitives (`button`, `badge`, etc.) over new dependencies
+
+## Precedence (when craft vs product conflict)
+
+1. **Product / domain** — supplier-minimal, draft vs submit, company-owned receiving, no silent business changes  
+2. **Brand** — Brilliant Black / Electric Green / White; no theme packs  
+3. **List & audience patterns** — list-pages + staff-vs-supplier living examples  
+4. **Component craft** — [references/component-craft.md](references/component-craft.md) (adapted from ui-design-brain)
 
 ## Permanent product principle
 
@@ -71,6 +79,7 @@ Details and examples → [references/list-pages.md](references/list-pages.md).
 5. Successful final submit may redirect + flash; **validation failures stay on the form**.
 6. Reserve UI: label as active only when reserve is **live** (`SUBMITTED` and `reserveExpiresAt` in the future). Never equate reserve expiry with response deadline.
 7. Keep animations subtle and performant; avoid heavy icon libraries unless already justified.
+8. **Control craft:** verb-first buttons; one primary per section; visible labels (not placeholder-only); dialogs trap focus + Escape/Cancel; empty states name the next step; prefer skeletons over spinner-only for known layouts — details in [references/component-craft.md](references/component-craft.md).
 
 ## Mobile browser consistency
 
@@ -117,3 +126,10 @@ Before shipping staff index redesigns, ask:
 - Domain copy/rules → `supplier-portal-architecture`
 - Auth-gated pages → `auth-supplier-isolation`
 - QA → `feature-dev-qa`
+
+## External craft source
+
+Useful generic component practices were adapted (not vendor-locked) from
+[ui-design-brain](https://github.com/carmahhawwari/ui-design-brain) (MIT).
+Do not install that skill as a second project UI authority — keep this skill
+canonical so agents do not invent competing SaaS/marketing aesthetics.

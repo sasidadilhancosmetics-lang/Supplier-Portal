@@ -1,26 +1,25 @@
-import type { ReactNode } from "react";
-import Link from "next/link";
-import { redirect } from "next/navigation";
+import { Suspense, type ReactNode } from "react"
+import Link from "next/link"
+import { redirect } from "next/navigation"
 
-import { SupplierStatusBadge } from "@/components/admin/supplier-status-badge";
-import { buttonVariants } from "@/components/ui/button";
-import { requireSupplierIdentityPage } from "@/lib/auth/guards";
-import { loadSupplierAccount } from "@/lib/auth/supplier-account";
-import { cn } from "@/lib/utils";
+import { SupplierStatusBadge } from "@/components/admin/supplier-status-badge"
+import { RouteLoading } from "@/components/route-loading"
+import { buttonVariants } from "@/components/ui/button"
+import { requireSupplierIdentityPage } from "@/lib/auth/guards"
+import { loadSupplierAccount } from "@/lib/auth/supplier-account"
+import { cn } from "@/lib/utils"
 
-export const instant = false;
-
-export default async function SupplierLayout({
+async function SupplierAreaGate({
   children,
 }: Readonly<{
-  children: ReactNode;
+  children: ReactNode
 }>) {
-  const user = await requireSupplierIdentityPage();
+  const user = await requireSupplierIdentityPage()
 
-  const supplier = await loadSupplierAccount(user.supplierId!, user.companyId);
+  const supplier = await loadSupplierAccount(user.supplierId!, user.companyId)
 
   if (!supplier) {
-    redirect("/");
+    redirect("/")
   }
 
   if (supplier.status !== "ACTIVE") {
@@ -63,8 +62,21 @@ export default async function SupplierLayout({
           </Link>
         </div>
       </div>
-    );
+    )
   }
 
-  return children;
+  return children
+}
+
+/** Keep the supplier sidebar mounted while destinations stream. */
+export default function SupplierLayout({
+  children,
+}: Readonly<{
+  children: ReactNode
+}>) {
+  return (
+    <Suspense fallback={<RouteLoading label="supplier workspace" />}>
+      <SupplierAreaGate>{children}</SupplierAreaGate>
+    </Suspense>
+  )
 }
