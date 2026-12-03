@@ -192,10 +192,20 @@ export function SupplierForm({
           <span>
             Receive requests for all brands
             <span className="mt-0.5 block text-muted-foreground">
-              Catalogue access uses the brands selected below.
+              This only affects purchase-request matching (OSF / distribute). It
+              does not open the supplier Catalogue.
             </span>
           </span>
         </label>
+
+        <p className="text-sm text-muted-foreground">
+          Brands below are for request matching when All Brands is off. To show
+          catalogue items and photos, use{" "}
+          <span className="font-medium text-foreground">
+            Assign brands and review supplier prices
+          </span>{" "}
+          on this supplier (catalogue brand access).
+        </p>
 
         {brands.length === 0 ? (
           <p className="text-sm text-muted-foreground">

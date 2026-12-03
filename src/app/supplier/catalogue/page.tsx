@@ -37,7 +37,11 @@ export default async function CataloguePage({ searchParams }: {
       <CatalogueSearch search={search} page={page} />
       {!products.length ? (
         <div className="space-y-2" role="status">
-          <p>{search ? "No products match your search." : "Items appear here after Admin assigns you a brand. You can request brands from Manage catalogue brands."}</p>
+          <p>
+            {search
+              ? "No products match your search."
+              : "No catalogue brands are assigned yet. Ask Admin to open your supplier → Assign brands and review supplier prices (catalogue access). “All brands” for requests is separate and does not fill this list. You can also request brands from Manage catalogue brands."}
+          </p>
         </div>
       ) : null}
       {products.length ? (
