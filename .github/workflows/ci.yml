@@ -1,6 +1,9 @@
 # Continuous Integration — runs on every pull request and on pushes to main.
-# Goal: catch broken TypeScript, lint, and unit/integration tests before merge.
-# Playwright e2e is local-first for now (needs Auth0 + Neon env); see e2e/.
+# - check: lint, typecheck, Vitest (always)
+# - e2e: Playwright (only when Auth0/Neon/E2E secrets are set in the repo)
+#
+# Do not add GitHub's starter "Node.js CI" template — it duplicates this workflow
+# and fails the same way without Prisma env placeholders.
 name: CI
 
 on:
@@ -10,10 +13,17 @@ on:
       - main
       - master
 
-# Cancel an in-progress run when a newer commit lands on the same PR/branch.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+# prisma generate (npm postinstall) reads prisma.config.ts, which requires a
+# datasource URL env var. These placeholders satisfy generate only — they are
+# not a real database and are never used for migrations or app data access.
+env:
+  DIRECT_DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci?schema=public
+  DATABASE_URL_UNPOOLED: postgresql://ci:ci@127.0.0.1:5432/ci?schema=public
+  DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci?schema=public
 
 jobs:
   check:
@@ -32,7 +42,6 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        # postinstall runs `prisma generate` so the client exists for typecheck/tests.
         run: npm ci
 
       - name: Lint
@@ -44,3 +53,62 @@ jobs:
       - name: Unit tests (Vitest)
         # Neon DB integration suites stay skipped unless RUN_DB_INTEGRATION=1.
         run: npm test
+
+  e2e:
+    name: Playwright e2e
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    # Skips until you add the secrets listed in docs/auth0-setup.md (E2E section).
+    if: >-
+      ${{ secrets.E2E_SUPPLIER_EMAIL != ''
+          && secrets.E2E_SUPPLIER_PASSWORD != ''
+          && secrets.DATABASE_URL != ''
+          && secrets.AUTH0_DOMAIN != ''
+          && secrets.AUTH0_CLIENT_ID != ''
+          && secrets.AUTH0_CLIENT_SECRET != ''
+          && secrets.AUTH0_SECRET != '' }}
+
+    env:
+      CI: "true"
+      APP_BASE_URL: http://localhost:3000
+      # Override workflow placeholders with development Neon (never production).
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL }}
+      DIRECT_DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      AUTH0_DOMAIN: ${{ secrets.AUTH0_DOMAIN }}
+      AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
+      AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_CLIENT_SECRET }}
+      AUTH0_SECRET: ${{ secrets.AUTH0_SECRET }}
+      E2E_SUPPLIER_EMAIL: ${{ secrets.E2E_SUPPLIER_EMAIL }}
+      E2E_SUPPLIER_PASSWORD: ${{ secrets.E2E_SUPPLIER_PASSWORD }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium --with-deps
+
+      - name: Build Next.js app
+        run: npm run build
+
+      - name: Run Playwright tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

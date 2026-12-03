@@ -81,6 +81,47 @@ Issuer must match the ID token `iss` (usually `https://{AUTH0_DOMAIN}/`).
 
 Middleware/proxy alone is not authorization. Prefer `src/lib/auth/guards.ts` in Server Components / route handlers. See [authorization.md](authorization.md) for Stage 3B details.
 
+## E2E testing (Playwright + Auth0)
+
+Authenticated browser tests log in through real Auth0 Universal Login and save a Playwright `storageState` under `e2e/.auth/` (gitignored). There is **no** application auth bypass for tests.
+
+### Local
+
+1. Create a dedicated Auth0 user for automation (not a personal production account).
+2. Provision that user as an **ACTIVE** `SUPPLIER` in development Neon (`User` + `ExternalIdentity`) as above.
+3. Add to `.env.local` (never commit):
+
+```env
+E2E_SUPPLIER_EMAIL=supplier-e2e@example.com
+E2E_SUPPLIER_PASSWORD=...
+```
+
+4. Run:
+
+```bash
+npm run test:e2e
+```
+
+Without those vars, only the anonymous home smoke test runs. With them, Playwright also runs `e2e/auth.setup.ts` then `*.authenticated.spec.ts`.
+
+### GitHub Actions secrets
+
+After CI is pushed, add repository secrets (Settings → Secrets and variables → Actions) so the `e2e` job can run:
+
+| Secret | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Development Neon pooled URL (not production) |
+| `AUTH0_DOMAIN` | Same as local Auth0 app |
+| `AUTH0_CLIENT_ID` | Same as local Auth0 app |
+| `AUTH0_CLIENT_SECRET` | Same as local Auth0 app |
+| `AUTH0_SECRET` | Session encryption secret used by the CI build |
+| `E2E_SUPPLIER_EMAIL` | Dedicated supplier test user |
+| `E2E_SUPPLIER_PASSWORD` | That user’s password |
+
+Until those secrets exist, the `e2e` job is skipped; the lint/typecheck/Vitest job still runs.
+
+Keep Auth0 **Allowed Callback / Logout / Web Origins** including `http://localhost:3000` (CI starts the app on that host on the runner).
+
 ## Future company-owned Auth0 tenant
 
 Store `providerIssuer` per mapping so a later company tenant can add a second `ExternalIdentity` row for the same `User.id` without changing business keys.

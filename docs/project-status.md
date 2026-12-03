@@ -20,7 +20,7 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
-- CI + Playwright bootstrap (3 December, local): Added `.github/workflows/ci.yml` (lint, typecheck, Vitest on PR/push; Neon integration suites stay gated). Added Playwright (`e2e/home.smoke.spec.ts` anonymous home CTAs) with `npm run test:e2e` / `test:e2e:ui`. E2e PASS locally; Playwright not in CI yet (needs approved Auth0/Neon secrets). Commit + push CI workflow when ready.
+- CI + Playwright auth path (3 December, local): GitHub Actions failed on `f2e7965` because `npm ci` → `prisma generate` needs `DIRECT_DATABASE_URL` (both custom `CI` and GitHub starter `Node.js CI`). Fix: dummy Prisma URL env in `ci.yml`, delete starter `node.js.yml`. Optional `e2e` job gated on secrets; Auth0 storageState supplier smoke when `E2E_SUPPLIER_*` set. Needs commit/push to clear red X on Actions.
 
 - Staff orders list redesign (3 December, local): `/staff/orders` matches Requirements/Requests pattern (status tabs, whole-row cards, badges, pagination). Same list query; `AWAITING_CONFIRMATION` filter alias preserved. Label unit tests PASS. Deploy Portal.
 
