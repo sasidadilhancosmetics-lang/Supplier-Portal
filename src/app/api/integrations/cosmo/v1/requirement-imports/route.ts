@@ -50,12 +50,11 @@ export async function POST(request: Request) {
       });
     }
     // Messages/stacks can contain credentials, query arguments or inbound data.
+    // Log only allowlisted type/code — never raw error.message.
     const errorType = error instanceof Error && allowedErrorTypes.has(error.name) ? error.name : "UnknownError";
     const code = error != null && typeof error === "object" && "code" in error &&
       typeof error.code === "string" && /^P\d{4}$/.test(error.code) ? error.code : "UNCLASSIFIED";
-    const message =
-      error instanceof Error ? error.message.slice(0, 240) : "Unexpected ingest failure.";
-    console.error("cosmo osf ingest failed", { errorType, code, message });
+    console.error("cosmo osf ingest failed", { errorType, code });
     return NextResponse.json(
       cosmoErrorResponse(
         new CosmoIngestError(

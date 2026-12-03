@@ -86,9 +86,6 @@ export default async function IntegrationsPage() {
           <Link href="/staff/osf" className="inline-flex min-h-11 items-center text-sm underline">
             Open OSF board
           </Link>
-          <Link href="/staff/products" className="inline-flex min-h-11 items-center text-sm underline">
-            View catalogue products
-          </Link>
         </div>
         <DurableCredentialForm />
       </section>

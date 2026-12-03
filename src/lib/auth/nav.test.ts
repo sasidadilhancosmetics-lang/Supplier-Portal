@@ -49,7 +49,6 @@ describe("navItemsForAuth", () => {
       "/staff/osf",
       "/staff/osf-imports",
       "/staff/requirements",
-      "/staff/products",
       "/staff/requests",
       "/staff/orders",
       "/staff/deliveries",
@@ -155,12 +154,11 @@ describe("company sidebar", () => {
     expect(activeCompanyDestination("/admin/settings/integrations/erp", admin)?.href).toBe("/admin/settings/integrations");
     expect(activeCompanyDestination("/staff/orders/allocate", admin)?.href).toBe("/staff/orders");
     expect(activeCompanyDestination("/staff/offers/offer/negotiate", staff)?.href).toBe("/staff/requests");
-    expect(activeCompanyDestination("/staff/products/sku/prices", admin)?.href).toBe("/staff/products");
     expect(activeCompanyDestination("/staff/orders-invalid", admin)).toBeUndefined();
     expect(activeCompanyDestination("/admin/settings/integrations", staff)).toBeUndefined();
   });
 
-  it("exposes Insights only for a product and with the price comparison permission", () => {
+  it("exposes Insights only on the price comparison page when requests are allowed", () => {
     const path = "/staff/products/example/prices";
     const allowed = navItemsForAuth(provisioned("STAFF"), new Set(["SEND_SUPPLIER_REQUEST"]));
     const groups = groupCompanySidebar(allowed, path);
@@ -169,11 +167,11 @@ describe("company sidebar", () => {
     ]);
     expect(activeCompanyDestination(path, groups.flatMap((group) => group.links))?.href).toBe(path);
     expect(groupCompanySidebar(navItemsForAuth(provisioned("ADMIN")), "/staff/products/example")
-      .some((group) => group.label === "Insights")).toBe(true);
+      .some((group) => group.label === "Insights")).toBe(false);
     expect(groupCompanySidebar(allowed, "/staff/products/example").some((group) => group.label === "Insights")).toBe(false);
     expect(groupCompanySidebar(allowed, "/staff/products/new").some((group) => group.label === "Insights")).toBe(false);
     const manageProductsOnly = navItemsForAuth(provisioned("STAFF"), new Set(["MANAGE_PRODUCTS"]));
     expect(groupCompanySidebar(manageProductsOnly, path).some((group) => group.label === "Insights")).toBe(false);
-    expect(manageProductsOnly.some((item) => item.href === "/staff/products")).toBe(false);
+    expect(navItemsForAuth(provisioned("ADMIN")).some((item) => item.href === "/staff/products")).toBe(false);
   });
 });

@@ -20,9 +20,9 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
-- Staff Products nav removed (3 December, local): Staff ordering entry is OSF board only. `/staff/products` and `/staff/products/[id]` redirect Staff to `/staff/osf`; Admin Products remains company catalogue. Price comparison routes unchanged. Nav unit tests updated. Deploy Portal.
+- Products tab removed for Admin and Staff (3 December, local): OSF board is the only company item browse/order entry. `/staff/products`, `/new`, `/[id]`, and legacy `/admin/catalogue` redirect to `/staff/osf`. Price comparison (`/[id]/prices`) and supplier catalogue-brand admin remain. Nav unit tests PASS. Deploy Portal.
 
-- CI + Playwright auth path (3 December, local): Workflow parse + Prisma install fixed; E2E correctly skipped without `RUN_PLAYWRIGHT_E2E`. CI `0fc4a54` failed on ESLint (try/catch JSX + setState-in-effect). Fixed reschedule page, company nav pending clear, OSF bucket/qty dialog patterns. Lint clean on touched files; needs commit/push for green CI.
+- CI + Playwright auth path (3 December, local): Latest CI (`fcfba9d`) passed install/lint/typecheck; failed 3 Cosmo ingest unit tests — route logged raw `error.message` (secrets risk). Removed message from `console.error`; route tests PASS locally. Needs commit/push.
 
 - Staff orders list redesign (3 December, local): `/staff/orders` matches Requirements/Requests pattern (status tabs, whole-row cards, badges, pagination). Same list query; `AWAITING_CONFIRMATION` filter alias preserved. Label unit tests PASS. Deploy Portal.
 

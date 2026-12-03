@@ -51,7 +51,6 @@ export function navItemsForAuth(
       { href: "/staff/osf", label: "OSF board" },
       { href: "/staff/osf-imports", label: "OSF Imports" },
       { href: "/staff/requirements", label: "Requirements" },
-      { href: "/staff/products", label: "Products" },
       { href: "/staff/requests", label: "Requests" },
       { href: "/staff/orders", label: "Orders" },
       { href: "/staff/deliveries", label: "Deliveries" },
@@ -75,7 +74,7 @@ export function navItemsForAuth(
       items.push({ href: "/staff/osf-imports", label: "OSF Imports" });
       items.push({ href: "/staff/requirements", label: "Requirements" });
     }
-    // Staff ordering uses the OSF board; Products remains Admin catalogue only.
+    // Product browse/order is the OSF board only (no separate Products tab).
     if (staffPermissions.has("SEND_SUPPLIER_REQUEST")) {
       items.push({ href: "/staff/requests", label: "Requests" });
     }
@@ -104,7 +103,6 @@ const companySidebarGroups = [
       ["/staff/requests", "Supplier Requests"],
       ["/staff/orders", "Purchase Orders"],
       ["/staff/deliveries"],
-      ["/staff/products"],
     ],
   },
   { label: "Suppliers", routes: [["/admin/suppliers", "Supplier Management"]] },
@@ -116,9 +114,9 @@ const companySidebarGroups = [
 export function groupCompanySidebar(items: readonly NavItem[], pathname = "") {
   const byHref = new Map(items.map((item) => [item.href, item]));
   const product = /^\/staff\/products\/([^/]+)(\/prices)?\/?$/.exec(pathname);
-  // Request access uses the same permission as the per-product price page.
-  const priceComparison: NavItem | null = product && product[1] !== "new" &&
-    byHref.has("/staff/requests") && (product[2] || byHref.has("/staff/products"))
+  // Contextual price comparison only while on that page (Products tab removed).
+  const priceComparison: NavItem | null = product && product[2] && product[1] !== "new" &&
+    byHref.has("/staff/requests")
     ? { href: `/staff/products/${product[1]}/prices`, label: "Product Price Comparison" }
     : null;
 
