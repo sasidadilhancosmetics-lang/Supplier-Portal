@@ -23,9 +23,8 @@ export default async function SupplierCatalogueBrandsPage({ searchParams }: {
       {error === "1" ? <p role="alert">This brand is unavailable.</p> : null}
       {!brands.length ? (
         <p role="status" className="text-sm text-muted-foreground">
-          No catalogue brands are available yet. The company must import the
-          Cosmo catalogue first, then Admin assigns brands on your supplier
-          page. “All brands” for requests does not fill this list.
+          No brands with products are available to request yet. After Admin
+          assigns a brand on your supplier page, items appear under Catalogue.
         </p>
       ) : null}
       <ul className="divide-y rounded-lg border px-4">

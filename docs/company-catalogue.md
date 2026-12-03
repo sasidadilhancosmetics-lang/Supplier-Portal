@@ -13,10 +13,10 @@ The company catalogue is separate from purchasing requirements. A catalogue impo
 ## Admin and supplier access
 
 - There is **no Products tab**. Company items for purchasing are browsed on the [OSF board](osf-portal-board.md) (`/staff/osf`). Standing catalogue data (identity, company prices, photos, optional Admin stock) still ingests from Cosmo and feeds the board / supplier catalogue; `/staff/products` redirects to the OSF board. Admin assigns brands and reviews supplier prices under each supplier’s **Manage catalogue brand access** page.
-- Admin **assigns** catalogue brands from each supplier's **Manage catalogue brand access** page (primary control). Approving a supplier request is secondary; procurement brand selections and All Brands confer no standing catalogue access.
-- On the same supplier catalogue page, Admin reviews **that supplier’s** item prices for granted brands (not company prices).
-- An active supplier can request a brand from **Catalogue → Manage catalogue brands**. Approved grants allow the supplier to view its products and edit their own prices.
-- Supplier catalogue reads product details, approved photos and the requesting supplier's latest price. They exclude company prices and stock. Existing SKU exclusions and supplier price revisions still apply.
+- **Owner decision (3 December 2026):** Admin manages brand access on the supplier profile Brands section. `supportsAllBrands` or selected `SupplierBrand` rows control **both** purchase-request matching and supplier Catalogue item/photo visibility. Approving a supplier catalogue-brand request remains a secondary path (`SupplierCatalogueBrandAccess` APPROVED).
+- Admin reviews **that supplier’s** item prices under **Review supplier prices** (not company prices).
+- An active supplier can still request a brand from **Catalogue → Manage catalogue brands**.
+- Supplier catalogue lists **active company products** for brands the supplier is allowed (All brands / SupplierBrand / APPROVED grant). It does **not** require a prior Cosmo `CompanyCatalogueItem` row. Company prices and Admin stock stay Admin-only. Approved photos and the supplier’s own price revisions apply; SKU exclusions still apply.
 
 ## Continue Cosmo contracts (not Portal provider integrations)
 

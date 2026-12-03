@@ -10,11 +10,13 @@ import { lockSuppliers } from "@/lib/suppliers/locking";
 const id = z.string().min(1).max(128);
 
 function listBrands(companyId: string, supplierId: string) {
+  // Any brand with active products (OSF / Cosmo) or an existing grant can be assigned.
+  // CompanyCatalogueItem is not required — standing Cosmo import may still be empty.
   return prisma.brand.findMany({
     where: {
       companyId,
       OR: [
-        { products: { some: { companyId, isActive: true, companyCatalogueItem: { isNot: null } } } },
+        { products: { some: { companyId, isActive: true } } },
         { catalogueAccess: { some: { companyId, supplierId } } },
       ],
     },
@@ -51,7 +53,11 @@ export async function requestCatalogueBrand(raw: unknown) {
     const [supplier, brand] = await Promise.all([
       tx.supplier.findFirst({ where: { companyId, id: supplierId, status: "ACTIVE" }, select: { id: true } }),
       tx.brand.findFirst({
-        where: { companyId, id: brandId, products: { some: { companyId, isActive: true, companyCatalogueItem: { isNot: null } } } },
+        where: {
+          companyId,
+          id: brandId,
+          products: { some: { companyId, isActive: true } },
+        },
         select: { id: true },
       }),
     ]);

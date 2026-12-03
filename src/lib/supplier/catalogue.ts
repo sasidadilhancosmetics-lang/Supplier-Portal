@@ -31,42 +31,54 @@ async function eligibleProducts(client: Client, scope: Scope, options: {
 }) {
   const { companyId, supplierId } = scope;
   const search = options.search ?? "";
+  // Brand visibility matches Admin supplier Brands: All Brands, SupplierBrand
+  // checkboxes, or an APPROVED catalogue grant (supplier-requested path).
   const rows = await client.$queryRaw<ProductRow[]>`
     WITH eligible AS (
       SELECT p.id AS "productId", p.sku, p.name AS title, b.name AS brand, p."unitOfMeasure" AS uom
-      FROM "CompanyCatalogueItem" item
-      JOIN "Product" p ON p.id = item."productId" AND p."companyId" = item."companyId"
-        AND p.sku = item.sku AND p."isActive"
+      FROM "Product" p
       JOIN "Brand" b ON b.id = p."brandId" AND b."companyId" = p."companyId"
       JOIN "Supplier" s ON s.id = ${supplierId} AND s."companyId" = p."companyId" AND s.status = 'ACTIVE'
-      JOIN "SupplierCatalogueBrandAccess" access ON access."supplierId" = s.id AND access."brandId" = b.id
-        AND access."companyId" = s."companyId" AND access.status = 'APPROVED'
-      WHERE item."companyId" = ${companyId}
+      WHERE p."companyId" = ${companyId}
+        AND p."isActive"
+        AND (
+          s."supportsAllBrands"
+          OR EXISTS (
+            SELECT 1 FROM "SupplierBrand" sb
+            WHERE sb."supplierId" = s.id AND sb."brandId" = b.id
+          )
+          OR EXISTS (
+            SELECT 1 FROM "SupplierCatalogueBrandAccess" access
+            WHERE access."supplierId" = s.id AND access."brandId" = b.id
+              AND access."companyId" = s."companyId" AND access.status = 'APPROVED'
+          )
+        )
         AND NOT EXISTS (
           SELECT 1 FROM "SupplierCatalogueSkuExclusion" x
           WHERE x."companyId" = p."companyId" AND x."supplierId" = s.id AND x."productId" = p.id
         )
         ${options.productId ? Prisma.sql`AND p.id = ${options.productId}` : Prisma.empty}
         ${search ? Prisma.sql`AND (
-          strpos(lower(p.sku), lower(${search})) > 0 OR strpos(lower(p.name), lower(${search})) > 0
+          strpos(lower(coalesce(p.sku, '')), lower(${search})) > 0 OR strpos(lower(p.name), lower(${search})) > 0
           OR strpos(lower(b.name), lower(${search})) > 0
         )` : Prisma.empty}
     ), paged AS (
       SELECT * FROM eligible
-      ORDER BY (lower(sku) = lower(${search})) DESC, lower(title), "productId"
+      ORDER BY (lower(coalesce(sku, '')) = lower(${search})) DESC, lower(title), "productId"
       LIMIT ${PAGE_SIZE + 1} OFFSET ${((options.page ?? 1) - 1) * PAGE_SIZE}
     )
     SELECT e.*, media."imageUrl", media."imageAlt",
            price."unitPrice"::text, price.moq::text, price.revision
     FROM paged e
     LEFT JOIN "ProductCatalogueMedia" media ON media."companyId" = ${companyId} AND media."productId" = e."productId"
-      AND media."mappedSku" = e.sku AND media.status = 'APPROVED'
+      AND media.status = 'APPROVED'
+      AND (e.sku IS NULL OR media."mappedSku" = e.sku)
     LEFT JOIN LATERAL (
       SELECT r."unitPrice", r.moq, r.revision FROM "SupplierCataloguePriceRevision" r
       WHERE r."companyId" = ${companyId} AND r."supplierId" = ${supplierId} AND r."productId" = e."productId"
       ORDER BY r.revision DESC LIMIT 1
     ) price ON true
-    ORDER BY (lower(e.sku) = lower(${search})) DESC NULLS LAST, lower(e.title), e."productId"
+    ORDER BY (lower(coalesce(e.sku, '')) = lower(${search})) DESC NULLS LAST, lower(e.title), e."productId"
   `;
   return { products: rows.slice(0, PAGE_SIZE), hasMore: rows.length > PAGE_SIZE };
 }

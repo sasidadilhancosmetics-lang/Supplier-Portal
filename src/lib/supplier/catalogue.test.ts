@@ -39,13 +39,18 @@ describe("catalogue visibility and price revisions", () => {
     const strings = db.$queryRaw.mock.calls[0][0] as TemplateStringsArray;
     const sql = strings.join("?");
     for (const clause of [
-      '"CompanyCatalogueItem"', "p.sku = item.sku", 'p."isActive"',
-      'b."companyId" = p."companyId"', '"SupplierCatalogueBrandAccess"', "access.status = 'APPROVED'",
-      '"SupplierCatalogueSkuExclusion"', 'r."supplierId" = ?',
+      '"Product"', 'p."isActive"',
+      'b."companyId" = p."companyId"',
+      's."supportsAllBrands"',
+      '"SupplierBrand"',
+      '"SupplierCatalogueBrandAccess"',
+      "access.status = 'APPROVED'",
+      '"SupplierCatalogueSkuExclusion"',
+      'r."supplierId" = ?',
     ]) expect(sql).toContain(clause);
+    expect(sql).not.toContain('"CompanyCatalogueItem"');
     expect(db.$queryRaw.mock.calls[0]).toContain("company");
     expect(db.$queryRaw.mock.calls[0]).toContain("supplier");
-    expect(sql).not.toContain("supportsAllBrands");
     expect(sql).not.toContain("companyPrices");
     expect(sql).not.toContain("stockOnHand");
     expect(sql).not.toContain("stockObservedAt");

@@ -178,6 +178,10 @@ Prisma migrate diff ignores these. Do **not** drop them in future migrations. As
 | `OsfImportDistribution_failed_fields_chk` | OsfImportDistribution |
 | `IntegrationCredential_revoked_inactive_chk` | IntegrationCredential |
 
+## Supplier brand access unifies requests + catalogue (3 December 2026)
+
+Admin supplier profile Brands (`supportsAllBrands` / `SupplierBrand`) control both OSF request matching and supplier Catalogue visibility (items + photos). Separate catalogue-only brand assignment is no longer required for that visibility. Price review stays on the supplier catalogue prices page. See [company-catalogue.md](company-catalogue.md).
+
 ## Supplier product offers MVP (3 December 2026)
 
 - Accept creates a Purchase Order `SENT` immediately (no Interested → reconfirm loop in MVP). See [product-offers.md](product-offers.md).

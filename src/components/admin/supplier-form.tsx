@@ -190,21 +190,18 @@ export function SupplierForm({
             className="mt-1 size-4"
           />
           <span>
-            Receive requests for all brands
+            All brands (requests + catalogue)
             <span className="mt-0.5 block text-muted-foreground">
-              This only affects purchase-request matching (OSF / distribute). It
-              does not open the supplier Catalogue.
+              Supplier can receive purchase requests for every brand and see all
+              brand items and photos in Catalogue.
             </span>
           </span>
         </label>
 
         <p className="text-sm text-muted-foreground">
-          Brands below are for request matching when All Brands is off. To show
-          catalogue items and photos, use{" "}
-          <span className="font-medium text-foreground">
-            Assign brands and review supplier prices
-          </span>{" "}
-          on this supplier (catalogue brand access).
+          When All brands is off, select brands below. Those brands control both
+          request matching and Catalogue items/photos. Use Assign brands and
+          review supplier prices only to review this supplier’s entered prices.
         </p>
 
         {brands.length === 0 ? (

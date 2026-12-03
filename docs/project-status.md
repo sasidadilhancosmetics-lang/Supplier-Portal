@@ -20,6 +20,10 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- Unified supplier Brands (3 December, local): Admin profile All brands / brand checkboxes drive both request matching and Catalogue item+photo visibility (`supportsAllBrands` / `SupplierBrand`, plus existing APPROVED catalogue grants). Form copy updated. Catalogue unit tests PASS. Deploy Portal.
+
+- Supplier catalogue brands without Cosmo standing import (3 December, local): Admin assign list + supplier catalogue use active company products under APPROVED catalogue brand grants (no `CompanyCatalogueItem` required). Neon check: 0 catalogue items, 195 brands, 1927 approved photos. “All brands” for requests still separate. Catalogue unit tests PASS. Deploy Portal.
+
 - Supplier product offers MVP (3 December, local): Supplier **Send offer** (`/supplier/offers`) submits catalogue or new-item+photo lines (Immediate|date). Staff **Supplier Offers** inbox Accept → PO `SENT` / Reject; Price replies tab kept. Domain authz + label tests PASS; `tsc` PASS. Prepared migration `20261203120000_product_offer_delivery_media` **not applied** (needs Neon development approval). Deploy Portal after migration approval.
 
 - Company Requests + Supplier Offers nav (3 December, local): Sidebar **Requirements** / **Supplier Requests** replaced by **Company Requests** (`/staff/requests`, Respond tab for replies) and **Supplier Offers** (`/staff/offers` price review list). Requirement draft routes remain at `/staff/requirements` without primary nav. Nav unit tests updated. Deploy Portal.

@@ -131,14 +131,14 @@ export default async function SupplierDetailPage({ params, searchParams }: PageP
       />
 
       <section id="catalogue" className="space-y-3">
-        <h2 className="text-lg font-medium">Supplier catalogue</h2>
+        <h2 className="text-lg font-medium">Supplier catalogue prices</h2>
         <p className="text-sm text-muted-foreground">
-          Catalogue items and photos appear for the supplier only after you
-          assign catalogue brands here. “Receive requests for all brands” on the
-          profile does not grant catalogue access.
+          Brand access for requests and Catalogue items is set in the Brands
+          section above (All brands or selected brands). Open this page to review
+          prices the supplier entered.
         </p>
         <Link className="inline-flex min-h-11 items-center underline" href={`/admin/suppliers/${encodeURIComponent(supplier.id)}/catalogue-brands`}>
-          Assign brands and review supplier prices
+          Review supplier prices
         </Link>
         <CataloguePhotoBatchControl />
         <Form action={`/admin/suppliers/${encodeURIComponent(supplier.id)}#catalogue`} className="flex flex-wrap items-end gap-2">

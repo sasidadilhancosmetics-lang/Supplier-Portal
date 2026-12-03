@@ -27,27 +27,21 @@ export default async function AdminCatalogueBrandsPage({ params, searchParams }:
         <Link href={`/admin/suppliers/${encodeURIComponent(id)}`} className="inline-flex min-h-11 items-center underline">
           Back to supplier
         </Link>
-        <h1 className="text-2xl font-semibold">{supplier.name} · Catalogue brands</h1>
+        <h1 className="text-2xl font-semibold">{supplier.name} · Catalogue prices</h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Assign brands so this supplier can see items with photos and enter their own prices.
-          Company prices stay Admin-only.
+          Brand access for requests and Catalogue is set on the supplier profile
+          (All brands or selected brands). Use this page to approve supplier brand
+          requests and review prices they entered. Company prices stay Admin-only.
         </p>
         {error === "1" ? <p role="alert">This brand could not be updated.</p> : null}
         {!brands.length ? (
           <div role="status" className="space-y-2 rounded-xl border border-dashed px-4 py-6 text-sm">
-            <p className="font-medium">No catalogue brands are available yet</p>
+            <p className="font-medium">No brands with products yet</p>
             <p className="text-muted-foreground">
-              This list only shows brands that already have items in the standing
-              Cosmo company catalogue. OSF board brands alone are not enough.
-              Import or sync the Cosmo catalogue first (Admin → Integrations),
-              then return here to Assign brands.
+              Brands appear here once the company has active products (from Cosmo
+              OSF / catalogue). After that, use Assign so this supplier can see
+              those brand items and photos.
             </p>
-            <Link
-              href="/admin/settings/integrations"
-              className="inline-flex min-h-11 items-center underline"
-            >
-              Open Integrations
-            </Link>
           </div>
         ) : null}
         <ul className="divide-y rounded-lg border px-4">
