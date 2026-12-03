@@ -326,6 +326,8 @@ export async function getSupplierDashboard() {
     responded,
     ordersAwaitingConfirm,
     confirmedOrders,
+    waitingOffers,
+    acceptedOffers,
     scheduledUpcoming,
     recentOrderList,
     unreadNotifications,
@@ -352,6 +354,12 @@ export async function getSupplierDashboard() {
         supplierId,
         status: { in: ["CONFIRMED", "PARTIALLY_DELIVERED"] },
       },
+    }),
+    prisma.productOffer.count({
+      where: { companyId, supplierId, status: "SUBMITTED" },
+    }),
+    prisma.productOffer.count({
+      where: { companyId, supplierId, status: "CONVERTED_TO_ORDER" },
     }),
     prisma.delivery.findMany({
       where: {
@@ -386,23 +394,66 @@ export async function getSupplierDashboard() {
     unreadNotifications,
   });
 
+  const workflowCards = [
+    {
+      id: "company-requests",
+      step: 1,
+      title: "Requests from company",
+      description: "Reply with qty, price, and delivery date.",
+      href: "/supplier/requests?status=ACTION_REQUIRED",
+      count: openRequests,
+      emphasize: openRequests > 0,
+    },
+    {
+      id: "send-new-item",
+      step: 2,
+      title: "Send new item",
+      description: "Offer catalogue or new items to the company.",
+      href: "/supplier/offers/new",
+      emphasize: openRequests === 0,
+    },
+    {
+      id: "accepted-offers",
+      step: 3,
+      title: "Accepted offers",
+      description: "Company approved your offers — open the order next.",
+      href: "/supplier/offers?status=CONVERTED_TO_ORDER",
+      count: acceptedOffers,
+      emphasize: acceptedOffers > 0 && openRequests === 0,
+    },
+    {
+      id: "confirm-orders",
+      step: 4,
+      title: "Confirm orders",
+      description: "Confirm purchase orders, then schedule delivery.",
+      href: "/supplier/orders",
+      count: ordersAwaitingConfirm,
+      emphasize: ordersAwaitingConfirm > 0 && openRequests === 0,
+    },
+  ] as const;
+
   const quickActions: DashboardQuickAction[] = [
     {
       id: "requests",
-      label: "Availability requests",
-      href: "/supplier/requests",
+      label: "Company requests",
+      href: "/supplier/requests?status=ACTION_REQUIRED",
       primary: true,
+    },
+    {
+      id: "send-offer",
+      label: "Send new item",
+      href: "/supplier/offers/new",
+    },
+    {
+      id: "accepted",
+      label: "Accepted offers",
+      href: "/supplier/offers?status=CONVERTED_TO_ORDER",
     },
     { id: "orders", label: "Orders", href: "/supplier/orders" },
     {
-      id: "deliveries",
-      label: "Deliveries",
-      href: "/supplier/deliveries",
-    },
-    {
-      id: "notifications",
-      label: "Notifications",
-      href: "/supplier/notifications",
+      id: "catalogue",
+      label: "Catalogue",
+      href: "/supplier/catalogue",
     },
   ];
 
@@ -436,6 +487,11 @@ export async function getSupplierDashboard() {
   return {
     alerts,
     stats,
+    workflowCards,
+    offerCounts: {
+      waiting: waitingOffers,
+      accepted: acceptedOffers,
+    },
     quickActions,
     upcomingDeliveries,
     recentOrders: recentOrderRows,

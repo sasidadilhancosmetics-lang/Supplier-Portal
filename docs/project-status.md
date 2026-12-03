@@ -20,6 +20,8 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- Supplier mobile workflow cards (3 December, local): Dashboard leads with step cards — company requests, send new item, accepted offers, confirm orders — counts + one Open CTA each. Catalogue header no longer duplicates Send offer. Deploy Portal.
+
 - Unified supplier Brands (3 December, local): Admin profile All brands / brand checkboxes drive both request matching and Catalogue item+photo visibility (`supportsAllBrands` / `SupplierBrand`, plus existing APPROVED catalogue grants). Form copy updated. Catalogue unit tests PASS. Deploy Portal.
 
 - Supplier catalogue brands without Cosmo standing import (3 December, local): Admin assign list + supplier catalogue use active company products under APPROVED catalogue brand grants (no `CompanyCatalogueItem` required). Neon check: 0 catalogue items, 195 brands, 1927 approved photos. “All brands” for requests still separate. Catalogue unit tests PASS. Deploy Portal.

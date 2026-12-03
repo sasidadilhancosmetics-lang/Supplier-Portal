@@ -33,29 +33,17 @@ export default async function CataloguePage({ searchParams }: {
             stay hidden.
           </p>
         </div>
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
-          <Link
-            href="/supplier/offers/new"
-            className={cn(
-              buttonVariants({
-                className: "min-h-11 w-full justify-center sm:w-auto",
-              }),
-            )}
-          >
-            Send offer
-          </Link>
-          <Link
-            href="/supplier/catalogue/brands"
-            className={cn(
-              buttonVariants({
-                variant: "outline",
-                className: "min-h-11 w-full justify-center sm:w-auto",
-              }),
-            )}
-          >
-            Request brands
-          </Link>
-        </div>
+        <Link
+          href="/supplier/catalogue/brands"
+          className={cn(
+            buttonVariants({
+              variant: "outline",
+              className: "min-h-11 w-full justify-center sm:w-auto",
+            }),
+          )}
+        >
+          Request brands
+        </Link>
       </div>
 
       <CatalogueSearch search={search} page={page} />

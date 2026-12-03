@@ -3,12 +3,12 @@ import type { Metadata } from "next";
 
 import {
   DashboardHeader,
-  DashboardQuickActions,
   DashboardRecentList,
   DashboardSection,
   DashboardStats,
 } from "@/components/dashboard/dashboard-sections";
 import { ActionRequiredPanel } from "@/components/supplier/action-required-panel";
+import { SupplierWorkflowCards } from "@/components/supplier/workflow-cards";
 import { getSupplierDashboard } from "@/lib/dashboards/queries";
 import { getPortalArea } from "@/lib/portal-areas";
 
@@ -32,11 +32,13 @@ export default async function SupplierHomePage() {
     <div className="flex flex-col gap-6 sm:gap-8">
       <DashboardHeader
         title="Dashboard"
-        description="See what needs a reply, then plan deliveries when you are ready."
+        description="Follow the cards in order. Reply to company requests, send new items, then finish accepted orders."
       />
 
+      <SupplierWorkflowCards cards={[...data.workflowCards]} />
+
       {attentionCount > 0 ? (
-        <DashboardSection title="Needs Your Attention">
+        <DashboardSection title="Needs your attention">
           <ActionRequiredPanel
             pendingCounters={data.actionRequired.pendingCounters}
             pendingAvailability={data.actionRequired.pendingAvailability}
@@ -47,19 +49,20 @@ export default async function SupplierHomePage() {
         </DashboardSection>
       ) : (
         <div
-          className="rounded-lg border border-border px-4 py-5"
+          className="rounded-xl border border-border px-4 py-5"
           role="status"
         >
-          <p className="font-medium">You&apos;re all caught up!</p>
+          <p className="font-medium">You&apos;re all caught up</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Nothing needs your attention right now.
+            Nothing urgent right now. Use the cards above when you need the next
+            step.
           </p>
         </div>
       )}
 
       {hasUpcoming ? (
         <DashboardRecentList
-          title="Upcoming Deliveries"
+          title="Upcoming deliveries"
           empty="No upcoming planned deliveries."
           rows={data.upcomingDeliveries}
           viewAllHref="/supplier/deliveries"
@@ -68,7 +71,7 @@ export default async function SupplierHomePage() {
 
       {hasRecentOrders ? (
         <DashboardRecentList
-          title="Recent Orders"
+          title="Recent orders"
           empty="No purchase orders yet."
           rows={data.recentOrders}
           viewAllHref="/supplier/orders"
@@ -80,10 +83,6 @@ export default async function SupplierHomePage() {
           <DashboardStats stats={summaryStats} density="compact" />
         </DashboardSection>
       ) : null}
-
-      <DashboardSection title="Shortcuts">
-        <DashboardQuickActions actions={data.quickActions} />
-      </DashboardSection>
     </div>
   );
 }
