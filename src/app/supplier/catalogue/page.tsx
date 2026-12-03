@@ -4,7 +4,9 @@ import Link from "next/link";
 
 import { CatalogueCard } from "@/components/supplier/catalogue-card";
 import { CatalogueSearch } from "@/components/supplier/catalogue-search";
+import { buttonVariants } from "@/components/ui/button";
 import { listSupplierCatalogue } from "@/lib/supplier/catalogue";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Catalogue" };
 export const instant = false;
@@ -18,41 +20,118 @@ export default async function CataloguePage({ searchParams }: {
   const page = Number.isInteger(number) ? Math.min(1000, Math.max(1, number)) : 1;
   const { products, hasMore } = await loadProtectedPage(() => listSupplierCatalogue(search, page));
   const pageHref = (value: number) => `/supplier/catalogue?${new URLSearchParams({ q: search, page: String(value) })}`;
+
   return (
-    <div className="min-w-0 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold sm:text-3xl">Catalogue</h1>
-        <div className="flex flex-wrap gap-3">
-          <Link href="/supplier/offers/new" className="inline-flex min-h-11 items-center underline">
+    <div className="min-w-0 space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            Catalogue
+          </h1>
+          <p className="max-w-xl text-sm text-muted-foreground">
+            Your brand items and photos. Set your prices here — company prices
+            stay hidden.
+          </p>
+        </div>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+          <Link
+            href="/supplier/offers/new"
+            className={cn(
+              buttonVariants({
+                className: "min-h-11 w-full justify-center sm:w-auto",
+              }),
+            )}
+          >
             Send offer
           </Link>
-          <Link href="/supplier/catalogue/brands" className="inline-flex min-h-11 items-center underline">
-            Manage catalogue brands
+          <Link
+            href="/supplier/catalogue/brands"
+            className={cn(
+              buttonVariants({
+                variant: "outline",
+                className: "min-h-11 w-full justify-center sm:w-auto",
+              }),
+            )}
+          >
+            Request brands
           </Link>
         </div>
       </div>
-      <p className="text-sm text-muted-foreground">
-        Photos and your prices only — company prices stay hidden. Open an item to set your price.
-      </p>
+
       <CatalogueSearch search={search} page={page} />
+
       {!products.length ? (
-        <div className="space-y-2" role="status">
-          <p>
-            {search
-              ? "No products match your search."
-              : "No items yet. Ask Admin to turn on All brands or select brands on your supplier profile. Those brands control both requests and Catalogue."}
+        <div
+          role="status"
+          className="rounded-xl border border-dashed bg-card px-6 py-12 text-center"
+        >
+          <p className="text-base font-medium">
+            {search ? "No products match your search" : "No catalogue items yet"}
           </p>
+          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+            {search
+              ? "Try another SKU, product, or brand name."
+              : "Ask your company Admin to turn on All brands or select brands on your supplier profile. Then items and photos appear here."}
+          </p>
+          {!search ? (
+            <Link
+              href="/supplier/catalogue/brands"
+              className={cn(
+                buttonVariants({
+                  variant: "outline",
+                  className: "mt-6 min-h-11 justify-center",
+                }),
+              )}
+            >
+              Request brands
+            </Link>
+          ) : null}
         </div>
       ) : null}
+
       {products.length ? (
         <div className="grid min-w-0 gap-3 md:grid-cols-2">
-          {products.map((product) => <CatalogueCard key={product.productId} product={product} />)}
+          {products.map((product) => (
+            <CatalogueCard key={product.productId} product={product} />
+          ))}
         </div>
       ) : null}
+
       {page > 1 || hasMore ? (
-        <nav aria-label="Catalogue pages" className="flex gap-4">
-          {page > 1 ? <Link className="inline-flex min-h-11 items-center underline" href={pageHref(page - 1)} prefetch={false}>Previous</Link> : null}
-          {hasMore && page < 1000 ? <Link className="inline-flex min-h-11 items-center underline" href={pageHref(page + 1)} prefetch={false}>Next</Link> : null}
+        <nav
+          aria-label="Catalogue pages"
+          className="flex flex-wrap items-center justify-between gap-3"
+        >
+          {page > 1 ? (
+            <Link
+              href={pageHref(page - 1)}
+              prefetch={false}
+              className={cn(
+                buttonVariants({
+                  variant: "outline",
+                  className: "min-h-11",
+                }),
+              )}
+            >
+              Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          {hasMore && page < 1000 ? (
+            <Link
+              href={pageHref(page + 1)}
+              prefetch={false}
+              className={cn(
+                buttonVariants({
+                  variant: "outline",
+                  className: "min-h-11",
+                }),
+              )}
+            >
+              Next
+            </Link>
+          ) : null}
         </nav>
       ) : null}
     </div>
