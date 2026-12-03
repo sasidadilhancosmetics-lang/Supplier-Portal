@@ -479,6 +479,7 @@ model Brand {
   osfImportLines   OsfImportLine[]
   osfWorkingItems  OsfWorkingItem[]
   catalogueAccess SupplierCatalogueBrandAccess[]
+  productOfferItems ProductOfferItem[]
 
   @@unique([companyId, name])
   @@unique([id, companyId])
@@ -1456,6 +1457,8 @@ model ProductOfferItem {
   quantityOffered   Decimal? @db.Decimal(18, 4)
   unitPrice         Decimal? @db.Decimal(18, 2)
   currencyCode      String?
+  /// When true, UI shows Immediate; availableDate must be null.
+  deliveryImmediate Boolean  @default(false)
   availableDate     DateTime?
   notes             String?
   createdAt         DateTime @default(now())
@@ -1463,14 +1466,37 @@ model ProductOfferItem {
 
   productOffer ProductOffer @relation(fields: [productOfferId, supplierId, companyId], references: [id, supplierId, companyId], onDelete: Restrict)
   product      Product?     @relation(fields: [productId], references: [id], onDelete: Restrict)
+  proposedBrand Brand?      @relation(fields: [proposedBrandId], references: [id], onDelete: Restrict)
+  media        ProductOfferMedia?
 
   orderItems OrderItem[]
 
   @@unique([id, supplierId])
+  @@unique([id, supplierId, companyId])
   @@index([productOfferId])
   @@index([supplierId])
   @@index([companyId])
   @@index([productId])
+  @@index([proposedBrandId])
+}
+
+/// Private JPEG (or similar) for new-item offer lines. Served only via authenticated route.
+model ProductOfferMedia {
+  id                 String   @id @default(cuid())
+  productOfferItemId String   @unique
+  companyId          String
+  supplierId         String
+  contentType        String
+  bytes              Bytes
+  byteSize           Int
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  item ProductOfferItem @relation(fields: [productOfferItemId, supplierId, companyId], references: [id, supplierId, companyId], onDelete: Restrict)
+
+  @@unique([productOfferItemId, supplierId, companyId])
+  @@index([companyId])
+  @@index([supplierId])
 }
 
 // ---------------------------------------------------------------------------

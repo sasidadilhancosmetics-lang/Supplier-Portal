@@ -48,12 +48,18 @@ describe("navItemsForAuth", () => {
       "/admin/settings/integrations",
       "/staff/osf",
       "/staff/osf-imports",
-      "/staff/requirements",
       "/staff/requests",
+      "/staff/offers",
       "/staff/orders",
       "/staff/deliveries",
       "/staff/notifications",
     ]);
+    expect(items.find((i) => i.href === "/staff/requests")?.label).toBe(
+      "Company Requests",
+    );
+    expect(items.find((i) => i.href === "/staff/offers")?.label).toBe(
+      "Supplier Offers",
+    );
   });
 
   it("filters STAFF nav by permissions", () => {
@@ -70,12 +76,13 @@ describe("navItemsForAuth", () => {
     ]);
     const items = navItemsForAuth(provisioned("STAFF"), granted);
     // Staff Products list removed — OSF board is the ordering entry; MANAGE_PRODUCTS alone adds no nav item.
+    // Requirements drafts stay at /staff/requirements but are out of primary nav.
     expect(items.map((i) => i.href)).toEqual([
       "/staff",
       "/staff/osf",
       "/staff/osf-imports",
-      "/staff/requirements",
       "/staff/requests",
+      "/staff/offers",
       "/staff/deliveries",
       "/staff/notifications",
     ]);
@@ -86,6 +93,7 @@ describe("navItemsForAuth", () => {
       [
         "/supplier",
         "/supplier/requests",
+        "/supplier/offers",
         "/supplier/catalogue",
         "/supplier/orders",
         "/supplier/deliveries",
@@ -136,6 +144,13 @@ describe("company sidebar", () => {
       items.filter((item) => item.href !== "/staff/notifications").map((item) => item.href).sort(),
     );
     expect(links.find((link) => link.href === "/staff/orders")?.label).toBe("Purchase Orders");
+    expect(links.find((link) => link.href === "/staff/requests")?.label).toBe(
+      "Company Requests",
+    );
+    expect(links.find((link) => link.href === "/staff/offers")?.label).toBe(
+      "Supplier Offers",
+    );
+    expect(links.some((link) => link.href === "/staff/requirements")).toBe(false);
   });
 
   it("omits empty groups and keeps Admin pages out of limited Staff navigation", () => {
@@ -153,7 +168,8 @@ describe("company sidebar", () => {
     const staff = navItemsForAuth(provisioned("STAFF"), new Set(["SEND_SUPPLIER_REQUEST"]));
     expect(activeCompanyDestination("/admin/settings/integrations/erp", admin)?.href).toBe("/admin/settings/integrations");
     expect(activeCompanyDestination("/staff/orders/allocate", admin)?.href).toBe("/staff/orders");
-    expect(activeCompanyDestination("/staff/offers/offer/negotiate", staff)?.href).toBe("/staff/requests");
+    expect(activeCompanyDestination("/staff/offers/offer/negotiate", staff)?.href).toBe("/staff/offers");
+    expect(activeCompanyDestination("/staff/offers", staff)?.href).toBe("/staff/offers");
     expect(activeCompanyDestination("/staff/orders-invalid", admin)).toBeUndefined();
     expect(activeCompanyDestination("/admin/settings/integrations", staff)).toBeUndefined();
   });

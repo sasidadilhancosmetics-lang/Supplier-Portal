@@ -29,8 +29,12 @@ export type PriceActionItem = {
  * Fully covered plans / fully allocated / expired-reserve confirmed offers
  * are not ordinary allocation work (above-plan stays on the allocate page).
  */
-export async function loadCompanyPriceActionItems(companyId: string) {
+export async function loadCompanyPriceActionItems(
+  companyId: string,
+  options?: { limit?: number },
+) {
   const now = new Date();
+  const limit = options?.limit ?? 8;
 
   const offers = await prisma.availabilityOffer.findMany({
     where: {
@@ -43,7 +47,7 @@ export async function loadCompanyPriceActionItems(companyId: string) {
       },
     },
     orderBy: { updatedAt: "desc" },
-    take: 40,
+    take: Math.max(limit * 2, 40),
     select: {
       id: true,
       status: true,
@@ -156,8 +160,8 @@ export async function loadCompanyPriceActionItems(companyId: string) {
   }
 
   return {
-    confirmedForReview: confirmed.slice(0, 8),
-    revisedAwaitingDecision: revised.slice(0, 8),
+    confirmedForReview: confirmed.slice(0, limit),
+    revisedAwaitingDecision: revised.slice(0, limit),
     counts: {
       confirmedForReview: confirmed.length,
       revisedAwaitingDecision: revised.length,

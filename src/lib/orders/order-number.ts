@@ -29,6 +29,8 @@ export async function createPurchaseOrderWithUniqueNumber(
     status: "SENT";
     currencyCode?: string | null;
     requiresScheduleApproval?: boolean;
+    productOfferId?: string | null;
+    originalExpectedDeliveryAt?: Date | null;
   },
   attempts = 5,
 ): Promise<{ id: string; orderNumber: string }> {
@@ -45,6 +47,8 @@ export async function createPurchaseOrderWithUniqueNumber(
           orderNumber,
           currencyCode: data.currencyCode ?? null,
           requiresScheduleApproval: data.requiresScheduleApproval,
+          productOfferId: data.productOfferId ?? null,
+          originalExpectedDeliveryAt: data.originalExpectedDeliveryAt ?? null,
           version: 1,
         },
         select: { id: true, orderNumber: true },

@@ -11,6 +11,7 @@ export type AuditEntityType =
   | "Brand"
   | "PurchaseOrder"
   | "SupplierRequest"
+  | "ProductOffer"
   | "OsfImport"
   | "Delivery"
   | "Grn"

@@ -178,6 +178,13 @@ Prisma migrate diff ignores these. Do **not** drop them in future migrations. As
 | `OsfImportDistribution_failed_fields_chk` | OsfImportDistribution |
 | `IntegrationCredential_revoked_inactive_chk` | IntegrationCredential |
 
+## Supplier product offers MVP (3 December 2026)
+
+- Accept creates a Purchase Order `SENT` immediately (no Interested → reconfirm loop in MVP). See [product-offers.md](product-offers.md).
+- Delivery display is **Immediate** or a calendar date (`deliveryImmediate` vs `availableDate`).
+- New photo items are **one-time buys**: Accept may create a `PROVISIONAL` Product for the PO line only; no catalogue brand auto-grant and no ERP master invent.
+- Requirements.md “Interested / reconfirm” wording is superseded for this MVP by Accept → PO.
+
 ## Open
 
 - Final staff permission catalog (`StaffPermissionCode` is provisional)

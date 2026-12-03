@@ -11,8 +11,8 @@ import { staffSupplierRequestNextAction } from "@/lib/requests/status-labels"
 import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = {
-  title: "Supplier requests",
-  description: "Company review of sent supplier requests and availability.",
+  title: "Company Requests",
+  description: "Requests your company sent to suppliers, and their responses.",
 }
 
 export const instant = false
@@ -71,7 +71,7 @@ async function RequestList({
     { value: "", label: "All" },
     { value: "NEW", label: "Waiting" },
     { value: "PARTIALLY_RESPONDED", label: "Partly responded" },
-    { value: "RESPONDED", label: "Responded" },
+    { value: "RESPONDED", label: "Respond" },
     { value: "CLOSED", label: "Closed" },
     { value: "CANCELLED", label: "Cancelled" },
   ] as const
@@ -119,18 +119,18 @@ async function RequestList({
           role="status"
           className="rounded-xl border border-dashed bg-card px-6 py-12 text-center"
         >
-          <p className="text-base font-medium">No supplier requests here</p>
+          <p className="text-base font-medium">No company requests here</p>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            Confirm a requirement, then distribute to suppliers. Responses show
-            up here so you can allocate orders from active reserves.
+            Send requests from the OSF board bucket. Supplier replies show on the
+            Respond tab so you can review availability and allocate orders.
           </p>
           <Link
-            href="/staff/requirements"
+            href="/staff/osf"
             className={cn(
               buttonVariants({ className: "mt-6 min-h-11 justify-center" }),
             )}
           >
-            Go to requirements
+            Go to OSF board
           </Link>
         </div>
       ) : (
@@ -238,11 +238,11 @@ export default function StaffRequestsPage({ searchParams }: PageProps) {
           />
           <div className="relative max-w-2xl space-y-3">
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-              Supplier requests
+              Company Requests
             </h1>
             <p className="text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
-              Track replies and open a request to allocate from lines with an
-              active reserve.
+              Requests you sent to suppliers. Use Respond to filter replies, then
+              open a request to allocate from lines with an active reserve.
             </p>
           </div>
         </div>

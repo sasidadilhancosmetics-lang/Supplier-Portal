@@ -22,8 +22,18 @@ export default async function CataloguePage({ searchParams }: {
     <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold sm:text-3xl">Catalogue</h1>
-        <Link href="/supplier/catalogue/brands" className="inline-flex min-h-11 items-center underline">Manage catalogue brands</Link>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/supplier/offers/new" className="inline-flex min-h-11 items-center underline">
+            Send offer
+          </Link>
+          <Link href="/supplier/catalogue/brands" className="inline-flex min-h-11 items-center underline">
+            Manage catalogue brands
+          </Link>
+        </div>
       </div>
+      <p className="text-sm text-muted-foreground">
+        Photos and your prices only — company prices stay hidden. Open an item to set your price.
+      </p>
       <CatalogueSearch search={search} page={page} />
       {!products.length ? (
         <div className="space-y-2" role="status">

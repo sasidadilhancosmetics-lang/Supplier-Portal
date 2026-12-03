@@ -39,8 +39,9 @@ Distribution modes: `ALL_MATCHING` or `SELECTED` (subset of eligible).
 | --- | --- |
 | `/staff/requirements/[id]/distribute` | Preview matching suppliers and send |
 | `/staff/osf-imports/[importId]/distribute` | Phase F1 guided multi-brand availability distribution |
-| `/staff/requests` | Company list of sent requests |
+| `/staff/requests` | **Company Requests** — company list of requests sent to suppliers (Respond tab = `RESPONDED`) |
 | `/staff/requests/[id]` | Read-only availability review |
+| `/staff/offers` | **Supplier Offers** — confirmed / revised prices awaiting company review |
 | `/supplier/requests` | Supplier inbox |
 | `/supplier/requests/[id]` | Draft/submit availability |
 

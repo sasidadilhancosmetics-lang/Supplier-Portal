@@ -233,9 +233,13 @@ Cannot cancel into qty still held by `SUBMITTED` deliveries. Same transaction mu
 ### Convert offer → order
 
 1. Existing line: use `productId` (provisional or ERP-linked).
-2. New product line: create `Product` with `masterStatus = PROVISIONAL`, name/sku/brand from proposed fields; leave `erpItemId` null.
+2. New product line: create `Product` with `masterStatus = PROVISIONAL`, name/sku/brand from proposed fields; leave `erpItemId` null. Does **not** grant catalogue brand access.
 3. `PurchaseOrder.productOfferId` + each `OrderItem.productOfferItemId` + `productId` for traceability.
-4. Later ERP sync (Phase 2 or a dedicated job) may set `erpItemId` and `ERP_LINKED` — out of Stage 2A runtime scope.
+4. Delivery on lines: `deliveryImmediate` (UI **Immediate**) or `availableDate` (calendar date). Snapshotted onto order lines / PO `originalExpectedDeliveryAt` when dated.
+5. New-item photos: private `ProductOfferMedia` bytes; authenticated media route only.
+6. Later ERP sync (Phase 2 or a dedicated job) may set `erpItemId` and `ERP_LINKED` — out of Stage 2A runtime scope.
+
+MVP Accept path: company Accept converts `SUBMITTED` → `CONVERTED_TO_ORDER` and creates PO `SENT` in one step (see [product-offers.md](product-offers.md)).
 
 ---
 

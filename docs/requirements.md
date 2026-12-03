@@ -74,12 +74,11 @@ Phase 1 stack: Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, PostgreS
 ### Supplier product offers
 
 - Offers are in Phase 1.
-- A supplier can offer existing or new products.
+- A supplier can offer existing catalogue products or new one-time items (title + photo).
 - Entry is multi-item and mobile-friendly.
-- Staff mark Interested or Not Interested.
-- The supplier reconfirms.
-- An offer can become an order.
-- An offer is valid for seven days.
+- **MVP (3 December 2026):** company Accept creates a Purchase Order `SENT`; Reject closes the offer. The older Interested → supplier reconfirm → convert loop is deferred. See [product-offers.md](product-offers.md) and [decisions.md](decisions.md).
+- Delivery is Immediate or a calendar date.
+- An offer is valid for seven days (7×24h UTC) after submit.
 
 ### Dashboards and reporting
 

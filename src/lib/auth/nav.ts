@@ -35,6 +35,7 @@ export function navItemsForAuth(
     return [
       { href: "/supplier", label: "Dashboard" },
       { href: "/supplier/requests", label: "Requests" },
+      { href: "/supplier/offers", label: "Send offer" },
       { href: "/supplier/catalogue", label: "Catalogue" },
       { href: "/supplier/orders", label: "Orders" },
       { href: "/supplier/deliveries", label: "Deliveries" },
@@ -50,8 +51,8 @@ export function navItemsForAuth(
       { href: "/admin/settings/integrations", label: "Integrations" },
       { href: "/staff/osf", label: "OSF board" },
       { href: "/staff/osf-imports", label: "OSF Imports" },
-      { href: "/staff/requirements", label: "Requirements" },
-      { href: "/staff/requests", label: "Requests" },
+      { href: "/staff/requests", label: "Company Requests" },
+      { href: "/staff/offers", label: "Supplier Offers" },
       { href: "/staff/orders", label: "Orders" },
       { href: "/staff/deliveries", label: "Deliveries" },
       { href: "/staff/notifications", label: "Notifications" },
@@ -72,11 +73,12 @@ export function navItemsForAuth(
         items.push({ href: "/staff/osf", label: "OSF board" });
       }
       items.push({ href: "/staff/osf-imports", label: "OSF Imports" });
-      items.push({ href: "/staff/requirements", label: "Requirements" });
     }
     // Product browse/order is the OSF board only (no separate Products tab).
+    // Company Requests = requests we sent to suppliers (not internal requirement drafts).
     if (staffPermissions.has("SEND_SUPPLIER_REQUEST")) {
-      items.push({ href: "/staff/requests", label: "Requests" });
+      items.push({ href: "/staff/requests", label: "Company Requests" });
+      items.push({ href: "/staff/offers", label: "Supplier Offers" });
     }
     if (staffPermissions.has("ALLOCATE_ORDER")) {
       items.push({ href: "/staff/orders", label: "Orders" });
@@ -99,8 +101,8 @@ const companySidebarGroups = [
     routes: [
       ["/staff/osf", "OSF board"],
       ["/staff/osf-imports"],
-      ["/staff/requirements"],
-      ["/staff/requests", "Supplier Requests"],
+      ["/staff/requests", "Company Requests"],
+      ["/staff/offers", "Supplier Offers"],
       ["/staff/orders", "Purchase Orders"],
       ["/staff/deliveries"],
     ],
@@ -135,8 +137,8 @@ export function activeCompanyDestination(pathname: string, items: readonly NavIt
   const exact = items.find(({ href }) => href === normalized);
   if (exact) return exact;
 
-  if (normalized.startsWith("/staff/offers/")) {
-    return items.find(({ href }) => href === "/staff/requests");
+  if (normalized.startsWith("/staff/offers")) {
+    return items.find(({ href }) => href === "/staff/offers");
   }
   return items.find(({ href }) =>
     href !== "/admin" && href !== "/staff" && href !== "/supplier" && normalized.startsWith(`${href}/`));

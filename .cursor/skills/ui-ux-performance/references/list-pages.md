@@ -12,8 +12,9 @@ Use when building or redesigning index/list screens (requests, requirements, ord
 
 Living examples:
 
-- Staff cards + status tabs: `src/app/staff/requirements/page.tsx`
-- Staff requests (same family): `src/app/staff/requests/page.tsx`
+- Staff cards + status tabs: `src/app/staff/requirements/page.tsx` (draft requirements; not primary nav)
+- Staff **Company Requests** (same family): `src/app/staff/requests/page.tsx`
+- Staff **Supplier Offers**: `src/app/staff/offers/page.tsx`
 - Staff orders (same family): `src/app/staff/orders/page.tsx`
 - Supplier minimal cards + action tabs: `src/app/supplier/requests/page.tsx`
 
