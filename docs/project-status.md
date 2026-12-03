@@ -20,6 +20,8 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- OSF board qty dialog adds to bucket (3 December, local): Supplier → qty popup → **Add to bucket** now writes supplier+qty into the request bucket immediately (card **ADD** still optional without a supplier). Docs updated. Deploy Portal.
+
 - Dev purchasing wipe (3 December, Neon development only): Approved wipe on `holy-art-38015209` / `br-morning-glade-b3odmb6e` (`development`). Cleared requirements/requests/offers/negotiation/POs/deliveries/GRNs plus notifications, audit log, and idempotency keys. Kept suppliers (2), users (7), invitations (2), companies (9), brands (195), products (2894), OSF board (2884). Feature routes unchanged; supplier inboxes empty for a clean start. Not production; not hosted acceptance.
 
 - Soft sidebar navigation (3 December, local): `/staff`, `/admin`, and `/supplier` layouts Suspense-wrap auth so the sidebar stays mounted while main content shows `RouteLoading`. Header fallback keeps sidebar geometry. Deploy Portal.

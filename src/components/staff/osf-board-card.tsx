@@ -103,20 +103,7 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
     setDialogOpen(true);
   };
 
-  const handleConfirmQty = (quantity: string) => {
-    if (!dialogSupplier) return;
-    setLine({
-      supplierId: dialogSupplier.supplierId,
-      supplierName: dialogSupplier.name,
-      quantity,
-      unitPrice: dialogSupplier.unitPrice,
-      pricedAt: dialogSupplier.pricedAt,
-    });
-    setMessage(null);
-    setError(null);
-  };
-
-  const handleAdd = () => {
+  const putInBucket = (nextLine: OsfBoardBucketLine | null) => {
     const result = addItemToBucket({
       workingItemId: item.id,
       sku: item.sku,
@@ -128,18 +115,36 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
       rop: item.rop,
       stockOnHand: item.stockOnHand,
       priorityLabel: priority || null,
-      lines: line ? [line] : [],
+      lines: nextLine ? [nextLine] : [],
     });
     if (!result.ok) {
       setError(result.reason ?? "Unable to add to bucket.");
-      return;
+      return false;
     }
     setMessage(
-      line
+      nextLine
         ? "Added to bucket with supplier and qty."
         : "Added to bucket. Choose supplier inside the bucket when ready.",
     );
     setError(null);
+    return true;
+  };
+
+  const handleConfirmQty = (quantity: string) => {
+    if (!dialogSupplier) return;
+    const nextLine: OsfBoardBucketLine = {
+      supplierId: dialogSupplier.supplierId,
+      supplierName: dialogSupplier.name,
+      quantity,
+      unitPrice: dialogSupplier.unitPrice,
+      pricedAt: dialogSupplier.pricedAt,
+    };
+    if (!putInBucket(nextLine)) return;
+    setLine(nextLine);
+  };
+
+  const handleAdd = () => {
+    putInBucket(line);
   };
 
   return (
@@ -297,7 +302,7 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
         onOpenChange={setDialogOpen}
         supplier={dialogSupplier}
         defaultQty={item.reorderQty}
-        confirmLabel="Add"
+        confirmLabel="Add to bucket"
         onConfirm={handleConfirmQty}
       />
     </article>
