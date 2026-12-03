@@ -14,6 +14,7 @@ Living examples:
 
 - Staff cards + status tabs: `src/app/staff/requirements/page.tsx`
 - Staff requests (same family): `src/app/staff/requests/page.tsx`
+- Staff orders (same family): `src/app/staff/orders/page.tsx`
 - Supplier minimal cards + action tabs: `src/app/supplier/requests/page.tsx`
 
 ### Header

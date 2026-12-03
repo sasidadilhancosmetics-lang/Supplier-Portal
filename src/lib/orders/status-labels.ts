@@ -1,26 +1,83 @@
-import type { PurchaseOrderStatus } from "@/generated/prisma/client";
+import type { PurchaseOrderStatus } from "@/generated/prisma/client"
 
 /** Staff-facing purchase order status labels. */
 export function staffPurchaseOrderStatusLabel(
-  status: PurchaseOrderStatus,
+  status: PurchaseOrderStatus | string,
 ): string {
   switch (status) {
     case "SENT":
-      return "Awaiting Supplier Confirmation";
+      return "Awaiting confirmation"
     case "CONFIRMED":
-      return "Confirmed";
+      return "Confirmed"
     case "DRAFT":
-      return "Draft";
+      return "Draft"
     case "PARTIALLY_DELIVERED":
-      return "Partially delivered";
+      return "Partially delivered"
     case "PARTIALLY_CANCELLED":
-      return "Partially cancelled";
+      return "Partially cancelled"
     case "DELIVERED":
-      return "Delivered";
+      return "Delivered"
     case "CANCELLED":
-      return "Cancelled";
+      return "Cancelled"
     default:
-      return status;
+      return status
+  }
+}
+
+export function staffPurchaseOrderNextAction(status: string): {
+  label: string
+  hint: string
+  emphasize: boolean
+} {
+  switch (status) {
+    case "SENT":
+      return {
+        label: "Open",
+        hint: "Waiting for the supplier to confirm",
+        emphasize: false,
+      }
+    case "CONFIRMED":
+      return {
+        label: "Open",
+        hint: "Track scheduling and receipt",
+        emphasize: true,
+      }
+    case "PARTIALLY_DELIVERED":
+      return {
+        label: "Review",
+        hint: "Some quantity still outstanding",
+        emphasize: true,
+      }
+    case "PARTIALLY_CANCELLED":
+      return {
+        label: "Review",
+        hint: "Some lines cancelled — check remaining qty",
+        emphasize: true,
+      }
+    case "DELIVERED":
+      return {
+        label: "View",
+        hint: "Fully delivered",
+        emphasize: false,
+      }
+    case "CANCELLED":
+      return {
+        label: "View",
+        hint: "Read-only",
+        emphasize: false,
+      }
+    case "DRAFT":
+      return {
+        label: "Open",
+        hint: "Draft order",
+        emphasize: false,
+      }
+    default:
+      return {
+        label: "Open",
+        hint: "Open order details",
+        emphasize: false,
+      }
   }
 }
 
@@ -30,18 +87,18 @@ export function supplierPurchaseOrderStatusLabel(
 ): string {
   switch (status) {
     case "SENT":
-      return "Awaiting your confirmation";
+      return "Awaiting your confirmation"
     case "CONFIRMED":
-      return "Confirmed";
+      return "Confirmed"
     case "CANCELLED":
-      return "Cancelled";
+      return "Cancelled"
     case "PARTIALLY_CANCELLED":
-      return "Partially cancelled";
+      return "Partially cancelled"
     default:
-      return staffPurchaseOrderStatusLabel(status);
+      return staffPurchaseOrderStatusLabel(status)
   }
 }
 
 export function canSupplierCancelOrder(status: PurchaseOrderStatus): boolean {
-  return status === "SENT" || status === "CONFIRMED";
+  return status === "SENT" || status === "CONFIRMED"
 }

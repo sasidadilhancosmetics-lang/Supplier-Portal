@@ -16,7 +16,7 @@ description: >-
 - Brand and interaction patterns in `src/app/**` and `src/components/**`
 - List/index patterns: [references/list-pages.md](references/list-pages.md) — read before redesigning browse pages
 - Audience split: [references/staff-vs-supplier.md](references/staff-vs-supplier.md)
-- Living staff list examples: `src/app/staff/requirements/page.tsx`, `src/app/staff/requests/page.tsx`
+- Living staff list examples: `src/app/staff/requirements/page.tsx`, `src/app/staff/requests/page.tsx`, `src/app/staff/orders/page.tsx`
 - Living supplier list example: `src/app/supplier/requests/page.tsx`
 - Reserve vs deadline copy: [docs/supplier-requests-availability.md](../../../docs/supplier-requests-availability.md)
 - Orders UI notes: [docs/orders-allocation.md](../../../docs/orders-allocation.md)

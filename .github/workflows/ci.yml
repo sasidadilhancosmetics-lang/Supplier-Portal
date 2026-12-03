@@ -1,0 +1,46 @@
+# Continuous Integration — runs on every pull request and on pushes to main.
+# Goal: catch broken TypeScript, lint, and unit/integration tests before merge.
+# Playwright e2e is local-first for now (needs Auth0 + Neon env); see e2e/.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+
+# Cancel an in-progress run when a newer commit lands on the same PR/branch.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, typecheck, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        # postinstall runs `prisma generate` so the client exists for typecheck/tests.
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests (Vitest)
+        # Neon DB integration suites stay skipped unless RUN_DB_INTEGRATION=1.
+        run: npm test

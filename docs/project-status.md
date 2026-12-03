@@ -20,6 +20,10 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- CI + Playwright bootstrap (3 December, local): Added `.github/workflows/ci.yml` (lint, typecheck, Vitest on PR/push; Neon integration suites stay gated). Added Playwright (`e2e/home.smoke.spec.ts` anonymous home CTAs) with `npm run test:e2e` / `test:e2e:ui`. E2e PASS locally; Playwright not in CI yet (needs approved Auth0/Neon secrets). Commit + push CI workflow when ready.
+
+- Staff orders list redesign (3 December, local): `/staff/orders` matches Requirements/Requests pattern (status tabs, whole-row cards, badges, pagination). Same list query; `AWAITING_CONFIRMATION` filter alias preserved. Label unit tests PASS. Deploy Portal.
+
 - Staff supplier requests list redesign (3 December, local): `/staff/requests` matches Requirements-style status tabs + whole-row cards, plain-language status badges, pagination, and quieter filters. Extended `ui-ux-performance` with list-page references. Label unit tests PASS; `tsc` PASS. Deploy Portal.
 
 - Sidebar nav feel (3 December, local): Hover/focus prefetch for sidebar tabs (not all-at-once); `loading.tsx` skeletons under `/staff`, `/admin`, `/supplier`; unread badges stream after header shell. Cosmo still feels snappier because Portal tabs are Auth0+Neon server navigations — see [performance.md](performance.md). Deploy Portal.
