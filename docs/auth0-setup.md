@@ -104,21 +104,22 @@ npm run test:e2e
 
 Without those vars, only the anonymous home smoke test runs. With them, Playwright also runs `e2e/auth.setup.ts` then `*.authenticated.spec.ts`.
 
-### GitHub Actions secrets
+### GitHub Actions (E2E workflow)
 
-After CI is pushed, add repository secrets (Settings → Secrets and variables → Actions) so the `e2e` job can run:
+- **`CI`** (`.github/workflows/ci.yml`) always runs lint / typecheck / Vitest. It does not need Auth0 secrets.
+- **`E2E`** (`.github/workflows/e2e.yml`) runs Playwright only when repository **variable** `RUN_PLAYWRIGHT_E2E` is `true` (Settings → Secrets and variables → Actions → Variables). Do not gate workflows on `secrets.*` in `if:` — that can make the whole run fail to start.
+
+Add these **secrets** (development only, never production) before enabling the variable:
 
 | Secret | Purpose |
 | --- | --- |
-| `DATABASE_URL` | Development Neon pooled URL (not production) |
+| `DATABASE_URL` | Development Neon pooled URL |
 | `AUTH0_DOMAIN` | Same as local Auth0 app |
 | `AUTH0_CLIENT_ID` | Same as local Auth0 app |
 | `AUTH0_CLIENT_SECRET` | Same as local Auth0 app |
 | `AUTH0_SECRET` | Session encryption secret used by the CI build |
 | `E2E_SUPPLIER_EMAIL` | Dedicated supplier test user |
 | `E2E_SUPPLIER_PASSWORD` | That user’s password |
-
-Until those secrets exist, the `e2e` job is skipped; the lint/typecheck/Vitest job still runs.
 
 Keep Auth0 **Allowed Callback / Logout / Web Origins** including `http://localhost:3000` (CI starts the app on that host on the runner).
 
