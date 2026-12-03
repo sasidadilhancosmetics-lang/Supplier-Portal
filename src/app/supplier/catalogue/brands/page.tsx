@@ -21,7 +21,13 @@ export default async function SupplierCatalogueBrandsPage({ searchParams }: {
         Request access to a brand. Admin assigns brands before items appear in your catalogue.
       </p>
       {error === "1" ? <p role="alert">This brand is unavailable.</p> : null}
-      {!brands.length ? <p role="status">No catalogue brands are available yet.</p> : null}
+      {!brands.length ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          No catalogue brands are available yet. The company must import the
+          Cosmo catalogue first, then Admin assigns brands on your supplier
+          page. “All brands” for requests does not fill this list.
+        </p>
+      ) : null}
       <ul className="divide-y rounded-lg border px-4">
         {brands.map((brand) => {
           const status = brand.catalogueAccess[0]?.status;

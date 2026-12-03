@@ -33,7 +33,23 @@ export default async function AdminCatalogueBrandsPage({ params, searchParams }:
           Company prices stay Admin-only.
         </p>
         {error === "1" ? <p role="alert">This brand could not be updated.</p> : null}
-        {!brands.length ? <p role="status">No catalogue brands are available yet.</p> : null}
+        {!brands.length ? (
+          <div role="status" className="space-y-2 rounded-xl border border-dashed px-4 py-6 text-sm">
+            <p className="font-medium">No catalogue brands are available yet</p>
+            <p className="text-muted-foreground">
+              This list only shows brands that already have items in the standing
+              Cosmo company catalogue. OSF board brands alone are not enough.
+              Import or sync the Cosmo catalogue first (Admin → Integrations),
+              then return here to Assign brands.
+            </p>
+            <Link
+              href="/admin/settings/integrations"
+              className="inline-flex min-h-11 items-center underline"
+            >
+              Open Integrations
+            </Link>
+          </div>
+        ) : null}
         <ul className="divide-y rounded-lg border px-4">
           {brands.map((brand) => {
             const status = brand.catalogueAccess[0]?.status;
