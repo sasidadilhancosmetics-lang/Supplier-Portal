@@ -31,23 +31,33 @@ export function osfBoardBucketStorageKey(companyId: string): string {
   return `${STORAGE_PREFIX}${scoped}`;
 }
 
-function isBucketLine(value: unknown): value is OsfBoardBucketLine {
-  if (!value || typeof value !== "object") return false;
+function normalizeBucketLine(value: unknown): OsfBoardBucketLine | null {
+  if (!value || typeof value !== "object") return null;
   const row = value as Record<string, unknown>;
-  return (
-    typeof row.supplierId === "string" &&
-    row.supplierId.length > 0 &&
-    typeof row.supplierName === "string" &&
-    typeof row.quantity === "string" &&
-    (row.unitPrice === null || typeof row.unitPrice === "string") &&
-    (row.pricedAt === null || typeof row.pricedAt === "string")
-  );
+  if (
+    typeof row.supplierId !== "string" ||
+    !row.supplierId ||
+    typeof row.supplierName !== "string" ||
+    typeof row.quantity !== "string"
+  ) {
+    return null;
+  }
+  // Treat missing/undefined price fields as null so supplier+qty still persist.
+  return {
+    supplierId: row.supplierId,
+    supplierName: row.supplierName,
+    quantity: row.quantity,
+    unitPrice: typeof row.unitPrice === "string" ? row.unitPrice : null,
+    pricedAt: typeof row.pricedAt === "string" ? row.pricedAt : null,
+  };
 }
 
 function isBucketItem(value: unknown): value is OsfBoardBucketItem {
   if (!value || typeof value !== "object") return false;
   const row = value as Record<string, unknown>;
-  const lines = Array.isArray(row.lines) ? row.lines.filter(isBucketLine) : [];
+  const lines = Array.isArray(row.lines)
+    ? row.lines.map(normalizeBucketLine).filter((line): line is OsfBoardBucketLine => Boolean(line))
+    : [];
   return (
     typeof row.workingItemId === "string" &&
     row.workingItemId.length > 0 &&
@@ -74,7 +84,9 @@ function normalizeItem(entry: unknown): OsfBoardBucketItem | null {
   ) {
     return null;
   }
-  const lines = Array.isArray(row.lines) ? row.lines.filter(isBucketLine) : [];
+  const lines = Array.isArray(row.lines)
+    ? row.lines.map(normalizeBucketLine).filter((line): line is OsfBoardBucketLine => Boolean(line))
+    : [];
   return {
     workingItemId: row.workingItemId,
     sku: row.sku,

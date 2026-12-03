@@ -3,7 +3,6 @@ import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { OsfBoardBucketProvider } from "@/components/staff/osf-board-bucket";
 import { OsfBoardCard } from "@/components/staff/osf-board-card";
 import { OsfBoardSyncButton } from "@/components/staff/osf-board-sync-button";
 import { formatDateTime } from "@/lib/dates";
@@ -49,7 +48,6 @@ async function Board({
     })}`;
 
   return (
-    <OsfBoardBucketProvider companyId={model.companyId} showFab>
       <div className="space-y-6 pb-24">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -160,7 +158,6 @@ async function Board({
           </nav>
         ) : null}
       </div>
-    </OsfBoardBucketProvider>
   );
 }
 

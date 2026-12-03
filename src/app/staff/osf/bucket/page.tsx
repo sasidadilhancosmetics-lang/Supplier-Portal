@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
 
-import {
-  OsfBoardBucketProvider,
-  OsfBoardBucketView,
-} from "@/components/staff/osf-board-bucket";
+import { OsfBoardBucketView } from "@/components/staff/osf-board-bucket";
 import { rethrowPageAuthError } from "@/lib/auth/page";
 import { requireStaffPermission } from "@/lib/auth/guards";
 
@@ -14,18 +11,12 @@ export const metadata: Metadata = {
 export const instant = false;
 
 export default async function OsfBoardBucketPage() {
-  let companyId: string;
   try {
-    const user = await requireStaffPermission("SEND_SUPPLIER_REQUEST");
-    companyId = user.companyId;
+    await requireStaffPermission("SEND_SUPPLIER_REQUEST");
   } catch (error) {
     rethrowPageAuthError(error);
     throw error;
   }
 
-  return (
-    <OsfBoardBucketProvider companyId={companyId}>
-      <OsfBoardBucketView />
-    </OsfBoardBucketProvider>
-  );
+  return <OsfBoardBucketView />;
 }

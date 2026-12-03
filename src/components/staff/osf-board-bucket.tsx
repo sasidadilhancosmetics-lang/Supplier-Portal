@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -27,8 +27,10 @@ import { buttonVariants } from "@/components/ui/button";
 import {
   clearOsfBoardBucket,
   mergeOsfBoardBucketItems,
+  osfBoardBucketStorageKey,
   OSF_BOARD_BUCKET_MAX_ALLOCATIONS,
   OSF_BOARD_BUCKET_MAX_ITEMS,
+  parseOsfBoardBucket,
   readOsfBoardBucket,
   writeOsfBoardBucket,
   type OsfBoardBucketItem,
@@ -116,90 +118,116 @@ export function OsfBoardBucketProvider({
   const [bucket, setBucket] = useState<OsfBoardBucketItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [bucketCompanyId, setBucketCompanyId] = useState(companyId);
+  const bucketRef = useRef<OsfBoardBucketItem[]>([]);
 
   // Reload from localStorage when company changes (adjust while rendering).
   if (companyId !== bucketCompanyId) {
     setBucketCompanyId(companyId);
+    bucketRef.current = [];
     setBucket([]);
     setHydrated(false);
   }
 
+  const commitBucket = useCallback(
+    (next: OsfBoardBucketItem[]) => {
+      bucketRef.current = next;
+      writeOsfBoardBucket(companyId, next);
+      setBucket(next);
+    },
+    [companyId],
+  );
+
   useEffect(() => {
     if (hydrated) return;
     const frame = requestAnimationFrame(() => {
-      setBucket(readOsfBoardBucket(companyId));
+      const loaded = readOsfBoardBucket(companyId);
+      bucketRef.current = loaded;
+      setBucket(loaded);
       setHydrated(true);
     });
     return () => cancelAnimationFrame(frame);
   }, [companyId, hydrated]);
 
+  // Other tabs / windows can clear or edit the same company bucket.
   useEffect(() => {
-    if (!hydrated) return;
-    writeOsfBoardBucket(companyId, bucket);
-  }, [bucket, companyId, hydrated]);
+    const key = osfBoardBucketStorageKey(companyId);
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== key) return;
+      const next = parseOsfBoardBucket(event.newValue);
+      bucketRef.current = next;
+      setBucket(next);
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, [companyId]);
 
-  const addItemToBucket = useCallback((item: OsfBoardBucketItem) => {
-    let result: { ok: boolean; reason?: string } = { ok: true };
-    setBucket((prev) => {
-      if (prev.some((row) => row.workingItemId === item.workingItemId)) {
-        const merged = mergeOsfBoardBucketItems(prev, [item]);
-        result = { ok: true };
-        return merged.items;
-      }
-      if (prev.length >= OSF_BOARD_BUCKET_MAX_ITEMS) {
-        result = { ok: false, reason: `Bucket is full (max ${OSF_BOARD_BUCKET_MAX_ITEMS}).` };
-        return prev;
+  const addItemToBucket = useCallback(
+    (item: OsfBoardBucketItem) => {
+      const prev = bucketRef.current;
+      const exists = prev.some((row) => row.workingItemId === item.workingItemId);
+      if (!exists && prev.length >= OSF_BOARD_BUCKET_MAX_ITEMS) {
+        return { ok: false, reason: `Bucket is full (max ${OSF_BOARD_BUCKET_MAX_ITEMS}).` };
       }
       const merged = mergeOsfBoardBucketItems(prev, [item]);
-      result = { ok: true };
-      return merged.items;
-    });
-    return result;
-  }, []);
+      commitBucket(merged.items);
+      return { ok: true };
+    },
+    [commitBucket],
+  );
 
   const isInBucket = useCallback(
     (workingItemId: string) => bucket.some((item) => item.workingItemId === workingItemId),
     [bucket],
   );
 
-  const updateItemLines = useCallback((workingItemId: string, lines: OsfBoardBucketLine[]) => {
-    setBucket((prev) =>
-      prev.map((item) =>
-        item.workingItemId === workingItemId ? { ...item, lines } : item,
-      ),
-    );
-  }, []);
+  const updateItemLines = useCallback(
+    (workingItemId: string, lines: OsfBoardBucketLine[]) => {
+      commitBucket(
+        bucketRef.current.map((item) =>
+          item.workingItemId === workingItemId ? { ...item, lines } : item,
+        ),
+      );
+    },
+    [commitBucket],
+  );
 
-  const enrichBucketDisplay = useCallback((rows: OsfBoardBucketDisplayRow[]) => {
-    if (!rows.length) return;
-    const byId = new Map(rows.map((row) => [row.workingItemId, row]));
-    setBucket((prev) =>
-      prev.map((item) => {
-        const row = byId.get(item.workingItemId);
-        if (!row) return item;
-        return {
-          ...item,
-          sku: row.sku || item.sku,
-          name: row.name || item.name,
-          brandName: row.brandName || item.brandName,
-          reorderQty: row.reorderQty || item.reorderQty,
-          productId: row.productId ?? item.productId,
-          photo: row.photo,
-          rop: row.rop,
-          stockOnHand: row.stockOnHand,
-          priorityLabel: row.priorityLabel,
-        };
-      }),
-    );
-  }, []);
+  const enrichBucketDisplay = useCallback(
+    (rows: OsfBoardBucketDisplayRow[]) => {
+      if (!rows.length) return;
+      const byId = new Map(rows.map((row) => [row.workingItemId, row]));
+      commitBucket(
+        bucketRef.current.map((item) => {
+          const row = byId.get(item.workingItemId);
+          if (!row) return item;
+          return {
+            ...item,
+            sku: row.sku || item.sku,
+            name: row.name || item.name,
+            brandName: row.brandName || item.brandName,
+            reorderQty: row.reorderQty || item.reorderQty,
+            productId: row.productId ?? item.productId,
+            photo: row.photo,
+            rop: row.rop,
+            stockOnHand: row.stockOnHand,
+            priorityLabel: row.priorityLabel,
+          };
+        }),
+      );
+    },
+    [commitBucket],
+  );
 
-  const removeFromBucket = useCallback((workingItemId: string) => {
-    setBucket((prev) => prev.filter((item) => item.workingItemId !== workingItemId));
-  }, []);
+  const removeFromBucket = useCallback(
+    (workingItemId: string) => {
+      commitBucket(bucketRef.current.filter((item) => item.workingItemId !== workingItemId));
+    },
+    [commitBucket],
+  );
 
   const clearBucket = useCallback(() => {
-    setBucket([]);
+    bucketRef.current = [];
     clearOsfBoardBucket(companyId);
+    setBucket([]);
   }, [companyId]);
 
   const value = useMemo<BucketContextValue>(
@@ -236,8 +264,10 @@ export function OsfBoardBucketProvider({
 }
 
 function OsfBoardBucketFab() {
+  const pathname = usePathname();
   const { bucket, hydrated } = useOsfBoardBucket();
   if (!hydrated || !bucket.length) return null;
+  if (pathname?.startsWith(BUCKET_HREF)) return null;
 
   return (
     <Link

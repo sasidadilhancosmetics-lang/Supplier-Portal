@@ -44,13 +44,12 @@ export type OsfBoardCardItem = {
 };
 
 export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
-  const { addItemToBucket, isInBucket } = useOsfBoardBucket();
+  const { addItemToBucket, bucket, isInBucket } = useOsfBoardBucket();
   const [pending, startTransition] = useTransition();
   const [suppliers, setSuppliers] = useState<RecentSupplierRow[] | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [dialogSupplier, setDialogSupplier] = useState<RecentSupplierRow | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [line, setLine] = useState<OsfBoardBucketLine | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const supplierMenuRef = useRef<HTMLDivElement>(null);
@@ -58,6 +57,14 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
   const priority = [item.erp1Priority, item.erp2Priority].filter(Boolean).join(" / ");
   const prices = priceLabels.filter(([key]) => item.prices[key] != null);
   const inBucket = isInBucket(item.id);
+  const bucketLines =
+    bucket.find((row) => row.workingItemId === item.id)?.lines ?? [];
+  const primaryLine = bucketLines[0] ?? null;
+
+  useEffect(() => {
+    if (inBucket) return;
+    setMessage(null);
+  }, [inBucket]);
 
   useEffect(() => {
     if (!listOpen) return;
@@ -136,15 +143,14 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
       supplierId: dialogSupplier.supplierId,
       supplierName: dialogSupplier.name,
       quantity,
-      unitPrice: dialogSupplier.unitPrice,
-      pricedAt: dialogSupplier.pricedAt,
+      unitPrice: dialogSupplier.unitPrice ?? null,
+      pricedAt: dialogSupplier.pricedAt ?? null,
     };
-    if (!putInBucket(nextLine)) return;
-    setLine(nextLine);
+    putInBucket(nextLine);
   };
 
   const handleAdd = () => {
-    putInBucket(line);
+    putInBucket(primaryLine);
   };
 
   return (
@@ -285,11 +291,18 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
             </button>
           </div>
 
-          {line ? (
-            <div className="flex min-h-11 items-center justify-between gap-3 rounded-md border bg-secondary px-3 py-2 text-sm">
-              <span className="min-w-0 truncate font-medium">{line.supplierName}</span>
-              <span className="shrink-0 tabular-nums">{line.quantity}</span>
-            </div>
+          {bucketLines.length ? (
+            <ul className="space-y-2">
+              {bucketLines.map((line) => (
+                <li
+                  key={line.supplierId}
+                  className="flex min-h-11 items-center justify-between gap-3 rounded-md border bg-secondary px-3 py-2 text-sm"
+                >
+                  <span className="min-w-0 truncate font-medium">{line.supplierName}</span>
+                  <span className="shrink-0 tabular-nums">{line.quantity}</span>
+                </li>
+              ))}
+            </ul>
           ) : null}
 
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}

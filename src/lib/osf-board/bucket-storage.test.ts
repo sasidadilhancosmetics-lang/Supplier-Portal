@@ -76,6 +76,39 @@ describe("parseOsfBoardBucket / serializeOsfBoardBucket", () => {
     ]);
     expect(parseOsfBoardBucket(raw)).toEqual([sample("a")]);
   });
+
+  it("keeps supplier lines when unitPrice/pricedAt are missing", () => {
+    const raw = JSON.stringify([
+      {
+        workingItemId: "a",
+        sku: "SKU-a",
+        name: "Name a",
+        brandName: "Brand",
+        reorderQty: "10",
+        productId: "prod-a",
+        lines: [
+          {
+            supplierId: "s1",
+            supplierName: "Buddy Store",
+            quantity: "58",
+          },
+        ],
+      },
+    ]);
+    expect(parseOsfBoardBucket(raw)).toEqual([
+      sample("a", {
+        lines: [
+          {
+            supplierId: "s1",
+            supplierName: "Buddy Store",
+            quantity: "58",
+            unitPrice: null,
+            pricedAt: null,
+          },
+        ],
+      }),
+    ]);
+  });
 });
 
 describe("mergeOsfBoardBucketItems", () => {
