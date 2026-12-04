@@ -19,6 +19,7 @@ import {
   allocationIneligibilityReason,
   isOfferAllocatableNow,
 } from "./eligibility";
+import { isOrderablePriceStatus } from "@/lib/pricing/status";
 import { OrderDomainError } from "./errors";
 import {
   staffOrderListQuerySchema,
@@ -417,9 +418,7 @@ export async function listAllocatableOffersForRequest(
     }
 
     const remaining = Prisma.Decimal.max(0, offer.quantityDeclared.minus(offer.quantityOrderedActive));
-    const priceIsAgreed =
-      agreement?.status === "SUPPLIER_CONFIRMED" ||
-      agreement?.status === "STAFF_ATTESTED_AGREED";
+    const priceIsAgreed = isOrderablePriceStatus(agreement?.status);
 
     const reqId = item.requirementItem?.id ?? null;
     const remainingPlan = reqId

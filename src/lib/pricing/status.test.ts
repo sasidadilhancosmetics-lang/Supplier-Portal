@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   canTransition,
   isAgreedPriceStatus,
+  isOrderablePriceStatus,
 } from "./status";
 
 describe("price agreement status", () => {
@@ -12,6 +13,11 @@ describe("price agreement status", () => {
     expect(isAgreedPriceStatus("QUOTED")).toBe(false);
     expect(isAgreedPriceStatus("COUNTER_PENDING")).toBe(false);
     expect(isAgreedPriceStatus("STAFF_RECORDED_UNCONFIRMED")).toBe(false);
+    expect(isOrderablePriceStatus("QUOTED")).toBe(true);
+    expect(isOrderablePriceStatus("SUPPLIER_CONFIRMED")).toBe(true);
+    expect(isOrderablePriceStatus("COUNTER_PENDING")).toBe(false);
+    expect(isOrderablePriceStatus("STAFF_RECORDED_UNCONFIRMED")).toBe(false);
+    expect(isOrderablePriceStatus(null)).toBe(false);
   });
 
   it("allows portal counter and accept path", () => {

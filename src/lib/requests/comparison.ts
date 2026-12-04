@@ -3,6 +3,7 @@ import "server-only";
 import { requireStaffPermission } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { loadRequirementCoverage } from "@/lib/orders/coverage";
+import { isOrderablePriceStatus } from "@/lib/pricing/status";
 import { approvedProductPhoto } from "@/lib/supplier/catalogue-image";
 
 import { readAvailabilitySplits } from "./availability-splits";
@@ -10,7 +11,6 @@ import { isOfferNotSelected } from "./closure-reasons";
 import { supplierResponseState, type SupplierResponseState } from "./comparison-state";
 import { RequestDomainError } from "./errors";
 
-const AGREED = new Set(["SUPPLIER_CONFIRMED", "STAFF_ATTESTED_AGREED"]);
 
 export type ComparisonSupplierRow = {
   requestItemId: string;
@@ -128,7 +128,7 @@ export async function getRequirementComparison(requirementId: string) {
         offer && (offer.status === "SUBMITTED" || offer.status === "EXPIRED" || offer.status === "CANCELLED")
           ? offer.quantityDeclared.toString()
           : null;
-      const agreed = offer?.priceAgreement && AGREED.has(offer.priceAgreement.status);
+      const agreed = offer?.priceAgreement && isOrderablePriceStatus(offer.priceAgreement.status);
       const remaining =
         reserveLive && offer ? Math.max(0, Number(offer.quantityDeclared) - ordered) : 0;
       return {

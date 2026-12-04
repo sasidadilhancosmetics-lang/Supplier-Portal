@@ -206,13 +206,54 @@ describe("pricing authz and agreement gates", () => {
     );
   });
 
-  it("requireAgreedPriceForAllocate rejects QUOTED", async () => {
+  it("requireAgreedPriceForAllocate accepts the supplier's offered QUOTED price", async () => {
+    const unitPrice = { equals: () => true };
+    tx.priceAgreement.findFirst.mockResolvedValue({
+      status: "QUOTED",
+      unitPrice,
+      currentQuoteId: "pq_offer",
+      currencyCode: "LKR",
+      currentQuote: {
+        availabilityOfferId: "offer_1",
+        kind: "SUPPLIER_ORIGINAL",
+        unitPrice,
+      },
+    });
+
+    const result = await requireAgreedPriceForAllocate(tx as never, {
+      availabilityOfferId: "offer_1",
+      companyId: "co_1",
+      supplierId: "sup_1",
+    });
+    expect(result.priceQuoteId).toBe("pq_offer");
+    expect(result.priceAgreementStatusAtOrder).toBe("QUOTED");
+  });
+
+  it("requireAgreedPriceForAllocate rejects COUNTER_PENDING", async () => {
+    tx.priceAgreement.findFirst.mockResolvedValue({
+      status: "COUNTER_PENDING",
+      unitPrice: { equals: () => true },
+      currentQuoteId: "pq_1",
+      currentQuote: { availabilityOfferId: "offer_1", kind: "COMPANY_COUNTER", unitPrice: {} },
+    });
+
+    await expect(
+      requireAgreedPriceForAllocate(tx as never, {
+        availabilityOfferId: "offer_1",
+        companyId: "co_1",
+        supplierId: "sup_1",
+      }),
+    ).rejects.toBeInstanceOf(PricingDomainError);
+  });
+
+  it("requireAgreedPriceForAllocate rejects QUOTED pointing at a non-supplier quote", async () => {
     tx.priceAgreement.findFirst.mockResolvedValue({
       status: "QUOTED",
       unitPrice: { equals: () => true },
       currentQuoteId: "pq_1",
       currentQuote: {
         availabilityOfferId: "offer_1",
+        kind: "COMPANY_COUNTER",
         unitPrice: {},
       },
     });

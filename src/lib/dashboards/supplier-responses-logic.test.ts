@@ -88,6 +88,13 @@ describe("supplier response dashboard logic", () => {
         ...baseReady,
         agreementStatus: "QUOTED",
       }),
+    ).toBe(true);
+
+    expect(
+      offerReadyForAllocation({
+        ...baseReady,
+        agreementStatus: "COUNTER_PENDING",
+      }),
     ).toBe(false);
   });
 

@@ -10,6 +10,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { isAuthorizationError } from "@/lib/auth/errors"
 import { canStaffPermission } from "@/lib/auth/guards"
 import { formatCalendarDate, formatDateTime } from "@/lib/dates"
+import { isOrderablePriceStatus } from "@/lib/pricing/status"
 import { getCompanySupplierRequest } from "@/lib/requests/company-queries"
 import {
   offerVsRequestLabel,
@@ -26,7 +27,6 @@ type PageProps = { params: Promise<{ id: string }> }
 
 export const metadata: Metadata = { title: "Request review" }
 
-const AGREED = new Set(["SUPPLIER_CONFIRMED", "STAFF_ATTESTED_AGREED"])
 
 const stateBadge: Record<SupplierResponseState, "default" | "success" | "warning" | "outline" | "secondary"> = {
   ORDERED: "success",
@@ -77,7 +77,7 @@ export default async function CompanyRequestDetailPage({ params }: PageProps) {
 
   const lines = request.lines.map((line) => {
     const offer = line.offer
-    const agreed = Boolean(offer?.priceAgreement && AGREED.has(offer.priceAgreement.status))
+    const agreed = Boolean(offer?.priceAgreement && isOrderablePriceStatus(offer.priceAgreement.status))
     const state = supplierResponseState({
       requestStatus: request.status,
       offerStatus: offer?.status ?? null,
@@ -154,7 +154,7 @@ export default async function CompanyRequestDetailPage({ params }: PageProps) {
         <Stat label="Items" value={lines.length} />
         <Stat label="Answered" value={answered} />
         <Stat label="Ready to order" value={allocatable.length - needsPrice} tone="primary" />
-        <Stat label="Need price agreement" value={needsPrice} tone="warning" />
+        <Stat label="Price in negotiation" value={needsPrice} tone="warning" />
       </div>
 
       {canAllocate && !closed && allocatable.length === 0 ? (
@@ -205,14 +205,22 @@ export default async function CompanyRequestDetailPage({ params }: PageProps) {
                       <dd className="font-medium tabular-nums">{price ? `${price} LKR` : "—"}</dd>
                       {price && offer?.id ? (
                         agreed ? (
-                          <dd className="text-xs text-muted-foreground">Agreed</dd>
+                          <dd className="text-xs text-muted-foreground">
+                            {offer.priceAgreement?.status === "QUOTED" ? (
+                              <Link href={`/staff/offers/${offer.id}/negotiate`} className="underline underline-offset-4">
+                                Offered · Negotiate
+                              </Link>
+                            ) : (
+                              "Agreed"
+                            )}
+                          </dd>
                         ) : (
                           <dd>
                             <Link
                               href={`/staff/offers/${offer.id}/negotiate`}
                               className="text-xs text-warning underline underline-offset-4"
                             >
-                              Not agreed · Negotiate
+                              In negotiation
                             </Link>
                           </dd>
                         )

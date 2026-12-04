@@ -129,7 +129,7 @@ export function AllocateForm({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           {agreedLines.length} of {lines.length} line{lines.length === 1 ? "" : "s"} ready to order from {supplierName}.
-          {blockedCount > 0 ? " Lines without an agreed price can't be ordered yet." : ""}
+          {blockedCount > 0 ? " Lines with a price in negotiation can't be ordered until the supplier answers." : ""}
         </p>
         {agreedLines.length > 0 ? (
           <button
@@ -183,14 +183,21 @@ export function AllocateForm({
                           {line.splitDate ? ` · delivery ${formatCalendarDate(line.availableDate)}` : ""}
                         </p>
                       </div>
-                      {line.priceIsAgreed && line.agreedUnitPrice ? (
+                      {line.priceIsAgreed && line.agreedUnitPrice && line.priceAgreementStatus === "QUOTED" ? (
+                        <Link
+                          href={`/staff/offers/${line.offerId}/negotiate`}
+                          className="inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium hover:bg-muted"
+                        >
+                          {line.agreedUnitPrice} LKR · offered · Negotiate
+                        </Link>
+                      ) : line.priceIsAgreed && line.agreedUnitPrice ? (
                         <Badge variant="success">{line.agreedUnitPrice} LKR · agreed</Badge>
                       ) : (
                         <Link
                           href={`/staff/offers/${line.offerId}/negotiate`}
                           className="inline-flex min-h-8 items-center rounded-full border border-warning/50 px-3 text-xs font-medium text-warning hover:bg-warning/10"
                         >
-                          Price not agreed · Negotiate
+                          Price in negotiation
                         </Link>
                       )}
                     </div>

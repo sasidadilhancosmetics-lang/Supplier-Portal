@@ -14,6 +14,16 @@ export function isAgreedPriceStatus(
   return (AGREED_PRICE_STATUSES as readonly string[]).includes(status);
 }
 
+/**
+ * Statuses staff may order at: agreed, or the supplier's own offered price (QUOTED).
+ * Negotiation is optional; ordering at the offered quote accepts it.
+ */
+export function isOrderablePriceStatus(
+  status: PriceAgreementStatus | string | null | undefined,
+): boolean {
+  return status === "QUOTED" || (status != null && isAgreedPriceStatus(status as PriceAgreementStatus));
+}
+
 /** Allowed next statuses from the current agreement pointer status. */
 const ALLOWED_TRANSITIONS: Record<
   PriceAgreementStatus,

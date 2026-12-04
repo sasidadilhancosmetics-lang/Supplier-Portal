@@ -1,6 +1,6 @@
 import type { PriceAgreementStatus } from "@/generated/prisma/client";
 
-import { isAgreedPriceStatus } from "@/lib/pricing/status";
+import { isAgreedPriceStatus, isOrderablePriceStatus } from "@/lib/pricing/status";
 
 /** Agreement statuses that still need staff/supplier price action before allocate. */
 export const PRICE_REVIEW_STATUSES = [
@@ -55,9 +55,7 @@ export function offerReadyForAllocation(args: {
   ) {
     return false;
   }
-  if (!args.agreementStatus || !isAgreedPriceStatus(args.agreementStatus)) {
-    return false;
-  }
+  if (!isOrderablePriceStatus(args.agreementStatus)) return false;
   const remainingPlan = Number(args.remainingPlanQuantity.toString());
   if (!(remainingPlan > 0)) return false;
   const declared = Number(args.quantityDeclared.toString());

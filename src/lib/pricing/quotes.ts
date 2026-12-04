@@ -29,7 +29,7 @@ import {
   supplierAcceptCounterSchema,
   supplierReviseOfferSchema,
 } from "./schema";
-import { canTransition } from "./status";
+import { canTransition, isOrderablePriceStatus } from "./status";
 
 type Tx = Prisma.TransactionClient;
 
@@ -822,13 +822,21 @@ export async function requireAgreedPriceForAllocate(
       "No price agreement exists for this offer. Negotiate and confirm a price before allocating.",
     );
   }
+  if (!isOrderablePriceStatus(agreement.status)) {
+    throw new PricingDomainError(
+      "PRICE_NOT_AGREED",
+      `Price is under negotiation (status ${agreement.status}). Wait for the supplier to accept or revise before allocating.`,
+    );
+  }
+  // QUOTED is only orderable at the supplier's own quote, never a company counter.
   if (
-    agreement.status !== "SUPPLIER_CONFIRMED" &&
-    agreement.status !== "STAFF_ATTESTED_AGREED"
+    agreement.status === "QUOTED" &&
+    agreement.currentQuote.kind !== "SUPPLIER_ORIGINAL" &&
+    agreement.currentQuote.kind !== "SUPPLIER_REVISED"
   ) {
     throw new PricingDomainError(
       "PRICE_NOT_AGREED",
-      `Price is not agreed (status ${agreement.status}). Confirm with the supplier or attest an external agreement before allocating.`,
+      "Current quote is not the supplier's offered price.",
     );
   }
   if (

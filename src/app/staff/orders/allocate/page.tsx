@@ -61,7 +61,7 @@ export default async function AllocateOrderPage({ searchParams }: PageProps) {
                 Order from {result.supplier.name}
               </h1>
               <p className="text-sm leading-6 text-muted-foreground">
-                Enter qty on lines with an agreed price. Only offers still held by the supplier are shown.
+                Order at the supplier&apos;s offered price, or negotiate first. Only offers still held by the supplier are shown.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

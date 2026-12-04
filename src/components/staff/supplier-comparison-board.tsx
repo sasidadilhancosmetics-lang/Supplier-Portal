@@ -348,7 +348,14 @@ export function SupplierComparisonBoard({
                             href={`/staff/offers/${row.offerId}/negotiate`}
                             className="text-xs text-warning underline underline-offset-4"
                           >
-                            Not agreed · Negotiate
+                            In negotiation
+                          </Link>
+                        ) : row.priceIsAgreed && row.priceAgreementStatus === "QUOTED" && row.offerId ? (
+                          <Link
+                            href={`/staff/offers/${row.offerId}/negotiate`}
+                            className="text-xs text-muted-foreground underline underline-offset-4"
+                          >
+                            Offered · Negotiate
                           </Link>
                         ) : row.priceIsAgreed ? (
                           <p className="text-xs text-muted-foreground">Agreed</p>
