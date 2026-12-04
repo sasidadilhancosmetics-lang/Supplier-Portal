@@ -125,7 +125,6 @@ export function OsfBoardBucketProvider({
   // Reload from localStorage when company changes (adjust while rendering).
   if (companyId !== bucketCompanyId) {
     setBucketCompanyId(companyId);
-    bucketRef.current = [];
     setBucket([]);
     setHydrated(false);
   }
@@ -141,6 +140,9 @@ export function OsfBoardBucketProvider({
 
   useEffect(() => {
     if (hydrated) return;
+    // Drop the previous company's items before reloading (refs can't be
+    // written during render, so the reset lives here).
+    bucketRef.current = [];
     const frame = requestAnimationFrame(() => {
       const loaded = readOsfBoardBucket(companyId);
       bucketRef.current = loaded;
@@ -351,8 +353,7 @@ export function OsfBoardBucketView() {
   const [applyAllOpen, setApplyAllOpen] = useState(false);
   const [applyAllLoading, setApplyAllLoading] = useState(false);
   const [dialog, setDialog] = useState<{
-    mode: "item" | "applyAll";
-    workingItemId?: string;
+    workingItemId: string;
     supplier: RecentSupplierRow;
     defaultQty: string;
   } | null>(null);
@@ -412,7 +413,9 @@ export function OsfBoardBucketView() {
     return shared.sort((a, b) => a.name.localeCompare(b.name));
   }, [bucket, supplierState]);
 
-  const loadSuppliersForItem = async (item: OsfBoardBucketItem) => {
+  // openList: per-item toggle opens that item's dropdown; the "for all items"
+  // loader must not, or every item's dropdown pops open at once.
+  const loadSuppliersForItem = async (item: OsfBoardBucketItem, openList: boolean) => {
     const existing = supplierState[item.workingItemId];
     if (existing?.suppliers) return existing.suppliers;
     setSupplierState((prev) => {
@@ -433,7 +436,7 @@ export function OsfBoardBucketView() {
             ...current,
             loading: false,
             error: result.error ?? "Unable to load suppliers.",
-            listOpen: true,
+            listOpen: openList,
           },
         };
       }
@@ -444,7 +447,7 @@ export function OsfBoardBucketView() {
           suppliers: result.suppliers,
           loading: false,
           error: null,
-          listOpen: true,
+          listOpen: openList,
         },
       };
     });
@@ -468,7 +471,7 @@ export function OsfBoardBucketView() {
       return;
     }
     startTransition(async () => {
-      await loadSuppliersForItem(item);
+      await loadSuppliersForItem(item, true);
     });
   };
 
@@ -484,7 +487,7 @@ export function OsfBoardBucketView() {
     if (!missing.length) return;
     setApplyAllLoading(true);
     startTransition(async () => {
-      await Promise.all(missing.map((item) => loadSuppliersForItem(item)));
+      await Promise.all(missing.map((item) => loadSuppliersForItem(item, false)));
       setApplyAllLoading(false);
     });
   };
@@ -495,20 +498,51 @@ export function OsfBoardBucketView() {
   ) => {
     const existing = item.lines.find((line) => line.supplierId === supplier.supplierId);
     setDialog({
-      mode: "item",
       workingItemId: item.workingItemId,
       supplier,
       defaultQty: existing?.quantity ?? item.reorderQty,
     });
   };
 
+  // Supplier-for-all only assigns the supplier. Each item gets its own suggested
+  // reorder qty (editable inline per item) and its own recent price for that
+  // supplier — never one shared qty across different SKUs.
   const handlePickApplyAllSupplier = (supplier: RecentSupplierRow) => {
     if (!bucket.length) return;
-    setDialog({
-      mode: "applyAll",
-      supplier,
-      defaultQty: bucket[0]?.reorderQty ?? "1",
+    for (const item of bucket) {
+      const itemSupplier =
+        supplierState[item.workingItemId]?.suppliers?.find(
+          (row) => row.supplierId === supplier.supplierId,
+        ) ?? supplier;
+      const existing = item.lines.find((line) => line.supplierId === supplier.supplierId);
+      const line: OsfBoardBucketLine = {
+        supplierId: supplier.supplierId,
+        supplierName: itemSupplier.name,
+        quantity: existing?.quantity || item.reorderQty || "",
+        unitPrice: itemSupplier.unitPrice,
+        pricedAt: itemSupplier.pricedAt,
+      };
+      const bySupplier = new Map(item.lines.map((row) => [row.supplierId, row]));
+      bySupplier.set(line.supplierId, line);
+      updateItemLines(item.workingItemId, [...bySupplier.values()]);
+    }
+    setApplyAllOpen(false);
+    setSupplierState((prev) => {
+      const next: Record<string, ItemSupplierState> = {};
+      for (const [id, state] of Object.entries(prev)) next[id] = { ...state, listOpen: false };
+      return next;
     });
+    setError(null);
+    setMessage(`Applied ${supplier.name} to all items with each item's reorder qty. Adjust qty per item below.`);
+  };
+
+  const handleLineQtyChange = (workingItemId: string, supplierId: string, quantity: string) => {
+    const item = bucket.find((row) => row.workingItemId === workingItemId);
+    if (!item) return;
+    updateItemLines(
+      workingItemId,
+      item.lines.map((line) => (line.supplierId === supplierId ? { ...line, quantity } : line)),
+    );
   };
 
   const handleConfirmQty = (quantity: string) => {
@@ -521,15 +555,7 @@ export function OsfBoardBucketView() {
       pricedAt: dialog.supplier.pricedAt,
     };
 
-    if (dialog.mode === "applyAll") {
-      for (const item of bucket) {
-        const bySupplier = new Map(item.lines.map((row) => [row.supplierId, row]));
-        bySupplier.set(line.supplierId, line);
-        updateItemLines(item.workingItemId, [...bySupplier.values()]);
-      }
-      setApplyAllOpen(false);
-      setMessage(`Applied ${dialog.supplier.name} to all items.`);
-    } else if (dialog.workingItemId) {
+    if (dialog.workingItemId) {
       const item = bucket.find((row) => row.workingItemId === dialog.workingItemId);
       const existing = item?.lines ?? [];
       const bySupplier = new Map(existing.map((row) => [row.supplierId, row]));
@@ -794,7 +820,20 @@ export function OsfBoardBucketView() {
                               {line.supplierName}
                             </span>
                             <div className="flex shrink-0 items-center gap-2">
-                              <span className="tabular-nums font-medium">{line.quantity}</span>
+                              <input
+                                inputMode="decimal"
+                                value={line.quantity}
+                                onChange={(event) =>
+                                  handleLineQtyChange(
+                                    item.workingItemId,
+                                    line.supplierId,
+                                    event.target.value,
+                                  )
+                                }
+                                aria-label={`Qty for ${line.supplierName}`}
+                                placeholder={item.reorderQty || "Qty"}
+                                className="h-9 w-16 rounded-md border bg-background px-2 text-center text-sm font-medium tabular-nums"
+                              />
                               <button
                                 type="button"
                                 onClick={() =>
@@ -850,7 +889,7 @@ export function OsfBoardBucketView() {
       <OsfSupplierQtyDialog
         key={
           dialog
-            ? `${dialog.mode}:${dialog.workingItemId ?? "all"}:${dialog.supplier.supplierId}:${dialog.defaultQty}`
+            ? `${dialog.workingItemId}:${dialog.supplier.supplierId}:${dialog.defaultQty}`
             : "closed"
         }
         open={Boolean(dialog)}
@@ -859,7 +898,7 @@ export function OsfBoardBucketView() {
         }}
         supplier={dialog?.supplier ?? null}
         defaultQty={dialog?.defaultQty ?? ""}
-        confirmLabel={dialog?.mode === "applyAll" ? "Apply to all" : "Add"}
+        confirmLabel="Add"
         onConfirm={handleConfirmQty}
       />
     </div>
