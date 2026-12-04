@@ -25,12 +25,17 @@ export function OsfBoardSyncButton() {
   };
 
   return (
-    <div className="flex flex-col items-stretch gap-1 sm:items-end">
+    <div className="flex flex-col gap-1">
       <button
         type="button"
         disabled={pending}
         onClick={handleSync}
-        className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
+        className={cn(
+          buttonVariants({
+            variant: "outline",
+            className: "min-h-11 justify-center",
+          }),
+        )}
         aria-busy={pending}
       >
         {pending ? "Syncing…" : "Sync board"}

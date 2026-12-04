@@ -5,10 +5,12 @@ import { Suspense } from "react";
 
 import { OsfBoardCard } from "@/components/staff/osf-board-card";
 import { OsfBoardSyncButton } from "@/components/staff/osf-board-sync-button";
+import { buttonVariants } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/dates";
 import { OSF_PRIORITY_STATUSES } from "@/lib/osf-board/osf-priorities";
 import { listOsfBoard } from "@/lib/osf-board/queries";
 import { rethrowPageAuthError } from "@/lib/auth/page";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "OSF board",
@@ -68,9 +70,18 @@ async function Board({
               </p>
             ) : null}
           </div>
-          <div className="flex flex-wrap items-start gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <OsfBoardSyncButton />
-            <Link href="/staff/osf-imports" prefetch={false} className="inline-flex min-h-11 items-center text-sm underline">
+            <Link
+              href="/staff/osf-imports"
+              prefetch={false}
+              className={cn(
+                buttonVariants({
+                  variant: "outline",
+                  className: "min-h-11 justify-center no-underline",
+                }),
+              )}
+            >
               Upload / OSF Imports
             </Link>
           </div>
