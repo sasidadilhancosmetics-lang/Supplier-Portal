@@ -254,7 +254,7 @@ export function AllocateForm({
                       name={"quantity:" + key}
                       inputMode="decimal"
                       value={qtys[key] ?? ""}
-                      placeholder={line.priceIsAgreed ? suggestedQty(line) : "—"}
+                      placeholder={line.priceIsAgreed && suggestedQty(line) ? `Blank = skip · need ${suggestedQty(line)}` : "Blank = skip"}
                       onChange={(e) => setQtys((prev) => ({ ...prev, [key]: e.target.value }))}
                       disabled={pending || !line.priceIsAgreed}
                       className="min-h-11 w-full rounded-lg border bg-background px-3 text-base tabular-nums disabled:opacity-50"
@@ -295,7 +295,7 @@ export function AllocateForm({
               </fieldset>
             ) : null}
           </div>
-          {selectedCount > 0 && selectedCount < lines.length ? (
+          {lines.length > 1 && selectedCount < lines.length ? (
             <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" name="closeSkipped" className="size-4" />
               Tell {supplierName} the blank items were not selected
