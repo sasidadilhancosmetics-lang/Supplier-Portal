@@ -22,6 +22,7 @@ import { quantityUnits } from "@/lib/requests/availability-splits";
 
 type Line = {
   offerId: string;
+  requestItemId?: string;
   productId?: string;
   productName: string;
   productSku: string | null;
@@ -129,6 +130,7 @@ export function AllocateForm({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           {agreedLines.length} of {lines.length} line{lines.length === 1 ? "" : "s"} ready to order from {supplierName}.
+          {" Only lines with a qty are ordered — leave a line blank to buy it from another supplier."}
           {blockedCount > 0 ? " Lines with a price in negotiation can't be ordered until the supplier answers." : ""}
         </p>
         {agreedLines.length > 0 ? (
@@ -168,6 +170,7 @@ export function AllocateForm({
               <input type="hidden" name="availabilityOfferId" value={line.offerId} />
               <input type="hidden" name="splitDate" value={line.splitDate ?? ""} />
               <input type="hidden" name="allocationRowKey" value={key} />
+              <input type="hidden" name="requestItemId" value={line.requestItemId ?? ""} />
 
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
                 <div className="flex min-w-0 flex-1 gap-3">
@@ -292,13 +295,23 @@ export function AllocateForm({
               </fieldset>
             ) : null}
           </div>
+          {selectedCount > 0 && selectedCount < lines.length ? (
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" name="closeSkipped" className="size-4" />
+              Tell {supplierName} the blank items were not selected
+            </label>
+          ) : null}
           <button
             type="submit"
             disabled={pending || selectedCount === 0}
             aria-busy={pending || undefined}
             className={cn(buttonVariants({ className: "min-h-11 justify-center sm:min-w-52" }))}
           >
-            {pending ? "Creating order…" : "Create purchase order"}
+            {pending
+              ? "Creating order…"
+              : selectedCount > 0
+                ? `Create purchase order (${selectedCount} of ${lines.length} item${lines.length === 1 ? "" : "s"})`
+                : "Create purchase order"}
           </button>
         </div>
       </div>

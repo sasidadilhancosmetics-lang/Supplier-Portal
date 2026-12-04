@@ -8,6 +8,8 @@ import {
   previewAllocation,
 } from "@/lib/orders/allocate";
 import { isOrderDomainError } from "@/lib/orders/errors";
+import { hasQuantity, skippedRequestItemIds } from "@/lib/orders/allocate-form-data";
+import { closeNotSelectedOffers } from "@/lib/requests/close";
 
 export type AllocateActionResult =
   | { ok: true; purchaseOrderId: string; orderNumber: string }
@@ -28,7 +30,7 @@ function readLines(formData: FormData) {
     quantity: keys[index] ? String(formData.get("quantity:" + keys[index]) ?? "") : quantities[index] ?? "",
     splitDate: dates[index] || undefined,
   }));
-  return lines.filter((l) => l.quantity.trim() !== "" && !/^0+(?:\.0+)?$/.test(l.quantity.trim()));
+  return lines.filter((l) => hasQuantity(l.quantity));
 }
 
 export async function allocatePurchaseOrderAction(
@@ -49,6 +51,16 @@ export async function allocatePurchaseOrderAction(
 
   try {
     const result = await allocatePurchaseOrder(input);
+    if (formData.get("closeSkipped") === "on") {
+      const skipped = skippedRequestItemIds(formData);
+      // Separate transaction: the PO is already committed; a failed close only means the supplier isn't told yet.
+      // shortcut: failure is logged, not shown; staff can still use "Close other offers" on Compare suppliers.
+      if (skipped.length) {
+        await closeNotSelectedOffers({ requestItemIds: skipped }).catch((error) =>
+          console.error("closeNotSelectedOffers after allocate failed", error),
+        );
+      }
+    }
     revalidatePath("/staff/requests");
     revalidatePath("/staff/orders");
     redirect(`/staff/orders/${result.purchaseOrderId}`);

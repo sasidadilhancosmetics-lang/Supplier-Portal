@@ -48,6 +48,7 @@ Preserve these; do not weaken them in new work:
 - Positive submit → `SUBMITTED` + **7×24h UTC** reserve from `reservedAt`. Live `SUBMITTED` updates **do not** reset/extend reserve. Fresh clock only after `EXPIRED` / `CANCELLED` / `NOT_AVAILABLE` / new positive submit.
 - Response deadline ≠ reserve expiry.
 - Price agreement history is append/supersede; do not invent agreed prices. PO line `unitPrice` snapshots stay immutable after allocate.
+- **Negotiation is optional** (owner decision, 4 December 2026). Company may allocate at the supplier's own offered price (`QUOTED` with a `SUPPLIER_ORIGINAL`/`SUPPLIER_REVISED` current quote) or an agreed price (`SUPPLIER_CONFIRMED` / `STAFF_ATTESTED_AGREED`). Not orderable while a negotiation is open (`COUNTER_PENDING`, `STAFF_RECORDED_UNCONFIRMED`) or `DECLINED`. Single source: `isOrderablePriceStatus` (`src/lib/pricing/status.ts`), enforced server-side in `requireAgreedPriceForAllocate`.
 
 ### Orders (Stage 6A)
 

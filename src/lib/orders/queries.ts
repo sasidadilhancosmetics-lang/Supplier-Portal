@@ -310,6 +310,7 @@ export async function getPurchaseOrderForSupplier(purchaseOrderId: string) {
 
 export type AllocatableOfferLine = {
   offerId: string;
+  requestItemId: string;
   productName: string;
   productSku: string | null;
   productPhoto: string | null;
@@ -427,6 +428,7 @@ export async function listAllocatableOffersForRequest(
 
     const line = {
       offerId: offer.id,
+      requestItemId: item.id,
       productId: item.product.id,
       productName: item.product.name,
       productSku: item.product.sku,

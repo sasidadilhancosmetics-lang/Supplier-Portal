@@ -20,6 +20,10 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- Order selected items only (4 December, local): Create PO orders only lines with a qty; blank lines are skipped and keep their supplier hold. New opt-in checkbox "Tell <supplier> the blank items were not selected" (shown when some but not all lines have qty) runs existing `closeNotSelectedOffers` after the PO commits — supplier notified, audit written, offers with ordered qty untouched. Separate transaction: if the close fails the PO stands and the error is only logged. `allocate-form-data` tests PASS; `tsc` PASS. Not committed; deploy Portal.
+
+- Order at offered price (4 December, local): Owner decision — negotiation is optional. Staff can allocate at the supplier's offered `QUOTED` price without agreement; negotiate only if the price is too high. Counter-pending / staff-recorded-unconfirmed / declined stay blocked; a QUOTED pointer at a non-supplier quote is rejected. `OrderItem.priceAgreementStatusAtOrder` records `QUOTED` for these lines. UI labels: "offered · Negotiate", "In negotiation", request stat "Price in negotiation". Known gap: dashboard `offerNeedsPriceReview` still flags QUOTED offers. vitest 638 PASS; `tsc` PASS; lint PASS on changed files. Not committed; deploy Portal.
+
 - OSF open-request badge (4 December, local): Board + bucket show **Request open** when any active supplier request exists for that product (`NEW` / `PARTIALLY_RESPONDED` / `RESPONDED`); send is still allowed. Open-request mapper tests PASS; `tsc` PASS. Deploy Portal.
 
 - Supplier mobile workflow cards (3 December, local): Dashboard leads with step cards — company requests, send new item, accepted offers, confirm orders — counts + one Open CTA each. Catalogue header no longer duplicates Send offer. Deploy Portal.
