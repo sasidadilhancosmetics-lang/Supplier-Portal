@@ -69,23 +69,12 @@ export async function getAdminDashboard(rawQuery?: {
 
     const [
       pendingReviewSuppliers,
-      osfNeedsReview,
-      osfReadyToConfirm,
       submittedDeliveries,
       osfBoardAnalytics,
       supplierAlerts,
     ] = await Promise.all([
       prisma.supplier.count({
         where: { companyId, status: "PENDING_REVIEW" },
-      }),
-      prisma.osfImport.count({
-        where: {
-          companyId,
-          status: { in: ["NEEDS_REVIEW", "RECEIVED", "PROCESSED"] },
-        },
-      }),
-      prisma.osfImport.count({
-        where: { companyId, status: "READY_TO_CONFIRM" },
       }),
       prisma.delivery.count({
         where: { companyId, status: { in: ["SUBMITTED", "SCHEDULED"] } },
@@ -104,15 +93,6 @@ export async function getAdminDashboard(rawQuery?: {
         title: "Suppliers awaiting activation",
         detail: `${pendingReviewSuppliers} registration${pendingReviewSuppliers === 1 ? "" : "s"} pending review.`,
         href: "/admin/suppliers?status=PENDING_REVIEW",
-      });
-    }
-    if (osfNeedsReview + osfReadyToConfirm > 0) {
-      alerts.push({
-        id: "osf-imports",
-        tone: "warning",
-        title: "OSF imports need attention",
-        detail: `${osfNeedsReview} in review · ${osfReadyToConfirm} ready to confirm.`,
-        href: "/staff/osf-imports",
       });
     }
     if (openRequests > 0) {
@@ -187,8 +167,6 @@ export async function getStaffDashboard(rawQuery?: {
 
     const canRequests = has("SEND_SUPPLIER_REQUEST");
     const canDeliveries = has("VERIFY_DELIVERY");
-    const canRequirements =
-      has("MANAGE_REQUIREMENTS") || has("CONFIRM_REQUIREMENT") || canRequests;
     const osfThresholdRaw = Array.isArray(rawQuery?.osfThreshold)
       ? rawQuery.osfThreshold[0]
       : rawQuery?.osfThreshold;
@@ -197,27 +175,11 @@ export async function getStaffDashboard(rawQuery?: {
     const now = new Date();
 
     const [
-      osfNeedsAttention,
       nearDeadlineRequests,
       submittedDeliveries,
       osfBoardAnalytics,
       supplierAlerts,
     ] = await Promise.all([
-      canRequirements
-        ? prisma.osfImport.count({
-            where: {
-              companyId,
-              status: {
-                in: [
-                  "NEEDS_REVIEW",
-                  "RECEIVED",
-                  "PROCESSED",
-                  "READY_TO_CONFIRM",
-                ],
-              },
-            },
-          })
-        : Promise.resolve(0),
       canRequests
         ? prisma.supplierRequest.count({
             where: {
@@ -253,15 +215,6 @@ export async function getStaffDashboard(rawQuery?: {
     ]);
 
     const alerts: DashboardAlert[] = [];
-    if (osfNeedsAttention > 0) {
-      alerts.push({
-        id: "osf",
-        tone: "warning",
-        title: "OSF imports need review",
-        detail: `${osfNeedsAttention} import${osfNeedsAttention === 1 ? "" : "s"} not confirmed yet.`,
-        href: "/staff/osf-imports",
-      });
-    }
     if (nearDeadlineRequests > 0) {
       alerts.push({
         id: "deadline",

@@ -23,6 +23,7 @@ import {
 } from "@/app/staff/osf/actions";
 import { OsfSupplierQtyDialog } from "@/components/staff/osf-supplier-qty-dialog";
 import { ProductPhoto } from "@/components/staff/product-photo";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
   clearOsfBoardBucket,
@@ -36,6 +37,7 @@ import {
   type OsfBoardBucketItem,
   type OsfBoardBucketLine,
 } from "@/lib/osf-board/bucket-storage";
+import { osfOpenRequestBadgeLabel } from "@/lib/osf-board/open-requests-summary";
 import { cn } from "@/lib/utils";
 
 const BUCKET_HREF = "/staff/osf/bucket";
@@ -210,6 +212,7 @@ export function OsfBoardBucketProvider({
             rop: row.rop,
             stockOnHand: row.stockOnHand,
             priorityLabel: row.priorityLabel,
+            openRequest: row.openRequest,
           };
         }),
       );
@@ -677,6 +680,7 @@ export function OsfBoardBucketView() {
               ]
                 .filter(Boolean)
                 .join(" · ");
+              const openRequestLabel = osfOpenRequestBadgeLabel(item.openRequest);
 
               return (
                 <li
@@ -713,6 +717,14 @@ export function OsfBoardBucketView() {
                         <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                           {meta}
                         </p>
+                        {openRequestLabel ? (
+                          <div className="space-y-1 pt-1">
+                            <Badge variant="warning">{openRequestLabel}</Badge>
+                            <p className="text-xs text-muted-foreground">
+                              Another request can still be sent.
+                            </p>
+                          </div>
+                        ) : null}
                       </div>
 
                       <dl className="grid grid-cols-3 gap-3 text-sm">

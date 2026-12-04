@@ -12,9 +12,13 @@ import {
   parseCoverageThreshold,
   stockCoverage,
 } from "@/lib/osf-imports/stock-coverage";
+import { attachOpenRequestsToBoardItems } from "@/lib/osf-board/open-requests";
+import type { OsfBoardOpenRequestInfo } from "@/lib/osf-board/open-requests-summary";
 import { withServerTiming } from "@/lib/perf/server-timing";
 import { catalogueImageUrl } from "@/lib/supplier/catalogue-image";
 import { isOsfPriorityStatus } from "@/lib/osf-board/osf-priorities";
+
+export type { OsfBoardOpenRequestInfo };
 
 /** Distinct brands present on the OSF board — one query per request. */
 const listOsfBoardBrands = cache(async (companyId: string) => {
@@ -182,10 +186,11 @@ async function hydrateBoardPage(companyId: string, pageIds: string[]) {
     },
   });
   const byId = new Map(rows.map((row) => [row.id, row]));
-  return pageIds.flatMap((id) => {
+  const items = pageIds.flatMap((id) => {
     const row = byId.get(id);
     return row ? [mapBoardRow(row)] : [];
   });
+  return attachOpenRequestsToBoardItems(companyId, items);
 }
 
 export async function listOsfBoard(raw: {
@@ -304,6 +309,10 @@ export async function listOsfBoard(raw: {
   const hasMore = rows.length > PAGE_SIZE;
   const pageRows = rows.slice(0, PAGE_SIZE);
   const shown = skip + pageRows.length;
+  const items = await attachOpenRequestsToBoardItems(
+    companyId,
+    pageRows.map(mapBoardRow),
+  );
 
   return {
     companyId,
@@ -311,7 +320,7 @@ export async function listOsfBoard(raw: {
     sync: mapSync(sync),
     page,
     hasMore,
-    items: pageRows.map(mapBoardRow),
+    items,
     totalMatching: hasMore ? null : shown,
     matchingLabel: hasMore
       ? `${shown}+ matching items`
@@ -351,9 +360,10 @@ export type OsfBoardBucketDisplayRow = {
   rop: string | null;
   stockOnHand: string | null;
   priorityLabel: string | null;
+  openRequest: OsfBoardOpenRequestInfo | null;
 };
 
-/** Hydrate bucket cards with live board photo / ROP / stock / priority. */
+/** Hydrate bucket cards with live board photo / ROP / stock / priority / open requests. */
 export async function listOsfBoardBucketDisplay(
   workingItemIds: string[],
 ): Promise<OsfBoardBucketDisplayRow[]> {
@@ -375,6 +385,7 @@ export async function listOsfBoardBucketDisplay(
       rop: row.rop,
       stockOnHand: row.stockOnHand,
       priorityLabel,
+      openRequest: row.openRequest,
     };
   });
 }

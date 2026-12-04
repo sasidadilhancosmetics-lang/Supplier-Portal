@@ -9,6 +9,11 @@ export type OsfBoardBucketLine = {
   pricedAt: string | null;
 };
 
+export type OsfBoardBucketOpenRequest = {
+  count: number;
+  latestStatus: string;
+};
+
 export type OsfBoardBucketItem = {
   workingItemId: string;
   sku: string;
@@ -21,6 +26,8 @@ export type OsfBoardBucketItem = {
   rop?: string | null;
   stockOnHand?: string | null;
   priorityLabel?: string | null;
+  /** Live display only — refreshed from the server; not required in localStorage. */
+  openRequest?: OsfBoardBucketOpenRequest | null;
   lines: OsfBoardBucketLine[];
 };
 

@@ -1,6 +1,6 @@
 # Supplier Portal and Cosmo OS status
 
-Updated 3 December 2026. Refresh this record after meaningful work. Prior results are evidence from the named run, not a guarantee about a later working tree.
+Updated 4 December 2026. Refresh this record after meaningful work. Prior results are evidence from the named run, not a guarantee about a later working tree.
 
 ## Working agreement
 
@@ -19,6 +19,8 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 - Responsive company sidebar with permission filtering, collapse preference, accessible mobile drawer, and separate Supplier navigation.
 
 ## Latest verification
+
+- OSF open-request badge (4 December, local): Board + bucket show **Request open** when any active supplier request exists for that product (`NEW` / `PARTIALLY_RESPONDED` / `RESPONDED`); send is still allowed. Open-request mapper tests PASS; `tsc` PASS. Deploy Portal.
 
 - Supplier mobile workflow cards (3 December, local): Dashboard leads with step cards — company requests, send new item, accepted offers, confirm orders — counts + one Open CTA each. Catalogue header no longer duplicates Send offer. Deploy Portal.
 

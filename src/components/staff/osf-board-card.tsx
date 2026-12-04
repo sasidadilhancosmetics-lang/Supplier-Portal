@@ -10,8 +10,13 @@ import {
 import { useOsfBoardBucket } from "@/components/staff/osf-board-bucket";
 import { OsfSupplierQtyDialog } from "@/components/staff/osf-supplier-qty-dialog";
 import { ProductPhoto } from "@/components/staff/product-photo";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import type { OsfBoardBucketLine } from "@/lib/osf-board/bucket-storage";
+import {
+  osfOpenRequestBadgeLabel,
+  type OsfBoardOpenRequestInfo,
+} from "@/lib/osf-board/open-requests-summary";
 import { formatCataloguePrice } from "@/lib/supplier/catalogue-price-format";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +46,7 @@ export type OsfBoardCardItem = {
   coverageLabel: string;
   photo: string | null;
   prices: Partial<Record<(typeof priceLabels)[number][0], string | null>>;
+  openRequest?: OsfBoardOpenRequestInfo | null;
 };
 
 export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
@@ -60,6 +66,7 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
   const bucketLines =
     bucket.find((row) => row.workingItemId === item.id)?.lines ?? [];
   const primaryLine = bucketLines[0] ?? null;
+  const openRequestLabel = osfOpenRequestBadgeLabel(item.openRequest);
 
   useEffect(() => {
     if (inBucket) return;
@@ -122,6 +129,7 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
       rop: item.rop,
       stockOnHand: item.stockOnHand,
       priorityLabel: priority || null,
+      openRequest: item.openRequest ?? null,
       lines: nextLine ? [nextLine] : [],
     });
     if (!result.ok) {
@@ -176,6 +184,14 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
             {item.brandName} · {item.sku}
             {priority ? ` · Priority ${priority}` : ""}
           </p>
+          {openRequestLabel ? (
+            <div className="space-y-1 pt-1">
+              <Badge variant="warning">{openRequestLabel}</Badge>
+              <p className="text-xs text-muted-foreground">
+                Another request can still be sent.
+              </p>
+            </div>
+          ) : null}
         </div>
 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
