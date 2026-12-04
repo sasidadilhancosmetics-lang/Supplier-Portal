@@ -31,6 +31,21 @@ export function isLiveReserve(
 }
 
 /**
+ * True when a loaded offer is still SUBMITTED but its hold date has passed,
+ * i.e. lazy expiry has real work to do. Lets callers skip the per-item
+ * database round trip in the common case where nothing expired.
+ */
+export function reserveNeedsExpiring(
+  offer: {
+    status: AvailabilityOfferStatus | string;
+    reserveExpiresAt: Date | string | null;
+  },
+  now: Date = new Date(),
+): boolean {
+  return offer.status === "SUBMITTED" && offer.reserveExpiresAt != null && !isLiveReserve(offer, now);
+}
+
+/**
  * Resolve reserve timestamps for a submit transition.
  * Fresh 7×24h clock only when entering SUBMITTED from a non-live state.
  * Live SUBMITTED updates preserve the original clock (no extension).

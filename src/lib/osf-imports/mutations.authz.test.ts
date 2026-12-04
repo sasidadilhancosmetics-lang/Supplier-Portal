@@ -18,9 +18,6 @@ vi.mock("@/lib/audit", () => ({
   writeAuditLog: vi.fn(),
 }));
 
-vi.mock("@/lib/products/mutations", () => ({
-}));
-
 vi.mock("@/lib/brands/queries", () => ({
   createBrandForCompany: vi.fn(),
 }));

@@ -175,10 +175,7 @@ export function SupplierComparisonBoard({
       setResult(response);
       if (response.created.length) {
         // Fresh keys for the next order from this screen.
-        for (const created of response.created) {
-          const id = [...groups.values()].find((g) => g.supplierName === created.supplierName)?.supplierId;
-          if (id) delete keysRef.current[id];
-        }
+        for (const created of response.created) delete keysRef.current[created.supplierId];
         setQtys({});
         setApprove(false);
         setReason("");
@@ -253,7 +250,7 @@ export function SupplierComparisonBoard({
             </p>
           ))}
           {result.failed.map((fail) => (
-            <p key={fail.supplierName} className="text-destructive">
+            <p key={fail.supplierId} className="text-destructive">
               {fail.supplierName}: {fail.message}
             </p>
           ))}

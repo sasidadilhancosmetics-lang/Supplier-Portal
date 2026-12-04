@@ -23,11 +23,7 @@ vi.mock("@/lib/auth/guards", () => ({ requireAdmin, requireSupplier }));
 vi.mock("@/lib/suppliers/locking", () => ({ lockSuppliers }));
 vi.mock("@/lib/audit", () => ({ writeAuditLog: vi.fn() }));
 
-import {
-  listCompanyCatalogue,
-  listCompanyCatalogueBrands,
-  listSupplierCataloguePricesForAdmin,
-} from "./company-catalogue";
+import { listSupplierCataloguePricesForAdmin } from "./company-catalogue";
 import { requestCatalogueBrand, reviewCatalogueBrand } from "./catalogue-brands";
 
 const companyId = "company";
@@ -46,81 +42,11 @@ beforeEach(() => {
 });
 
 describe("standing company catalogue", () => {
-  it("requires Admin before reading private prices", async () => {
+  it("requires Admin before reading supplier catalogue prices", async () => {
     requireAdmin.mockRejectedValue(new Error("FORBIDDEN"));
-    await expect(listCompanyCatalogue("", 1)).rejects.toThrow("FORBIDDEN");
+    await expect(listSupplierCataloguePricesForAdmin(supplierId)).rejects.toThrow("FORBIDDEN");
+    expect(db.supplier.findFirst).not.toHaveBeenCalled();
     expect(db.product.findMany).not.toHaveBeenCalled();
-    expect(db.brand.findMany).not.toHaveBeenCalled();
-  });
-
-  it("lists brands with catalogue item counts for the Brands index", async () => {
-    db.brand.findMany.mockResolvedValue([{
-      id: brandId,
-      name: "Anua",
-      products: [{
-        sku: "ANU03_1",
-        catalogueMedia: {
-          imageUrl: "https://cdn.shopify.com/s/files/1/photo.jpg",
-          status: "APPROVED",
-          mappedSku: "ANU03_1",
-        },
-      }],
-      _count: { products: 3 },
-    }]);
-    const brands = await listCompanyCatalogueBrands();
-    expect(brands).toEqual([{
-      id: brandId,
-      name: "Anua",
-      itemCount: 3,
-      photo: "https://cdn.shopify.com/s/files/1/photo.jpg",
-    }]);
-    expect(db.brand.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: {
-        companyId,
-        products: { some: { companyId, companyCatalogueItem: { isNot: null } } },
-      },
-    }));
-  });
-
-  it("keeps company brand choices available when filtering the catalogue", async () => {
-    db.product.findMany.mockResolvedValue([]);
-    const result = await listCompanyCatalogue("missing", 2, brandId);
-    expect(result.brands).toEqual([{ id: brandId, name: "Brand" }]);
-    expect(db.product.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ companyId, brandId, companyCatalogueItem: { isNot: null } }),
-      skip: 25,
-    }));
-    expect(db.brand.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { companyId, products: { some: { companyId, companyCatalogueItem: { isNot: null } } } },
-    }));
-  });
-
-  it("retains each Cosmo price and Admin-only stock for the Admin company", async () => {
-    const prices = { standard: "14500", ogf: "13200", discount: "12100", compareAt: "15500" };
-    db.product.findMany.mockResolvedValue([{
-      id: "product",
-      name: "Serum",
-      sku: "SKU",
-      brand: { name: "Brand" },
-      companyCatalogueItem: {
-        companyPrices: prices,
-        stockOnHand: { toString: () => "12.5" },
-        stockObservedAt: new Date("2026-11-30T10:00:00.000Z"),
-      },
-      catalogueMedia: null,
-    }]);
-    const result = await listCompanyCatalogue("", 1);
-    expect(result.items[0]?.prices).toEqual(prices);
-    expect(result.items[0]?.stockOnHand).toBe("12.5");
-    expect(result.items[0]?.stockObservedAt).toBe("2026-11-30T10:00:00.000Z");
-    expect(db.product.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { companyId, companyCatalogueItem: { isNot: null } },
-      select: expect.objectContaining({
-        companyCatalogueItem: {
-          select: { companyPrices: true, stockOnHand: true, stockObservedAt: true },
-        },
-      }),
-    }));
   });
 
   it("lists supplier prices for Admin without company price fields", async () => {

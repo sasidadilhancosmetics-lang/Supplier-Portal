@@ -9,6 +9,7 @@ import { remainingDeliverable } from "@/lib/deliveries/delivery-math";
 import { loadSubmittedDeliveryHolds } from "@/lib/deliveries/holds";
 import { expireOfferIfNeeded } from "@/lib/requests/availability";
 import { readAvailabilitySplits } from "@/lib/requests/availability-splits";
+import { reserveNeedsExpiring } from "@/lib/requests/reserve";
 import { approvedProductPhoto } from "@/lib/supplier/catalogue-image";
 import { resolveSupplierOrderNextAction } from "@/lib/supplier/order-next-action";
 
@@ -389,7 +390,7 @@ export async function listAllocatableOffersForRequest(
   for (const item of request.items) {
     const agreement = item.availabilityOffer?.priceAgreement ?? null;
     let offer = item.availabilityOffer;
-    if (offer) {
+    if (offer && reserveNeedsExpiring(offer, now)) {
       const expired = await expireOfferIfNeeded(offer.id, offer.supplierId);
       offer = expired
         ? {

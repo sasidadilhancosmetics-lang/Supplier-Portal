@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { computeReserveExpiresAt } from "./constants";
-import { isLiveReserve, resolveReserveOnSubmit } from "./reserve";
+import { isLiveReserve, reserveNeedsExpiring, resolveReserveOnSubmit } from "./reserve";
 
 describe("isLiveReserve", () => {
   const now = new Date("2026-11-12T12:00:00.000Z");
@@ -118,5 +118,17 @@ describe("resolveReserveOnSubmit", () => {
     expect(result.reservedAt).toBeNull();
     expect(result.reserveExpiresAt).toBeNull();
     expect(result.startedFreshClock).toBe(false);
+  });
+});
+
+describe("reserveNeedsExpiring", () => {
+  const now = new Date("2026-11-12T12:00:00.000Z");
+
+  it("is true only for a SUBMITTED offer whose hold date has passed", () => {
+    expect(reserveNeedsExpiring({ status: "SUBMITTED", reserveExpiresAt: new Date("2026-11-12T11:59:59.000Z") }, now)).toBe(true);
+    expect(reserveNeedsExpiring({ status: "SUBMITTED", reserveExpiresAt: new Date("2026-11-12T12:00:01.000Z") }, now)).toBe(false);
+    expect(reserveNeedsExpiring({ status: "SUBMITTED", reserveExpiresAt: null }, now)).toBe(false);
+    expect(reserveNeedsExpiring({ status: "EXPIRED", reserveExpiresAt: new Date("2026-11-01T00:00:00.000Z") }, now)).toBe(false);
+    expect(reserveNeedsExpiring({ status: "DRAFT", reserveExpiresAt: null }, now)).toBe(false);
   });
 });

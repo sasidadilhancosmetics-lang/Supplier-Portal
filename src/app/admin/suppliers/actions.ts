@@ -8,8 +8,6 @@ import {
   changeSupplierStatus,
   createSupplier,
   linkPortalSupplierToCosmoDirectory,
-  updateSupplierCosmoCode,
-  updateSupplierExternalId,
   updateSupplierProfile,
 } from "@/lib/suppliers/mutations";
 import {
@@ -111,59 +109,6 @@ export async function changeSupplierStatusAction(
     if (isSupplierDomainError(error) || isAuthorizationError(error)) {
       return toActionError(error);
     }
-    return toActionError(error);
-  }
-}
-
-export async function updateSupplierExternalIdAction(
-  _prev: ActionResult | undefined,
-  formData: FormData,
-): Promise<ActionResult> {
-  try {
-    const supplierId = String(formData.get("supplierId") ?? "");
-    const expectedRaw = formData.get("expectedExternalId");
-    const expectedExternalId =
-      expectedRaw == null || String(expectedRaw) === ""
-        ? null
-        : String(expectedRaw);
-    await updateSupplierExternalId({
-      supplierId,
-      externalId: String(formData.get("externalId") ?? ""),
-      confirmChange:
-        formData.get("confirmChange") === "true" ||
-        formData.get("confirmChange") === "on" ||
-        formData.get("confirmChange") === "1",
-      expectedExternalId,
-    });
-    revalidatePath("/admin/suppliers");
-    revalidatePath(`/admin/suppliers/${supplierId}`);
-    revalidatePath("/staff/osf-imports");
-    return { ok: true };
-  } catch (error) {
-    return toActionError(error);
-  }
-}
-
-export async function updateSupplierCosmoCodeAction(
-  _prev: ActionResult | undefined,
-  formData: FormData,
-): Promise<ActionResult> {
-  try {
-    const supplierId = String(formData.get("supplierId") ?? "");
-    const expectedRaw = formData.get("expectedCosmoSupplierCode");
-    await updateSupplierCosmoCode({
-      supplierId,
-      cosmoSupplierCode: String(formData.get("cosmoSupplierCode") ?? ""),
-      expectedCosmoSupplierCode:
-        expectedRaw == null || String(expectedRaw) === ""
-          ? null
-          : String(expectedRaw),
-    });
-    revalidatePath("/admin/suppliers");
-    revalidatePath(`/admin/suppliers/${supplierId}`);
-    revalidatePath("/staff/osf");
-    return { ok: true };
-  } catch (error) {
     return toActionError(error);
   }
 }

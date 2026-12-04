@@ -12,6 +12,14 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Scratch / rehearsal artifacts (gitignored, not app source). Flat config
+    // does not read .gitignore, so list them or lint scans thousands of files.
+    "tmp-*/**",
+    "tmp-*.ts",
+    ".local/**",
+    "test-results/**",
+    "playwright-report/**",
+    ".claude/**",
   ]),
 ]);
 

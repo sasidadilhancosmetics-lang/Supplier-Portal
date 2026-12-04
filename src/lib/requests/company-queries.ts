@@ -8,6 +8,7 @@ import { REQUEST_PAGE_SIZE } from "./constants";
 import { RequestDomainError } from "./errors";
 import { expireOfferIfNeeded } from "./availability";
 import { readAvailabilitySplits } from "./availability-splits";
+import { reserveNeedsExpiring } from "./reserve";
 import { isOfferNotSelected } from "./closure-reasons";
 import { supplierRequestListQuerySchema } from "./schema";
 
@@ -114,7 +115,7 @@ export async function getCompanySupplierRequest(supplierRequestId: string) {
   for (const item of request.items) {
     const agreement = item.availabilityOffer?.priceAgreement ?? null;
     let offer = item.availabilityOffer;
-    if (offer) {
+    if (offer && reserveNeedsExpiring(offer, now)) {
       const expired = await expireOfferIfNeeded(offer.id, offer.supplierId);
       offer = expired
         ? {

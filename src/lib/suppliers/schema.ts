@@ -95,24 +95,6 @@ export const updateSupplierExternalIdSchema = z.object({
   ),
 });
 
-const cosmoSupplierCodeSchema = z.preprocess((value) => {
-  if (value === undefined || value === null) return null;
-  const trimmed = String(value).trim().toUpperCase();
-  return trimmed.length > 0 ? trimmed : null;
-}, z.union([
-  z.string().regex(/^[A-Z0-9][A-Z0-9_-]{0,31}$/),
-  z.null(),
-]));
-
-export const updateSupplierCosmoCodeSchema = z.object({
-  supplierId: z.string().min(1),
-  cosmoSupplierCode: cosmoSupplierCodeSchema,
-  expectedCosmoSupplierCode: z.preprocess(
-    nullableExternalIdInput,
-    z.string().max(32).nullable(),
-  ),
-});
-
 /** Map an unresolved Cosmo suggestion identity onto an existing Portal supplier. */
 export const mapUnresolvedCosmoSupplierSchema = z.object({
   importId: z.string().min(1),

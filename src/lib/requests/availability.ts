@@ -32,7 +32,7 @@ import {
 } from "@/lib/pricing/supplier-negotiation-display";
 
 import { RequestDomainError } from "./errors";
-import { resolveReserveOnSubmit } from "./reserve";
+import { reserveNeedsExpiring, resolveReserveOnSubmit } from "./reserve";
 import { readAvailabilitySplits, totalAvailability, type AvailabilitySplit } from "./availability-splits";
 import {
   availabilityFieldErrorsFromZod,
@@ -221,15 +221,20 @@ export async function saveAvailabilityDraft(raw: unknown) {
     user.supplierId!,
   );
 
+  let expiredAny = false;
   for (const item of request.items) {
-    if (item.availabilityOffer) {
+    if (item.availabilityOffer && reserveNeedsExpiring(item.availabilityOffer)) {
       await expireOfferIfNeeded(item.availabilityOffer.id, user.supplierId!);
+      expiredAny = true;
     }
   }
-  request = await loadOwnedRequest(
-    parsed.data.supplierRequestId,
-    user.supplierId!,
-  );
+  // Reload only when an expiry was written; otherwise the loaded rows are current.
+  if (expiredAny) {
+    request = await loadOwnedRequest(
+      parsed.data.supplierRequestId,
+      user.supplierId!,
+    );
+  }
 
   const itemById = new Map(request.items.map((item) => [item.id, item]));
 
@@ -382,15 +387,20 @@ export async function submitAvailability(raw: unknown) {
     parsed.data.supplierRequestId,
     user.supplierId!,
   );
+  let expiredAny = false;
   for (const item of request.items) {
-    if (item.availabilityOffer) {
+    if (item.availabilityOffer && reserveNeedsExpiring(item.availabilityOffer)) {
       await expireOfferIfNeeded(item.availabilityOffer.id, user.supplierId!);
+      expiredAny = true;
     }
   }
-  request = await loadOwnedRequest(
-    parsed.data.supplierRequestId,
-    user.supplierId!,
-  );
+  // Reload only when an expiry was written; otherwise the loaded rows are current.
+  if (expiredAny) {
+    request = await loadOwnedRequest(
+      parsed.data.supplierRequestId,
+      user.supplierId!,
+    );
+  }
   const itemById = new Map(request.items.map((item) => [item.id, item]));
   const now = new Date();
 
@@ -834,7 +844,7 @@ export async function getSupplierRequestForSupplier(supplierRequestId: string) {
   for (const item of request.items) {
     const agreement = item.availabilityOffer?.priceAgreement ?? null;
     let offer = item.availabilityOffer;
-    if (offer) {
+    if (offer && reserveNeedsExpiring(offer)) {
       const expired = await expireOfferIfNeeded(offer.id, supplierId);
       offer = expired
         ? {

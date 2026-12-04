@@ -20,7 +20,6 @@ import {
   linkPortalSupplierToCosmoDirectorySchema,
   mapUnresolvedCosmoSupplierSchema,
   supplierStatusChangeSchema,
-  updateSupplierCosmoCodeSchema,
   updateSupplierExternalIdSchema,
   updateSupplierSchema,
   type SupplierProfileInput,
@@ -822,61 +821,6 @@ export async function linkPortalSupplierToCosmoDirectory(raw: unknown) {
     cosmoSupplierCode: nextCode,
     cosmoSupplierName: nextName,
   };
-}
-
-/** Set or clear Cosmo supplier code (e.g. OUT0119) for Portal↔Cosmo mapping. */
-export async function updateSupplierCosmoCode(raw: unknown) {
-  const admin = await requireAdmin();
-  const parsed = updateSupplierCosmoCodeSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new SupplierDomainError(
-      "VALIDATION",
-      parsed.error.issues[0]?.message ?? "Invalid Cosmo supplier code.",
-    );
-  }
-  const { supplierId, cosmoSupplierCode, expectedCosmoSupplierCode } = parsed.data;
-  const expected = expectedCosmoSupplierCode?.trim().toUpperCase() || null;
-  const next = cosmoSupplierCode;
-
-  const existing = await prisma.supplier.findFirst({
-    where: { id: supplierId, companyId: admin.companyId },
-    select: { id: true, cosmoSupplierCode: true },
-  });
-  if (!existing) throw new SupplierDomainError("NOT_FOUND", "Supplier not found.");
-  const current = existing.cosmoSupplierCode?.trim().toUpperCase() || null;
-  if (current !== expected) {
-    throw new SupplierDomainError(
-      "EXTERNAL_ID_CONFLICT",
-      "This supplier's Cosmo code changed. Refresh and try again.",
-    );
-  }
-  if (current === next) return { id: existing.id, cosmoSupplierCode: current };
-
-  if (next != null) {
-    const clash = await prisma.supplier.findFirst({
-      where: { companyId: admin.companyId, cosmoSupplierCode: next, NOT: { id: existing.id } },
-      select: { id: true },
-    });
-    if (clash) {
-      throw new SupplierDomainError(
-        "DUPLICATE_EXTERNAL_ID",
-        "That Cosmo supplier code is already mapped to another supplier.",
-      );
-    }
-  }
-
-  await prisma.supplier.update({
-    where: { id: existing.id },
-    data: { cosmoSupplierCode: next },
-  });
-  await writeSupplierAuditLog({
-    actorUserId: admin.id,
-    entityId: existing.id,
-    action: "UPDATE",
-    beforeJson: { cosmoSupplierCode: current },
-    afterJson: { cosmoSupplierCode: next },
-  });
-  return { id: existing.id, cosmoSupplierCode: next };
 }
 
 export type { SupplierProfileInput };

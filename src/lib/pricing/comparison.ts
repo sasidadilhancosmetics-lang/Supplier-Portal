@@ -30,6 +30,9 @@ export async function getProductPriceComparison(productId: string) {
   const liveOffers = await prisma.availabilityOffer.findMany({
     where: {
       status: "SUBMITTED",
+      // Expiry is lazy (status flips only when the request is opened), so
+      // check the hold date too — otherwise lapsed offers look live.
+      reserveExpiresAt: { gt: new Date() },
       requestItem: {
         productId,
         supplierRequest: { companyId: user.companyId },

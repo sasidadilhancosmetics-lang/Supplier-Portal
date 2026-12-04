@@ -48,8 +48,8 @@ export async function withdrawSupplierRequestAction(supplierRequestId: string): 
 }
 
 export type CompareAllocateResult = {
-  created: { supplierName: string; purchaseOrderId: string; orderNumber: string }[];
-  failed: { supplierName: string; message: string; code?: string }[];
+  created: { supplierId: string; supplierName: string; purchaseOrderId: string; orderNumber: string }[];
+  failed: { supplierId: string; supplierName: string; message: string; code?: string }[];
 };
 
 /**
@@ -80,12 +80,12 @@ export async function allocateFromComparisonAction(input: {
           ? { acknowledged: true, reason: input.abovePlan.reason.trim() }
           : undefined,
       });
-      result.created.push({ supplierName: group.supplierName, ...po });
+      result.created.push({ supplierId: group.supplierId, supplierName: group.supplierName, ...po });
     } catch (error) {
       if (isOrderDomainError(error)) {
-        result.failed.push({ supplierName: group.supplierName, message: error.message, code: error.code });
+        result.failed.push({ supplierId: group.supplierId, supplierName: group.supplierName, message: error.message, code: error.code });
       } else if (isAuthorizationError(error)) {
-        result.failed.push({ supplierName: group.supplierName, message: "Not allowed to create orders." });
+        result.failed.push({ supplierId: group.supplierId, supplierName: group.supplierName, message: "Not allowed to create orders." });
       } else {
         throw error;
       }
