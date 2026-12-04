@@ -69,9 +69,11 @@ export function supplierOfferStatusLabel(status: string): string {
 
 /** Item still needs an availability answer from the supplier. */
 export function itemNeedsAvailabilityAnswer(item: {
-  offer: { status: string } | null;
+  offer: { status: string; notSelected?: boolean } | null;
 }): boolean {
   if (!item.offer) return true;
+  // Company closed it ("not selected this time") — nothing for the supplier to do.
+  if (item.offer.notSelected) return false;
   return (
     item.offer.status === "DRAFT" ||
     item.offer.status === "EXPIRED" ||
@@ -84,7 +86,7 @@ export function itemNeedsAvailabilityAnswer(item: {
  * submitted (or not-available) answer. Unanswered lines force the form open.
  */
 export function shouldCollapseAvailabilityEditor(
-  items: Array<{ offer: { status: string } | null }>,
+  items: Array<{ offer: { status: string; notSelected?: boolean } | null }>,
 ): boolean {
   if (items.length === 0) return false;
   return items.every((item) => !itemNeedsAvailabilityAnswer(item));

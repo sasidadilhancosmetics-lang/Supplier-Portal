@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 
 import {
   allocatePurchaseOrderAction,
   type AllocateActionResult,
 } from "@/app/staff/orders/actions";
+import { ProductPhotoThumb } from "@/components/supplier/product-photo-viewer";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { formatCalendarDate, formatDateTime } from "@/lib/dates";
 import {
@@ -13,6 +16,7 @@ import {
   allocatePreviewOrderTotal,
   formatOrderMoney,
 } from "@/lib/orders/order-pricing";
+import { offerVsRequestLabel } from "@/lib/requests/comparison-state";
 import { cn } from "@/lib/utils";
 import { quantityUnits } from "@/lib/requests/availability-splits";
 
@@ -21,6 +25,8 @@ type Line = {
   productId?: string;
   productName: string;
   productSku: string | null;
+  productPhoto?: string | null;
+  unitOfMeasure?: string | null;
   quantityPlanned: string | null;
   remainingPlan?: string | null;
   quantityDeclared: string;
@@ -39,6 +45,15 @@ type Line = {
 
 function rowKey(line: Line) {
   return line.splitDate ? line.offerId + ":" + line.splitDate : line.offerId;
+}
+
+/** Suggested qty: what is still needed, capped by what this offer can give. */
+function suggestedQty(line: Line) {
+  const remaining = Number(line.remainingAllocatable ?? line.quantityDeclared);
+  const plan = line.remainingPlan ?? line.quantityPlanned;
+  const need = plan == null ? remaining : Math.max(0, Number(plan));
+  const value = Math.min(remaining, need);
+  return value > 0 ? String(Number(value.toFixed(4))) : "";
 }
 
 export function AllocateForm({
@@ -76,206 +91,210 @@ export function AllocateForm({
   }, [lines, qtys]);
 
   const linePreviews = useMemo(() => {
-    return lines.map((line) => {
-      const total = allocatePreviewLineTotal({
-        quantityInput: qtys[rowKey(line)],
-        agreedUnitPrice: line.priceIsAgreed ? line.agreedUnitPrice : null,
-      });
-      return {
-        key: rowKey(line),
-        lineTotal: total,
-        lineTotalLabel: total ? formatOrderMoney(total, "LKR") : "—",
-      };
-    });
+    return new Map(
+      lines.map((line) => {
+        const total = allocatePreviewLineTotal({
+          quantityInput: qtys[rowKey(line)],
+          agreedUnitPrice: line.priceIsAgreed ? line.agreedUnitPrice : null,
+        });
+        return [rowKey(line), total] as const;
+      }),
+    );
   }, [lines, qtys]);
 
-  const orderPreview = useMemo(() => {
-    const total = allocatePreviewOrderTotal(
-      linePreviews.map((p) => p.lineTotal),
-    );
-    return {
-      total,
-      totalLabel: total ? formatOrderMoney(total, "LKR") : "—",
-    };
+  const orderTotal = useMemo(() => {
+    const total = allocatePreviewOrderTotal([...linePreviews.values()]);
+    return total ? formatOrderMoney(total, "LKR") : "—";
   }, [linePreviews]);
 
+  const selectedCount = lines.filter((line) => Number(qtys[rowKey(line)] || 0) > 0).length;
+  const agreedLines = lines.filter((line) => line.priceIsAgreed);
+  const blockedCount = lines.length - agreedLines.length;
+  const showApproval = needsAbovePlanHint || (state && !state.ok && state.code === "ABOVE_PLAN_REQUIRED");
+
+  const handleFillNeeded = () => {
+    setQtys((prev) => {
+      const next = { ...prev };
+      for (const line of agreedLines) next[rowKey(line)] = suggestedQty(line);
+      return next;
+    });
+  };
+
   return (
-    <form action={action} className="flex flex-col gap-6">
+    <form action={action} className="flex flex-col gap-5 pb-32">
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <input type="hidden" name="supplierId" value={supplierId} />
       <input type="hidden" name="requestId" value={requestId} />
 
-      <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-medium">Allocate from {supplierName}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Enter quantities against submitted offers with an agreed price only.
-          Unconfirmed quotes are not copied onto the purchase order. Line totals
-          below are a preview — the server recalculates on create.
+          {agreedLines.length} of {lines.length} line{lines.length === 1 ? "" : "s"} ready to order from {supplierName}.
+          {blockedCount > 0 ? " Lines without an agreed price can't be ordered yet." : ""}
         </p>
+        {agreedLines.length > 0 ? (
+          <button
+            type="button"
+            onClick={handleFillNeeded}
+            disabled={pending}
+            className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
+          >
+            Fill what&apos;s still needed
+          </button>
+        ) : null}
       </div>
 
       {state && !state.ok ? (
         <div
           role="alert"
-          className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           {state.message}
         </div>
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b bg-muted/50">
-            <tr>
-              <th className="px-3 py-3 font-medium">Product</th>
-              <th className="px-3 py-3 font-medium">Agreed price</th>
-              <th className="px-3 py-3 font-medium">Declared</th>
-              <th className="px-3 py-3 font-medium">Ordered</th>
-              <th className="px-3 py-3 font-medium">Remaining</th>
-              <th className="px-3 py-3 font-medium">Uncovered plan</th>
-              <th className="px-3 py-3 font-medium">Date</th>
-              <th className="px-3 py-3 font-medium">Reserve</th>
-              <th className="px-3 py-3 font-medium">Allocate qty</th>
-              <th className="px-3 py-3 font-medium">Line total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((line) => {
-              const preview = linePreviews.find(
-                (p) => p.key === rowKey(line),
-              );
-              return (
-                <tr key={rowKey(line)} className="border-b last:border-0">
-                  <td className="px-3 py-3">
-                    <div className="font-medium">{line.productName}</div>
-                    <div className="text-muted-foreground">
-                      {line.productSku ?? "—"} · {line.status}
-                    </div>
-                    <input
-                      type="hidden"
-                      name="availabilityOfferId"
-                      value={line.offerId}
-                    />
-                    <input type="hidden" name="splitDate" value={line.splitDate ?? ""} />
-                    <input type="hidden" name="allocationRowKey" value={rowKey(line)} />
-                  </td>
-                  <td className="px-3 py-3">
-                    {line.priceIsAgreed && line.agreedUnitPrice ? (
-                      <span>{line.agreedUnitPrice} LKR</span>
-                    ) : (
-                      <span className="text-destructive">
-                        Not agreed
-                        {line.priceAgreementStatus
-                          ? ` (${line.priceAgreementStatus})`
-                          : ""}
-                        {line.productId ? (
-                          <>
-                            {" · "}
-                            <a
-                              href={`/staff/offers/${line.offerId}/negotiate`}
-                              className="underline underline-offset-2"
-                            >
-                              Negotiate
-                            </a>
-                          </>
-                        ) : null}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-3 py-3">
-                    {line.splitQuantity ? line.splitQuantity + " on this date" : line.quantityDeclared}
-                    <div className="text-xs text-muted-foreground">
-                      {line.splitQuantity && <>Total offered {line.quantityDeclared} · </>}
-                      Requested {line.quantityRequested ?? "—"}
-                    </div>
-                  </td>
-                  <td className="px-3 py-3">{line.quantityOrderedActive}</td>
-                  <td className="px-3 py-3">
-                    {line.remainingAllocatable ?? "—"}
-                  </td>
-                  <td className="px-3 py-3">
-                    {line.remainingPlan ?? line.quantityPlanned ?? "—"}
-                    {line.quantityPlanned ? (
-                      <div className="text-xs text-muted-foreground">
-                        Planned {line.quantityPlanned}
+      <ul className="flex flex-col gap-3">
+        {lines.map((line) => {
+          const key = rowKey(line);
+          const total = linePreviews.get(key);
+          const unit = line.unitOfMeasure ? ` ${line.unitOfMeasure}` : "";
+          const requested = line.quantityRequested != null ? Number(line.quantityRequested) : null;
+          const diff = requested === null ? null : offerVsRequestLabel(requested, Number(line.quantityDeclared));
+          const stillNeeded = line.remainingPlan ?? line.quantityPlanned;
+          return (
+            <li
+              key={key}
+              className={cn("rounded-xl border bg-card p-4", !line.priceIsAgreed && "border-warning/40")}
+            >
+              <input type="hidden" name="availabilityOfferId" value={line.offerId} />
+              <input type="hidden" name="splitDate" value={line.splitDate ?? ""} />
+              <input type="hidden" name="allocationRowKey" value={key} />
+
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+                <div className="flex min-w-0 flex-1 gap-3">
+                  <ProductPhotoThumb url={line.productPhoto} alt={line.productName} />
+                  <div className="min-w-0 flex-1 space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="text-base font-semibold leading-snug [overflow-wrap:anywhere]">
+                          {line.productName}
+                        </h3>
+                        <p className="text-xs text-muted-foreground">
+                          {line.productSku ?? "—"}
+                          {line.splitDate ? ` · delivery ${formatCalendarDate(line.availableDate)}` : ""}
+                        </p>
                       </div>
-                    ) : null}
-                  </td>
-                  <td className="px-3 py-3 text-muted-foreground">
-                    {formatCalendarDate(line.availableDate)}
-                  </td>
-                  <td className="px-3 py-3 text-muted-foreground">
-                    {formatDateTime(line.reserveExpiresAt)}
-                  </td>
-                  <td className="px-3 py-3">
+                      {line.priceIsAgreed && line.agreedUnitPrice ? (
+                        <Badge variant="success">{line.agreedUnitPrice} LKR · agreed</Badge>
+                      ) : (
+                        <Link
+                          href={`/staff/offers/${line.offerId}/negotiate`}
+                          className="inline-flex min-h-8 items-center rounded-full border border-warning/50 px-3 text-xs font-medium text-warning hover:bg-warning/10"
+                        >
+                          Price not agreed · Negotiate
+                        </Link>
+                      )}
+                    </div>
+
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Still needed</dt>
+                        <dd className="font-medium tabular-nums text-primary">
+                          {stillNeeded ?? "—"}
+                          {unit}
+                        </dd>
+                        {line.quantityPlanned ? (
+                          <dd className="text-xs text-muted-foreground">of {line.quantityPlanned} planned</dd>
+                        ) : null}
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Can order</dt>
+                        <dd className="font-medium tabular-nums">{line.remainingAllocatable ?? "—"}</dd>
+                        <dd className="text-xs text-muted-foreground">
+                          {line.splitQuantity
+                            ? `${line.splitQuantity} on this date · ${line.quantityDeclared} total`
+                            : `Offered ${line.quantityDeclared} · asked ${line.quantityRequested ?? "—"}`}
+                        </dd>
+                        {diff ? (
+                          <dd className={cn("text-xs", diff.startsWith("+") ? "text-primary" : "text-muted-foreground")}>
+                            {diff}
+                          </dd>
+                        ) : null}
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Delivery</dt>
+                        <dd className="text-muted-foreground">{formatCalendarDate(line.availableDate) || "—"}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Held until</dt>
+                        <dd className="text-muted-foreground" title={formatDateTime(line.reserveExpiresAt)}>
+                          {formatCalendarDate(line.reserveExpiresAt) || "—"}
+                        </dd>
+                        {Number(line.quantityOrderedActive) > 0 ? (
+                          <dd className="text-xs text-muted-foreground">Already ordered {line.quantityOrderedActive}</dd>
+                        ) : null}
+                      </div>
+                    </dl>
+                  </div>
+                </div>
+
+                <div className="flex items-end gap-3 border-t pt-3 lg:w-56 lg:flex-col lg:items-stretch lg:border-s lg:border-t-0 lg:ps-4 lg:pt-0">
+                  <label className="flex flex-1 flex-col gap-1.5">
+                    <span className="text-xs text-muted-foreground">Order qty</span>
                     <input
-                      name={"quantity:" + rowKey(line)}
+                      name={"quantity:" + key}
                       inputMode="decimal"
-                      value={qtys[rowKey(line)] ?? ""}
-                      onChange={(e) =>
-                        setQtys((prev) => ({
-                          ...prev,
-                          [rowKey(line)]: e.target.value,
-                        }))
-                      }
+                      value={qtys[key] ?? ""}
+                      placeholder={line.priceIsAgreed ? suggestedQty(line) : "—"}
+                      onChange={(e) => setQtys((prev) => ({ ...prev, [key]: e.target.value }))}
                       disabled={pending || !line.priceIsAgreed}
-                      className="min-h-11 w-28 rounded-lg border border-border bg-background px-3 text-sm disabled:opacity-60"
+                      className="min-h-11 w-full rounded-lg border bg-background px-3 text-base tabular-nums disabled:opacity-50"
                       aria-label={`Quantity for ${line.productName}${line.splitDate ? " on " + line.splitDate : ""}`}
                     />
-                  </td>
-                  <td className="px-3 py-3 tabular-nums">
-                    {preview?.lineTotalLabel ?? "—"}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                  </label>
+                  <p className="min-w-24 pb-3 text-right text-sm tabular-nums lg:pb-0">
+                    {total ? formatOrderMoney(total, "LKR") : "—"}
+                  </p>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0 space-y-2">
+            <p className="text-sm">
+              <span className="font-medium tabular-nums">{selectedCount}</span> line{selectedCount === 1 ? "" : "s"} · Est.{" "}
+              <span className="font-semibold tabular-nums">{orderTotal}</span>
+              <span className="ms-2 text-xs text-muted-foreground">Final total is recalculated on create.</span>
+            </p>
+            {showApproval ? (
+              <fieldset className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <legend className="sr-only">Approve extra quantity</legend>
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input type="checkbox" name="abovePlanAcknowledged" className="size-4" />
+                  Approve ordering above need/request
+                </label>
+                <input
+                  name="abovePlanReason"
+                  placeholder="Reason"
+                  aria-label="Reason for ordering extra"
+                  className="min-h-11 rounded-lg border bg-background px-3 text-sm sm:w-64"
+                />
+              </fieldset>
+            ) : null}
+          </div>
+          <button
+            type="submit"
+            disabled={pending || selectedCount === 0}
+            aria-busy={pending || undefined}
+            className={cn(buttonVariants({ className: "min-h-11 justify-center sm:min-w-52" }))}
+          >
+            {pending ? "Creating order…" : "Create purchase order"}
+          </button>
+        </div>
       </div>
-
-      <div
-        className="flex flex-col gap-1 rounded-lg border border-border bg-muted/30 px-4 py-3"
-        aria-live="polite"
-      >
-        <p className="text-sm font-medium">Estimated order total</p>
-        <p className="text-lg font-semibold tabular-nums">
-          {orderPreview.totalLabel}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Preview only. Final totals use server-validated quantities and agreed
-          prices.
-        </p>
-      </div>
-
-      <fieldset className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-        <legend className="px-1 text-sm font-medium">Approve extra quantity</legend>
-        <p className="text-sm text-muted-foreground">
-          Required when ordering above the supplier request or remaining plan.
-          {needsAbovePlanHint
-            ? " Current inputs look above remaining plan."
-            : null}
-        </p>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" name="abovePlanAcknowledged" />
-          I approve ordering above the requested quantity or remaining plan
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="font-medium">Reason</span>
-          <textarea
-            name="abovePlanReason"
-            rows={2}
-            className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-          />
-        </label>
-      </fieldset>
-
-      <button
-        type="submit"
-        disabled={pending}
-        className={cn(buttonVariants({ className: "min-h-11 w-fit" }))}
-      >
-        {pending ? "Creating order…" : "Create purchase order"}
-      </button>
     </form>
   );
 }

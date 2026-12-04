@@ -16,6 +16,7 @@ import { createId } from "@/lib/id";
 import { loadSavedRequestPrices } from "@/lib/supplier/catalogue";
 import { compatibleCataloguePrice } from "@/lib/supplier/catalogue-price-suggestion";
 import { approvedProductPhoto } from "@/lib/supplier/catalogue-image";
+import { isOfferNotSelected } from "./closure-reasons";
 import { createUserNotification } from "@/lib/notifications";
 
 import { parseCalendarDateInput } from "@/lib/dates";
@@ -80,7 +81,11 @@ function parseDate(value: string | undefined): Date | null {
   return d;
 }
 
-async function loadOwnedRequest(supplierRequestId: string, supplierId: string) {
+async function loadOwnedRequest(
+  supplierRequestId: string,
+  supplierId: string,
+  options: { allowClosed?: boolean } = {},
+) {
   const request = await prisma.supplierRequest.findFirst({
     where: { id: supplierRequestId, supplierId },
     include: {
@@ -133,7 +138,7 @@ async function loadOwnedRequest(supplierRequestId: string, supplierId: string) {
   if (!request) {
     throw new RequestDomainError("NOT_FOUND", "Request not found.");
   }
-  if (request.status === "CANCELLED" || request.status === "CLOSED") {
+  if (!options.allowClosed && (request.status === "CANCELLED" || request.status === "CLOSED")) {
     throw new RequestDomainError(
       "INVALID_STATUS",
       "This request can no longer be answered.",
@@ -238,6 +243,8 @@ export async function saveAvailabilityDraft(raw: unknown) {
       const qty = parseQty(line);
       const availableDate = availabilityDate(line);
       const existing = item.availabilityOffer;
+      // Company closed this line ("not selected"): read-only for the supplier.
+      if (isOfferNotSelected(existing)) continue;
 
       if (
         existing &&
@@ -396,6 +403,8 @@ export async function submitAvailability(raw: unknown) {
       if (!item || item.supplierId !== user.supplierId) {
         throw new RequestDomainError("NOT_FOUND", "Request line not found.");
       }
+      // Company closed this line ("not selected"): read-only for the supplier.
+      if (isOfferNotSelected(item.availabilityOffer)) continue;
 
       const qty = parseQty(line);
       // Unanswered on submit: skip (remain pending).
@@ -793,7 +802,8 @@ export async function expireOfferIfNeeded(offerId: string, supplierId: string) {
 export async function getSupplierRequestForSupplier(supplierRequestId: string) {
   const user = await requireSupplier();
   const supplierId = user.supplierId!;
-  const request = await loadOwnedRequest(supplierRequestId, supplierId);
+  // Read-only view still works after the company closes the request.
+  const request = await loadOwnedRequest(supplierRequestId, supplierId, { allowClosed: true });
   const candidateIds = request.items.filter(({ product, availabilityOffer }) =>
     product.unitOfMeasure?.trim() &&
     (!availabilityOffer || (availabilityOffer.status === "DRAFT" &&
@@ -903,6 +913,7 @@ export async function getSupplierRequestForSupplier(supplierRequestId: string) {
             reserveExpiresAt: offer.reserveExpiresAt,
             notes: offer.notes,
             version: offer.version,
+            notSelected: isOfferNotSelected(offer),
             priceAgreement: agreement
               ? {
                   status: agreement.status,

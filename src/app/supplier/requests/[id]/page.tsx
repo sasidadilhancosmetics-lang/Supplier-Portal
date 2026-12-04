@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AvailabilityForm } from "@/components/supplier/availability-form";
+import { ClosedRequestNotice } from "@/components/supplier/closed-request-notice";
 import { PriceCounterResponse } from "@/components/supplier/price-counter-response";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -91,21 +92,27 @@ export default async function SupplierRequestDetailPage({
         </p>
       ) : null}
 
-      {/* Pending counters stay visible even when availability was already submitted. */}
-      <div id="price-counter-section">
-        <PriceCounterResponse
-          supplierRequestId={request.id}
-          items={request.items}
-          focusOfferId={focusOfferId}
-          autoFocus={focusCounter}
-        />
-      </div>
+      {request.status === "CLOSED" || request.status === "CANCELLED" ? (
+        <ClosedRequestNotice items={request.items} />
+      ) : (
+        <>
+          {/* Pending counters stay visible even when availability was already submitted. */}
+          <div id="price-counter-section">
+            <PriceCounterResponse
+              supplierRequestId={request.id}
+              items={request.items}
+              focusOfferId={focusOfferId}
+              autoFocus={focusCounter}
+            />
+          </div>
 
-      {/* Summary shows only when not editing — handled inside AvailabilityForm */}
-      <AvailabilityForm
-        supplierRequestId={request.id}
-        items={request.items}
-      />
+          {/* Summary shows only when not editing — handled inside AvailabilityForm */}
+          <AvailabilityForm
+            supplierRequestId={request.id}
+            items={request.items}
+          />
+        </>
+      )}
     </div>
   );
 }

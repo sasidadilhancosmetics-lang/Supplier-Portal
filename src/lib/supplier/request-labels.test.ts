@@ -59,4 +59,11 @@ describe("availability editor collapse", () => {
       itemNeedsAvailabilityAnswer({ offer: { status: "SUBMITTED" } }),
     ).toBe(false);
   });
+
+  it("does not ask again for a line the company closed as not selected", () => {
+    expect(
+      itemNeedsAvailabilityAnswer({ offer: { status: "CANCELLED", notSelected: true } }),
+    ).toBe(false);
+    expect(itemNeedsAvailabilityAnswer({ offer: { status: "CANCELLED" } })).toBe(true);
+  });
 });

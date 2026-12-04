@@ -189,6 +189,17 @@ Admin supplier profile Brands (`supportsAllBrands` / `SupplierBrand`) control bo
 - New photo items are **one-time buys**: Accept may create a `PROVISIONAL` Product for the PO line only; no catalogue brand auto-grant and no ERP master invent.
 - Requirements.md “Interested / reconfirm” wording is superseded for this MVP by Accept → PO.
 
+## Multi-supplier comparison and closing offers (4 December 2026)
+
+Decided by the product owner:
+
+- **Compare + order:** `/staff/requests/compare/[requirementId]` shows every supplier asked for the same items side by side (offered qty, +extra/short, price, agreed status, delivery, reserve, no response). Staff enter qty on one or more suppliers; each supplier gets its own PO through the normal allocate path (separate transaction and idempotency key per supplier; partial success is reported per supplier). Offers with several delivery dates are ordered from the per-supplier Allocate page.
+- **Offers not picked:** closed only by an explicit staff action ("Close other offers"), never automatically. Open offers with zero ordered qty become `CANCELLED` with `cancelReason = "Not selected by company"`; reserve timestamps are not moved; offers with ordered qty are never touched. Suppliers get an in-app notification and see the line as "Not selected this time" (read-only; it can't be answered again).
+- **No response:** after the deadline staff see "No response"; nothing auto-expires. Staff may **Withdraw** a request → `SupplierRequest.status = CLOSED`, `cancelReason = "Withdrawn by company"`, open zero-ordered offers cancelled, supplier notified, existing POs unaffected. Suppliers can still open it read-only.
+- **Plan quantity on board send:** when one send asks several suppliers for the same item, `RequirementItem.quantityPlanned` is the largest qty sent (the real need), not the sum, so ordering beyond the need from a second supplier requires the above-plan approval.
+
+No schema migration: uses existing `CANCELLED`/`CLOSED` statuses and `cancelReason` columns. Code: `src/lib/requests/close.ts`, `comparison.ts`, `closure-reasons.ts`.
+
 ## Open
 
 - Final staff permission catalog (`StaffPermissionCode` is provisional)

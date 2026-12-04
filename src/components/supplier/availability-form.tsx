@@ -51,6 +51,7 @@ type ItemRow = {
     reserveExpiresAt: Date | string | null;
     notes: string | null;
     version: number;
+    notSelected?: boolean;
     priceAgreement?: {
       status: string;
       version: number;
@@ -325,6 +326,20 @@ export function AvailabilityForm({
       }}>
         <input type="hidden" name="supplierRequestId" value={supplierRequestId} />
         {items.map((item) => {
+          // Closed by the company: read-only, and not posted with the form.
+          if (item.offer?.notSelected) {
+            return (
+              <div key={item.id} className="flex items-start gap-3 rounded-lg border border-border p-4 opacity-80">
+                <ProductPhotoThumb url={item.product.photo} alt={item.product.name} />
+                <div className="flex min-w-0 flex-col gap-1">
+                  <p className="font-medium leading-snug [overflow-wrap:anywhere]">{item.product.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    Not selected this time. No reply needed.
+                  </p>
+                </div>
+              </div>
+            );
+          }
           const qtyError = fieldError(activeErrorState, `${item.id}:quantity`);
           const dateError = fieldError(activeErrorState, `${item.id}:date`);
           const priceError = fieldError(activeErrorState, `${item.id}:unitPrice`);

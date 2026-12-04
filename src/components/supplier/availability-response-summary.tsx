@@ -13,6 +13,7 @@ type SummaryItem = {
   product: { name: string; unitOfMeasure?: string | null; photo?: string | null };
   offer: {
     status: string;
+    notSelected?: boolean;
     quantityDeclared?: string;
     unitPrice?: string | null;
     supplierQuotedUnitPrice?: string | null;
@@ -72,6 +73,20 @@ export function AvailabilityResponseSummary({
           const unit = item.product.unitOfMeasure
             ? ` ${item.product.unitOfMeasure}`
             : "";
+          if (offer.notSelected) {
+            return (
+              <li key={item.id} className="flex items-start gap-3 rounded-lg border border-border bg-card p-3 opacity-80 sm:p-4">
+                <ProductPhotoThumb url={item.product.photo} alt={item.product.name} className="size-16 sm:size-16" />
+                <div className="flex min-w-0 flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-medium leading-snug [overflow-wrap:anywhere]">{item.product.name}</p>
+                    <Badge variant="outline">Not selected</Badge>
+                  </div>
+                  <p className="text-sm text-muted-foreground">Not selected this time. No reply needed.</p>
+                </div>
+              </li>
+            );
+          }
           const notAvailable = offer.status === "NOT_AVAILABLE";
           const price = notAvailable ? null : priceLabel(offer);
           const live = isLiveReserve(

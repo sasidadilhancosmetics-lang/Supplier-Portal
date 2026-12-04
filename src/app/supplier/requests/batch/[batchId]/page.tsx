@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AvailabilityForm } from "@/components/supplier/availability-form";
+import { ClosedRequestNotice } from "@/components/supplier/closed-request-notice";
 import { PriceCounterResponse } from "@/components/supplier/price-counter-response";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -83,17 +84,23 @@ export default async function SupplierRequestBatchPage({ params }: PageProps) {
               </h2>
             ) : null}
 
-            <PriceCounterResponse
-              supplierRequestId={request.id}
-              items={request.items}
-              focusOfferId={null}
-              autoFocus={false}
-            />
+            {request.status === "CLOSED" || request.status === "CANCELLED" ? (
+              <ClosedRequestNotice items={request.items} />
+            ) : (
+              <>
+                <PriceCounterResponse
+                  supplierRequestId={request.id}
+                  items={request.items}
+                  focusOfferId={null}
+                  autoFocus={false}
+                />
 
-            <AvailabilityForm
-              supplierRequestId={request.id}
-              items={request.items}
-            />
+                <AvailabilityForm
+                  supplierRequestId={request.id}
+                  items={request.items}
+                />
+              </>
+            )}
           </section>
         ))}
       </div>

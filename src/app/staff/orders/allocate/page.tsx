@@ -47,29 +47,43 @@ export default async function AllocateOrderPage({ searchParams }: PageProps) {
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex max-w-2xl flex-col gap-2">
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Allocate order
-          </h1>
-          <p className="text-base leading-7 text-muted-foreground">
-            Create a purchase order from submitted availability with an active
-            reserve for {result.supplier.name}.
-          </p>
+    <div className="flex flex-col gap-6">
+      <div className="overflow-hidden rounded-2xl border bg-card">
+        <div className="relative px-5 py-6 sm:px-8 sm:py-7">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,color-mix(in_oklab,var(--primary)_18%,transparent),transparent_55%)]"
+          />
+          <div className="relative flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-2xl space-y-2">
+              <p className="text-sm text-muted-foreground">Create purchase order</p>
+              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                Order from {result.supplier.name}
+              </h1>
+              <p className="text-sm leading-6 text-muted-foreground">
+                Enter qty on lines with an agreed price. Only offers still held by the supplier are shown.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={`/staff/requests/compare/${result.requirementId}?from=${result.id}`}
+                className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
+              >
+                Compare suppliers
+              </Link>
+              <Link
+                href={`/staff/requests/${result.id}`}
+                className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
+              >
+                Back to request
+              </Link>
+            </div>
+          </div>
         </div>
-        <Link
-          href={`/staff/requests/${result.id}`}
-          className={cn(
-            buttonVariants({ variant: "outline", className: "min-h-11" }),
-          )}
-        >
-          Back to request
-        </Link>
       </div>
 
       {result.allocatableLines.length === 0 ? (
-        <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+        <div className="flex flex-col gap-3 rounded-xl border border-dashed bg-card p-4">
           <p className="text-sm text-muted-foreground">
             No lines are allocatable right now. Allocation requires submitted
             availability, a live reserve, and remaining quantity.

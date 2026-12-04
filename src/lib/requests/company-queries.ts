@@ -2,11 +2,13 @@ import "server-only";
 
 import { requireStaffPermission } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
+import { approvedProductPhoto } from "@/lib/supplier/catalogue-image";
 
 import { REQUEST_PAGE_SIZE } from "./constants";
 import { RequestDomainError } from "./errors";
 import { expireOfferIfNeeded } from "./availability";
 import { readAvailabilitySplits } from "./availability-splits";
+import { isOfferNotSelected } from "./closure-reasons";
 import { supplierRequestListQuerySchema } from "./schema";
 
 /** Company review of sent supplier requests and availability. */
@@ -72,6 +74,7 @@ export async function getCompanySupplierRequest(supplierRequestId: string) {
         select: {
           id: true,
           title: true,
+          _count: { select: { supplierRequests: true } },
           items: {
             select: {
               id: true,
@@ -90,6 +93,7 @@ export async function getCompanySupplierRequest(supplierRequestId: string) {
               sku: true,
               priorityStatus: true,
               unitOfMeasure: true,
+              catalogueMedia: { select: { imageUrl: true, status: true, mappedSku: true } },
             },
           },
           availabilityOffer: {
@@ -149,10 +153,11 @@ export async function getCompanySupplierRequest(supplierRequestId: string) {
           ? required
           : Math.max(0, required - declared);
 
+    const { catalogueMedia, ...product } = item.product;
     lines.push({
       id: item.id,
       quantityRequested: item.quantityRequested.toString(),
-      product: item.product,
+      product: { ...product, photo: approvedProductPhoto(product.sku, catalogueMedia) },
       offer: offer
         ? {
             id: offer.id,
@@ -165,6 +170,7 @@ export async function getCompanySupplierRequest(supplierRequestId: string) {
             reservedAt: offer.reservedAt,
             reserveExpiresAt: offer.reserveExpiresAt,
             notes: offer.notes,
+            notSelected: isOfferNotSelected(offer),
             priceAgreement: agreement
               ? {
                   status: agreement.status,
@@ -189,6 +195,7 @@ export async function getCompanySupplierRequest(supplierRequestId: string) {
     brand: request.brand,
     supplier: request.supplier,
     requirement: request.requirement,
+    cancelReason: request.cancelReason,
     lines,
   };
 }

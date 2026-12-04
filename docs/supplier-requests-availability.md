@@ -102,6 +102,6 @@ Future per-supplier / per-item suggestions should replace that map with a nested
 ## Unresolved business decisions
 
 - Exact staff permission catalog UX / default grants for new STAFF users
-- Whether response deadline should auto-expire unanswered lines
+- ~~Whether response deadline should auto-expire unanswered lines~~ **Decided (4 Dec 2026):** no auto-expiry; staff withdraw manually. See [decisions.md](decisions.md).
 - Allocation / order rules when ordering above plan (later stage)
 - Price fields on availability (requirements mention price; not modeled in 5B)

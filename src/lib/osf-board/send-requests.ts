@@ -115,11 +115,15 @@ export async function sendOsfBoardRequests(raw: unknown) {
     const requestIds: string[] = [];
     for (const [brandId, group] of byBrand) {
       const productIds = [...new Set(group.lines.map((line) => line.productId))];
+      // Plan = the real need, not the sum of asks. Sending the same item to two
+      // suppliers (58 each) still plans 58, so ordering from both needs the
+      // above-plan approval.
       const plannedByProduct = new Map<string, Prisma.Decimal>();
       for (const line of group.lines) {
+        const current = plannedByProduct.get(line.productId);
         plannedByProduct.set(
           line.productId,
-          (plannedByProduct.get(line.productId) ?? new Prisma.Decimal(0)).plus(line.quantity),
+          current ? Prisma.Decimal.max(current, line.quantity) : line.quantity,
         );
       }
 

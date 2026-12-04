@@ -9,6 +9,7 @@ import { remainingDeliverable } from "@/lib/deliveries/delivery-math";
 import { loadSubmittedDeliveryHolds } from "@/lib/deliveries/holds";
 import { expireOfferIfNeeded } from "@/lib/requests/availability";
 import { readAvailabilitySplits } from "@/lib/requests/availability-splits";
+import { approvedProductPhoto } from "@/lib/supplier/catalogue-image";
 import { resolveSupplierOrderNextAction } from "@/lib/supplier/order-next-action";
 
 import { ORDER_PAGE_SIZE } from "./constants";
@@ -309,6 +310,8 @@ export type AllocatableOfferLine = {
   offerId: string;
   productName: string;
   productSku: string | null;
+  productPhoto: string | null;
+  unitOfMeasure: string | null;
   quantityPlanned: string | null;
   /** Uncovered planned qty after net ordered (all suppliers). */
   remainingPlan: string | null;
@@ -348,6 +351,7 @@ export async function listAllocatableOffersForRequest(
               sku: true,
               priorityStatus: true,
               unitOfMeasure: true,
+              catalogueMedia: { select: { imageUrl: true, status: true, mappedSku: true } },
             },
           },
           availabilityOffer: {
@@ -426,6 +430,8 @@ export async function listAllocatableOffersForRequest(
       productId: item.product.id,
       productName: item.product.name,
       productSku: item.product.sku,
+      productPhoto: approvedProductPhoto(item.product.sku, item.product.catalogueMedia),
+      unitOfMeasure: item.product.unitOfMeasure,
       quantityPlanned: item.requirementItem?.quantityPlanned.toString() ?? null,
       remainingPlan,
       quantityDeclared: offer.quantityDeclared.toString(),
@@ -460,6 +466,7 @@ export async function listAllocatableOffersForRequest(
     id: request.id,
     supplierId: request.supplierId,
     supplier: request.supplier,
+    requirementId: request.requirementId,
     allocatableLines,
     skipped,
   };
