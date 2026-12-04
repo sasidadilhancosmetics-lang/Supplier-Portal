@@ -15,6 +15,7 @@ import { prisma } from "@/lib/db";
 import { createId } from "@/lib/id";
 import { loadSavedRequestPrices } from "@/lib/supplier/catalogue";
 import { compatibleCataloguePrice } from "@/lib/supplier/catalogue-price-suggestion";
+import { approvedProductPhoto } from "@/lib/supplier/catalogue-image";
 import { createUserNotification } from "@/lib/notifications";
 
 import { parseCalendarDateInput } from "@/lib/dates";
@@ -121,6 +122,7 @@ async function loadOwnedRequest(supplierRequestId: string, supplierId: string) {
               sku: true,
               priorityStatus: true,
               unitOfMeasure: true,
+              catalogueMedia: { select: { imageUrl: true, status: true, mappedSku: true } },
             },
           },
         },
@@ -876,10 +878,11 @@ export async function getSupplierRequestForSupplier(supplierRequestId: string) {
     }
 
     const savedCataloguePrice = compatibleCataloguePrice(savedPrices.get(item.product.id), item.product.unitOfMeasure);
+    const { catalogueMedia, ...product } = item.product;
     items.push({
       id: item.id,
       quantityRequested: item.quantityRequested.toString(),
-      product: item.product,
+      product: { ...product, photo: approvedProductPhoto(product.sku, catalogueMedia) },
       savedCataloguePrice,
       offer: offer
         ? {

@@ -1,3 +1,4 @@
+import { ProductPhotoThumb } from "@/components/supplier/product-photo-viewer";
 import { Badge } from "@/components/ui/badge";
 import { formatCalendarDate, formatDateTime } from "@/lib/dates";
 import type { AvailabilitySplit } from "@/lib/requests/availability-splits";
@@ -9,7 +10,7 @@ import {
 
 type SummaryItem = {
   id: string;
-  product: { name: string; unitOfMeasure?: string | null };
+  product: { name: string; unitOfMeasure?: string | null; photo?: string | null };
   offer: {
     status: string;
     quantityDeclared?: string;
@@ -93,15 +94,22 @@ export function AvailabilityResponseSummary({
               key={item.id}
               className="rounded-lg border border-border bg-card p-3 sm:p-4"
             >
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="font-medium leading-snug">{item.product.name}</p>
-                {notAvailable ? (
-                  <Badge variant="outline">Not available</Badge>
-                ) : isAgreedPriceAgreementStatus(
-                    offer.priceAgreement?.status,
-                  ) ? (
-                  <Badge>Price agreed</Badge>
-                ) : null}
+              <div className="flex items-start gap-3">
+                <ProductPhotoThumb
+                  url={item.product.photo}
+                  alt={item.product.name}
+                  className="size-16 sm:size-16"
+                />
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <p className="font-medium leading-snug [overflow-wrap:anywhere]">{item.product.name}</p>
+                  {notAvailable ? (
+                    <Badge variant="outline">Not available</Badge>
+                  ) : isAgreedPriceAgreementStatus(
+                      offer.priceAgreement?.status,
+                    ) ? (
+                    <Badge>Price agreed</Badge>
+                  ) : null}
+                </div>
               </div>
               {notAvailable ? (
                 <p className="mt-2 text-sm text-muted-foreground">

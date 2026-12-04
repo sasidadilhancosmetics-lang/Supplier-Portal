@@ -9,3 +9,13 @@ export function catalogueImageUrl(value: string | null) {
   }
   return null;
 }
+
+/** Only an APPROVED photo still mapped to the product's current SKU is shown. */
+export function approvedProductPhoto(
+  sku: string | null,
+  catalogueMedia: { imageUrl: string | null; status: string; mappedSku: string } | null | undefined,
+) {
+  return sku && catalogueMedia?.status === "APPROVED" && catalogueMedia.mappedSku === sku
+    ? catalogueImageUrl(catalogueMedia.imageUrl)
+    : null;
+}

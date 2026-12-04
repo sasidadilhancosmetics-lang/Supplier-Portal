@@ -8,6 +8,7 @@ import {
   type ActionResult,
 } from "@/app/supplier/requests/actions";
 import { AvailabilityResponseSummary } from "@/components/supplier/availability-response-summary";
+import { ProductPhotoThumb } from "@/components/supplier/product-photo-viewer";
 import { buttonVariants } from "@/components/ui/button";
 import {
   formatDateTime,
@@ -36,6 +37,7 @@ type ItemRow = {
     sku: string | null;
     priorityStatus: string;
     unitOfMeasure: string | null;
+    photo?: string | null;
   };
   offer: {
     id?: string;
@@ -261,7 +263,12 @@ export function AvailabilityForm({
       </div>
 
       {showBulk ? (
-        <div className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:flex-wrap sm:items-end">
+        <details className="group rounded-lg border">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+            Quick fill for all {items.length} items
+            <span aria-hidden="true" className="text-muted-foreground transition-transform duration-150 group-open:rotate-180">▾</span>
+          </summary>
+        <div className="flex flex-col gap-3 border-t p-4 sm:flex-row sm:flex-wrap sm:items-end">
           <label className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">Same delivery date</span>
             <input
@@ -290,6 +297,7 @@ export function AvailabilityForm({
             Mark all not available
           </button>
         </div>
+        </details>
       ) : null}
 
       {activeErrorState ? (
@@ -348,14 +356,19 @@ export function AvailabilityForm({
                 name={`notAvailable:${item.id}`}
                 value={na[item.id] ? "true" : "false"}
               />
-              <div className="flex flex-col gap-1">
-                <p className="font-medium">{item.product.name}</p>
-                <p className="text-sm text-muted-foreground">
-                  Requested {item.quantityRequested}
+              <div className="flex items-start gap-3">
+                <ProductPhotoThumb url={item.product.photo} alt={item.product.name} />
+                <div className="flex min-w-0 flex-col gap-1">
+                <p className="font-medium leading-snug [overflow-wrap:anywhere]">{item.product.name}</p>
+                {item.product.sku ? (
+                  <p className="text-xs text-muted-foreground">{item.product.sku}</p>
+                ) : null}
+                <p className="text-sm">
+                  Requested{" "}
+                  <span className="font-semibold tabular-nums">{item.quantityRequested}</span>
                   {item.product.unitOfMeasure
                     ? ` ${item.product.unitOfMeasure}`
                     : ""}
-                  {item.product.sku ? ` · ${item.product.sku}` : ""}
                 </p>
                 {liveReserve ? (
                   <p
@@ -384,6 +397,7 @@ export function AvailabilityForm({
                     {versionError}
                   </p>
                 ) : null}
+                </div>
               </div>
 
 

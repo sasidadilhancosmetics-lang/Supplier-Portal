@@ -3,7 +3,7 @@ import "server-only";
 import { requireAdmin } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { companyPricesSchema } from "@/lib/integrations/cosmo/catalogue-schema";
-import { catalogueImageUrl } from "@/lib/supplier/catalogue-image";
+import { approvedProductPhoto as approvedPhoto } from "@/lib/supplier/catalogue-image";
 
 const PAGE_SIZE = 25;
 
@@ -11,15 +11,6 @@ const catalogueScope = (companyId: string) => ({
   companyId,
   companyCatalogueItem: { isNot: null },
 });
-
-function approvedPhoto(
-  sku: string | null,
-  catalogueMedia: { imageUrl: string | null; status: string; mappedSku: string } | null | undefined,
-) {
-  return sku && catalogueMedia?.status === "APPROVED" && catalogueMedia.mappedSku === sku
-    ? catalogueImageUrl(catalogueMedia.imageUrl)
-    : null;
-}
 
 function mapCatalogueItem(row: {
   id: string;
