@@ -8,7 +8,7 @@ import { ConfirmOrderForm } from "@/components/supplier/confirm-order-form";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { RequestRefs } from "@/components/orders/request-refs"
-import { formatDateTime } from "@/lib/dates";
+import { formatCalendarDate, formatDateTime } from "@/lib/dates";
 import { loadSubmittedDeliveryHolds } from "@/lib/deliveries/holds";
 import { prisma } from "@/lib/db";
 import { OrderDomainError } from "@/lib/orders/errors";
@@ -67,17 +67,22 @@ export default async function SupplierOrderDetailPage({ params }: PageProps) {
 
   const canSchedule =
     canDeliver && Number(summary.availableToSchedule) > 0;
-  const hasActiveSchedule = await prisma.delivery.count({
+  const activeDeliveries = await prisma.delivery.findMany({
     where: {
       purchaseOrderId: po.id,
       status: { in: ["SUBMITTED", "SCHEDULED"] },
     },
+    select: { plannedDeliveryAt: true },
+    orderBy: { plannedDeliveryAt: "asc" },
   });
+  const plannedDates = activeDeliveries
+    .map((delivery) => formatCalendarDate(delivery.plannedDeliveryAt))
+    .filter(Boolean);
   const nextAction = resolveSupplierOrderNextAction({
     id: po.id,
     status: po.status,
     canSchedule,
-    hasActiveSchedule: hasActiveSchedule > 0,
+    hasActiveSchedule: activeDeliveries.length > 0,
   });
 
   return (
@@ -102,6 +107,11 @@ export default async function SupplierOrderDetailPage({ params }: PageProps) {
               ? ` · Cancelled ${formatDateTime(po.cancelledAt)}`
               : ""}
           </p>
+          {plannedDates.length ? (
+            <p className="text-sm font-medium" role="status">
+              Delivery planned: {plannedDates.join(", ")}
+            </p>
+          ) : null}
           {isCancelled && po.cancelReason ? (
             <p className="text-sm leading-6 text-muted-foreground">
               Reason: {po.cancelReason}

@@ -9,11 +9,9 @@ import { prisma } from "@/lib/db";
 import { getOsfBoardAnalytics } from "@/lib/dashboards/osf-board-analytics";
 import { loadSupplierResponseAlerts } from "@/lib/dashboards/supplier-responses";
 import {
-  buildSupplierAvailabilityOrderStats,
   mapSupplierRecentOrderRows,
 } from "@/lib/dashboards/supplier-recent-orders";
 import { listPurchaseOrdersForSupplier } from "@/lib/orders/queries";
-import { countUnreadNotificationsForUser } from "@/lib/notifications";
 import { withServerTiming } from "@/lib/perf/server-timing";
 import { loadSupplierActionRequired } from "@/lib/supplier/action-required";
 
@@ -40,13 +38,6 @@ export type DashboardStat = {
   value: number | string;
   href?: string;
   hint?: string;
-};
-
-export type DashboardQuickAction = {
-  id: string;
-  label: string;
-  href: string;
-  primary?: boolean;
 };
 
 export type DashboardRecentRow = {
@@ -274,46 +265,7 @@ export async function getSupplierDashboard() {
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
   );
 
-  const [
-    openRequests,
-    responded,
-    ordersAwaitingConfirm,
-    confirmedOrders,
-    waitingOffers,
-    acceptedOffers,
-    scheduledUpcoming,
-    recentOrderList,
-    unreadNotifications,
-    actionRequired,
-  ] = await Promise.all([
-    prisma.supplierRequest.count({
-      where: {
-        companyId,
-        supplierId,
-        status: { in: ["NEW", "PARTIALLY_RESPONDED"] },
-      },
-    }),
-    prisma.supplierRequest.count({
-      where: { companyId, supplierId, status: "RESPONDED" },
-    }),
-    // Actionable only — SENT. Delivered must not inflate this.
-    prisma.purchaseOrder.count({
-      where: { companyId, supplierId, status: "SENT" },
-    }),
-    // Actionable open delivery only — excludes DELIVERED / CANCELLED.
-    prisma.purchaseOrder.count({
-      where: {
-        companyId,
-        supplierId,
-        status: { in: ["CONFIRMED", "PARTIALLY_DELIVERED"] },
-      },
-    }),
-    prisma.productOffer.count({
-      where: { companyId, supplierId, status: "SUBMITTED" },
-    }),
-    prisma.productOffer.count({
-      where: { companyId, supplierId, status: "CONVERTED_TO_ORDER" },
-    }),
+  const [scheduledUpcoming, recentOrderList, actionRequired] = await Promise.all([
     prisma.delivery.findMany({
       where: {
         companyId,
@@ -332,79 +284,8 @@ export async function getSupplierDashboard() {
     }),
     // Same supplier/company scope + status set as /supplier/orders (includes DELIVERED).
     listPurchaseOrdersForSupplier({ page: 1 }),
-    countUnreadNotificationsForUser(user.id),
     loadSupplierActionRequired(),
   ]);
-
-  // Attention panel owns actionable alerts — keep this empty to avoid duplicates.
-  const alerts: DashboardAlert[] = [];
-
-  const stats = buildSupplierAvailabilityOrderStats({
-    openRequests,
-    responded,
-    ordersAwaitingConfirm,
-    confirmedInDelivery: confirmedOrders,
-    unreadNotifications,
-  });
-
-  const workflowCards = [
-    {
-      id: "company-requests",
-      title: "Requests from company",
-      description: "Reply with qty, price, and delivery date.",
-      href: "/supplier/requests?status=ACTION_REQUIRED",
-      count: openRequests,
-      emphasize: openRequests > 0,
-    },
-    {
-      id: "send-new-item",
-      title: "Send new item",
-      description: "Offer catalogue or new items to the company.",
-      href: "/supplier/offers/new",
-      emphasize: false,
-    },
-    {
-      id: "accepted-offers",
-      title: "Accepted offers",
-      description: "Company approved your offers — open the order next.",
-      href: "/supplier/offers?status=CONVERTED_TO_ORDER",
-      count: acceptedOffers,
-      emphasize: acceptedOffers > 0,
-    },
-    {
-      id: "confirm-orders",
-      title: "Confirm orders",
-      description: "Confirm purchase orders, then schedule delivery.",
-      href: "/supplier/orders",
-      count: ordersAwaitingConfirm,
-      emphasize: ordersAwaitingConfirm > 0,
-    },
-  ] as const;
-
-  const quickActions: DashboardQuickAction[] = [
-    {
-      id: "requests",
-      label: "Company requests",
-      href: "/supplier/requests?status=ACTION_REQUIRED",
-      primary: true,
-    },
-    {
-      id: "send-offer",
-      label: "Send new item",
-      href: "/supplier/offers/new",
-    },
-    {
-      id: "accepted",
-      label: "Accepted offers",
-      href: "/supplier/offers?status=CONVERTED_TO_ORDER",
-    },
-    { id: "orders", label: "Orders", href: "/supplier/orders" },
-    {
-      id: "catalogue",
-      label: "Catalogue",
-      href: "/supplier/catalogue",
-    },
-  ];
 
   const upcomingDeliveries: DashboardRecentRow[] = scheduledUpcoming.map(
     (d) => {
@@ -434,21 +315,9 @@ export async function getSupplierDashboard() {
   );
 
   return {
-    alerts,
-    stats,
-    workflowCards,
-    offerCounts: {
-      waiting: waitingOffers,
-      accepted: acceptedOffers,
-    },
-    quickActions,
     upcomingDeliveries,
     recentOrders: recentOrderRows,
     actionRequired,
-    unreadNotifications,
-    unavailable: {
-      performance: "Supplier performance score is not available yet.",
-    } as const,
   };
   });
 }

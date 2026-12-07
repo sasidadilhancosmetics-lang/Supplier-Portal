@@ -1,8 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 import { isAuthorizationError } from "@/lib/auth/errors";
+import { isPastPortalCalendarDate, parseCalendarDateInput } from "@/lib/dates";
+import { getSupplierOrderForDelivery } from "@/lib/deliveries/queries";
+import { scheduleDelivery } from "@/lib/deliveries/schedule";
 import { cancelPurchaseOrder } from "@/lib/orders/cancel";
 import { confirmPurchaseOrder } from "@/lib/orders/confirm";
 import { isOrderDomainError } from "@/lib/orders/errors";
@@ -33,17 +37,50 @@ function revalidateOrderPaths(purchaseOrderId: string) {
   revalidatePath("/staff/orders");
 }
 
+/** One delivery for everything still unscheduled. Skips when a retry already planned it. */
+async function planFullDelivery(purchaseOrderId: string, date: string, idempotencyKey: string) {
+  const order = await getSupplierOrderForDelivery(purchaseOrderId);
+  if (!order.canSubmitDelivery) return;
+  await scheduleDelivery({
+    idempotencyKey,
+    purchaseOrderId,
+    plannedDeliveryAt: date,
+    notes: "",
+    confirmed: true,
+    lines: order.lines
+      .filter((line) => line.canSubmit)
+      .map((line) => ({ orderItemId: line.orderItemId, quantity: line.remainingDeliverable })),
+  });
+}
+
 export async function confirmPurchaseOrderAction(
   _prev: ConfirmOrderActionResult | undefined,
   formData: FormData,
 ): Promise<ConfirmOrderActionResult> {
+  const idempotencyKey = String(formData.get("idempotencyKey") ?? "");
+  const deliveryDate = String(formData.get("deliveryDate") ?? "").trim();
+  // Checked before confirming: a bad date must not leave a confirmed order behind.
+  if (deliveryDate && (!parseCalendarDateInput(deliveryDate) || isPastPortalCalendarDate(deliveryDate))) {
+    return { ok: false, message: "Choose today or a future delivery date." };
+  }
+  let planFailedFor: string | null = null;
   try {
     const result = await confirmPurchaseOrder({
-      idempotencyKey: String(formData.get("idempotencyKey") ?? ""),
+      idempotencyKey,
       purchaseOrderId: String(formData.get("purchaseOrderId") ?? ""),
     });
+    if (deliveryDate) {
+      try {
+        await planFullDelivery(result.purchaseOrderId, deliveryDate, idempotencyKey);
+      } catch {
+        planFailedFor = result.purchaseOrderId;
+      }
+      revalidatePath("/supplier");
+      revalidatePath("/supplier/deliveries");
+      revalidatePath("/staff/deliveries");
+    }
     revalidateOrderPaths(result.purchaseOrderId);
-    return {
+    if (!planFailedFor) return {
       ok: true,
       purchaseOrderId: result.purchaseOrderId,
       orderNumber: result.orderNumber,
@@ -58,6 +95,8 @@ export async function confirmPurchaseOrderAction(
     }
     return { ok: false, message: "Something went wrong. Please try again." };
   }
+  // Outside the try: redirect() works by throwing.
+  redirect(`/supplier/orders/${planFailedFor}/deliver?planFailed=1`);
 }
 
 export async function cancelPurchaseOrderAction(

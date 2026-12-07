@@ -12,9 +12,7 @@ import {
 } from "@/components/ui/card";
 import type {
   DashboardAlert,
-  DashboardQuickAction,
   DashboardRecentRow,
-  DashboardStat,
 } from "@/lib/dashboards/queries";
 import { cn } from "@/lib/utils";
 
@@ -84,114 +82,6 @@ export function DashboardAlerts({ alerts }: { alerts: DashboardAlert[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-export function DashboardStats({
-  stats,
-  density = "default",
-}: {
-  stats: DashboardStat[];
-  /** Compact 2-up cards on narrow screens (supplier mobile). */
-  density?: "default" | "compact";
-}) {
-  if (stats.length === 0) return null;
-
-  const compact = density === "compact";
-
-  return (
-    <ul
-      className={cn(
-        "grid list-none gap-2 sm:gap-3",
-        compact
-          ? "grid-cols-2 lg:grid-cols-3"
-          : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
-      )}
-    >
-      {stats.map((stat) => {
-        const body = (
-          <>
-            <p
-              className={cn(
-                "text-muted-foreground",
-                compact ? "text-xs sm:text-sm" : "text-sm",
-              )}
-            >
-              {stat.label}
-            </p>
-            <p
-              className={cn(
-                "font-semibold tabular-nums tracking-tight",
-                compact
-                  ? "mt-0.5 text-xl sm:mt-1 sm:text-2xl"
-                  : "mt-1 text-2xl",
-              )}
-            >
-              {stat.value}
-            </p>
-            {stat.hint ? (
-              <p className="mt-1 hidden text-xs text-muted-foreground sm:block">
-                {stat.hint}
-              </p>
-            ) : null}
-          </>
-        );
-
-        return (
-          <li key={stat.id}>
-            {stat.href ? (
-              <Link
-                href={stat.href}
-                prefetch={false}
-                className={cn(
-                  "block rounded-xl border border-border bg-card transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
-                  compact ? "px-3 py-2.5 sm:px-4 sm:py-3" : "px-4 py-3",
-                )}
-              >
-                {body}
-              </Link>
-            ) : (
-              <div
-                className={cn(
-                  "rounded-xl border border-border bg-card",
-                  compact ? "px-3 py-2.5 sm:px-4 sm:py-3" : "px-4 py-3",
-                )}
-              >
-                {body}
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-export function DashboardQuickActions({
-  actions,
-}: {
-  actions: DashboardQuickAction[];
-}) {
-  if (actions.length === 0) return null;
-
-  return (
-    <div className="flex flex-wrap gap-2">
-      {actions.map((action) => (
-        <Link
-          key={action.id}
-          href={action.href}
-          prefetch={false}
-          className={cn(
-            buttonVariants({
-              variant: action.primary ? "default" : "outline",
-              className: "min-h-11",
-            }),
-          )}
-        >
-          {action.label}
-        </Link>
-      ))}
-    </div>
   );
 }
 

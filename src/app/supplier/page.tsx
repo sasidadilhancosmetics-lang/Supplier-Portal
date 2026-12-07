@@ -1,14 +1,14 @@
 import { loadProtectedPage } from "@/lib/auth/page";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import {
   DashboardHeader,
   DashboardRecentList,
   DashboardSection,
-  DashboardStats,
 } from "@/components/dashboard/dashboard-sections";
 import { ActionRequiredPanel } from "@/components/supplier/action-required-panel";
-import { SupplierWorkflowCards } from "@/components/supplier/workflow-cards";
+import { buttonVariants } from "@/components/ui/button";
 import { getSupplierDashboard } from "@/lib/dashboards/queries";
 import { getPortalArea } from "@/lib/portal-areas";
 
@@ -21,35 +21,59 @@ export const metadata: Metadata = {
 
 export const instant = false;
 
-export default async function SupplierHomePage() {
+const TABS = [
+  { id: "all", label: "All", href: "/supplier" },
+  { id: "requests", label: "Requests", href: "/supplier?show=requests" },
+  { id: "orders", label: "Orders", href: "/supplier?show=orders" },
+];
+
+export default async function SupplierHomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ show?: string }>;
+}) {
+  const { show } = await searchParams;
+  const tab = TABS.find((row) => row.id === show)?.id ?? "all";
+  const showRequests = tab !== "orders";
+  const showOrders = tab !== "requests";
   const data = await loadProtectedPage(() => getSupplierDashboard());
-  const attentionCount = data.actionRequired.counts.actionRequired;
-  const hasUpcoming = data.upcomingDeliveries.length > 0;
-  const hasRecentOrders = data.recentOrders.length > 0;
-  const summaryStats = data.stats.filter((stat) => Number(stat.value) > 0);
+  const { actionRequired } = data;
+  // Deliveries still ahead are listed under "Upcoming deliveries"; only late ones need action.
+  const overdue = actionRequired.approachingSchedules.filter((row) => row.isOverdue);
 
   return (
     <div className="flex flex-col gap-6 sm:gap-8">
-      <DashboardHeader
-        title="Dashboard"
-        description="Reply to company requests, send new items, or open accepted offers and orders."
-      />
+      <DashboardHeader title="Dashboard" description="What needs your reply, and what is coming up." />
 
-      <SupplierWorkflowCards cards={[...data.workflowCards]} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <nav className="flex gap-2" aria-label="Show">
+          {TABS.map((row) => (
+            <Link
+              key={row.id}
+              href={row.href}
+              aria-current={row.id === tab ? "page" : undefined}
+              className={buttonVariants({ variant: row.id === tab ? "default" : "outline", className: "min-h-11" })}
+            >
+              {row.label}
+            </Link>
+          ))}
+        </nav>
+        <Link href="/supplier/offers/new" className={buttonVariants({ variant: "outline", className: "min-h-11" })}>
+          Send new item
+        </Link>
+      </div>
 
-      {attentionCount > 0 ? (
-        <DashboardSection title="Needs your attention">
-          <ActionRequiredPanel
-            pendingCounters={data.actionRequired.pendingCounters}
-            pendingAvailability={data.actionRequired.pendingAvailability}
-            pendingOrdersToConfirm={data.actionRequired.pendingOrdersToConfirm}
-            ordersNeedingSchedule={data.actionRequired.ordersNeedingSchedule}
-            approachingSchedules={data.actionRequired.approachingSchedules}
-          />
-        </DashboardSection>
-      ) : null}
+      <DashboardSection title="Needs your attention">
+        <ActionRequiredPanel
+          pendingCounters={showRequests ? actionRequired.pendingCounters : []}
+          pendingAvailability={showRequests ? actionRequired.pendingAvailability : []}
+          pendingOrdersToConfirm={showOrders ? actionRequired.pendingOrdersToConfirm : []}
+          ordersNeedingSchedule={showOrders ? actionRequired.ordersNeedingSchedule : []}
+          approachingSchedules={showOrders ? overdue : []}
+        />
+      </DashboardSection>
 
-      {hasUpcoming ? (
+      {showOrders && data.upcomingDeliveries.length ? (
         <DashboardRecentList
           title="Upcoming deliveries"
           empty="No upcoming planned deliveries."
@@ -58,7 +82,7 @@ export default async function SupplierHomePage() {
         />
       ) : null}
 
-      {hasRecentOrders ? (
+      {showOrders && data.recentOrders.length ? (
         <DashboardRecentList
           title="Recent orders"
           empty="No purchase orders yet."
@@ -67,10 +91,10 @@ export default async function SupplierHomePage() {
         />
       ) : null}
 
-      {summaryStats.length > 0 ? (
-        <DashboardSection title="Summary">
-          <DashboardStats stats={summaryStats} density="compact" />
-        </DashboardSection>
+      {tab === "requests" ? (
+        <Link href="/supplier/requests?status=ALL" className="inline-flex min-h-11 items-center underline">
+          View all requests
+        </Link>
       ) : null}
     </div>
   );

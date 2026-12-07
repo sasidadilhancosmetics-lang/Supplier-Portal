@@ -14,12 +14,17 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Plan Your Delivery" };
 
-type PageProps = { params: Promise<{ id: string }> };
+type PageProps = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ planFailed?: string }>;
+};
 
 export default async function SupplierScheduleDeliveryPage({
   params,
+  searchParams,
 }: PageProps) {
   const { id } = await params;
+  const { planFailed } = await searchParams;
   let order;
   try {
     order = await getSupplierOrderForDelivery(id);
@@ -66,6 +71,12 @@ export default async function SupplierScheduleDeliveryPage({
           Back to order
         </Link>
       </div>
+
+      {planFailed ? (
+        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          Your order is confirmed, but the delivery date was not saved. Please plan it here.
+        </p>
+      ) : null}
 
       {!order.canSubmitDelivery ? (
         <p className="text-sm text-muted-foreground" role="status">
