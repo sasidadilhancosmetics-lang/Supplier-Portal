@@ -512,6 +512,8 @@ model Product {
   brandId        String
   name           String
   sku            String?
+  /// Cosmo-sourced only; a feed that omits it never clears it.
+  barcode        String?
   /// Set only when masterStatus = ERP_LINKED. Null for PROVISIONAL.
   /// Offer→order creates PROVISIONAL products; it does not create an ERP master.
   erpItemId      String?

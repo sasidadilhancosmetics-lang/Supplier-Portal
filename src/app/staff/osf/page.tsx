@@ -99,7 +99,7 @@ async function Board({
         <Form action="/staff/osf" className="flex flex-wrap items-end gap-3 rounded-lg border p-4">
           <label className="grid gap-1 text-sm">
             Search
-            <input name="q" defaultValue={model.q} maxLength={100} className="min-h-11 rounded-md border bg-background px-3" />
+            <input name="q" placeholder="SKU, barcode, name" defaultValue={model.q} maxLength={100} className="min-h-11 rounded-md border bg-background px-3" />
           </label>
           <label className="grid gap-1 text-sm">
             Brand

@@ -135,7 +135,26 @@ export async function distributeRequirementInTransaction(
     throw new RequestDomainError("NO_RECIPIENTS", "No eligible suppliers to send to.");
   }
 
-  for (const supplier of activeRecipients) {
+  const exclusions = await tx.supplierCatalogueSkuExclusion.findMany({
+    where: { companyId: args.actor.companyId, supplierId: { in: [...eligibleIds] } },
+    select: { supplierId: true, productId: true },
+  });
+  const excluded = new Set(exclusions.map((row) => `${row.supplierId}:${row.productId}`));
+
+  for (const recipient of activeRecipients) {
+    const supplier = {
+      ...recipient,
+      items: recipient.items.filter((line) => !excluded.has(`${recipient.id}:${line.productId}`)),
+    };
+    if (args.mode === "SELECTED" && supplier.items.length < recipient.items.length) {
+      const dropped = recipient.items.find((line) => !supplier.items.includes(line))!;
+      const name = itemById.get(dropped.requirementItemId)?.product.name ?? "an item";
+      throw new RequestDomainError("INVALID_SUPPLIER", `${recipient.name} does not supply ${name}.`);
+    }
+    if (!supplier.items.length) {
+      skippedSupplierIds.push(supplier.id);
+      continue;
+    }
     if (!eligibleIds.has(supplier.id)) {
       skippedSupplierIds.push(supplier.id);
       continue;

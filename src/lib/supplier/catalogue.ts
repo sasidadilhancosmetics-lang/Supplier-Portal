@@ -15,6 +15,7 @@ type Scope = { companyId: string; supplierId: string };
 type ProductRow = {
   productId: string;
   sku: string;
+  barcode: string | null;
   title: string;
   brand: string;
   uom: string | null;
@@ -35,7 +36,7 @@ async function eligibleProducts(client: Client, scope: Scope, options: {
   // checkboxes, or an APPROVED catalogue grant (supplier-requested path).
   const rows = await client.$queryRaw<ProductRow[]>`
     WITH eligible AS (
-      SELECT p.id AS "productId", p.sku, p.name AS title, b.name AS brand, p."unitOfMeasure" AS uom
+      SELECT p.id AS "productId", p.sku, p.barcode, p.name AS title, b.name AS brand, p."unitOfMeasure" AS uom
       FROM "Product" p
       JOIN "Brand" b ON b.id = p."brandId" AND b."companyId" = p."companyId"
       JOIN "Supplier" s ON s.id = ${supplierId} AND s."companyId" = p."companyId" AND s.status = 'ACTIVE'
@@ -61,6 +62,7 @@ async function eligibleProducts(client: Client, scope: Scope, options: {
         ${search ? Prisma.sql`AND (
           strpos(lower(coalesce(p.sku, '')), lower(${search})) > 0 OR strpos(lower(p.name), lower(${search})) > 0
           OR strpos(lower(b.name), lower(${search})) > 0
+          OR strpos(lower(coalesce(p.barcode, '')), lower(${search})) > 0
         )` : Prisma.empty}
     ), paged AS (
       SELECT * FROM eligible

@@ -16,6 +16,7 @@ type Line = {
   orderItemId: string;
   productName: string;
   productSku: string | null;
+  productBarcode: string | null;
   quantityPlanned: string;
   remainingDeliverable: string;
 };
@@ -131,6 +132,7 @@ export function RescheduleDeliveryForm({
             <p className="font-medium">{line.productName}</p>
             <p className="text-xs text-muted-foreground">
               {line.productSku ?? "—"}
+              {line.productBarcode ? ` · Barcode ${line.productBarcode}` : ""}
             </p>
             <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
               <div>

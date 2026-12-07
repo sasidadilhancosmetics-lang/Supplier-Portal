@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { OrderItemsPricingTable } from "@/components/orders/order-items-pricing-table";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { RequestRefs } from "@/components/orders/request-refs"
 import { formatDateTime } from "@/lib/dates";
 import { OrderDomainError } from "@/lib/orders/errors";
 import { getPurchaseOrderForStaff } from "@/lib/orders/queries";
@@ -44,6 +45,7 @@ export default async function PurchaseOrderDetailPage({ params }: PageProps) {
               {staffPurchaseOrderStatusLabel(po.status)}
             </Badge>
           </div>
+          <RequestRefs items={po.items} />
           <p className="text-base leading-7 text-muted-foreground">
             Supplier {po.supplier.name}. Only the supplier can cancel this
             order.

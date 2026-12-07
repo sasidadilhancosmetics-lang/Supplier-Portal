@@ -224,3 +224,13 @@
     }
   }
 }
+
+/* A long <option> or date field must not push forms past a phone screen. */
+@layer base {
+  input,
+  select,
+  textarea {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

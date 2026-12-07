@@ -35,6 +35,7 @@ type ItemRow = {
   product: {
     name: string;
     sku: string | null;
+    barcode?: string | null;
     priorityStatus: string;
     unitOfMeasure: string | null;
     photo?: string | null;
@@ -377,6 +378,9 @@ export function AvailabilityForm({
                 <p className="font-medium leading-snug [overflow-wrap:anywhere]">{item.product.name}</p>
                 {item.product.sku ? (
                   <p className="text-xs text-muted-foreground">{item.product.sku}</p>
+                ) : null}
+                {item.product.barcode ? (
+                  <p className="text-xs text-muted-foreground">Barcode {item.product.barcode}</p>
                 ) : null}
                 <p className="text-sm">
                   Requested{" "}

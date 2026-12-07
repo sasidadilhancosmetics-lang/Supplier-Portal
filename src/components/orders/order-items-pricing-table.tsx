@@ -15,6 +15,7 @@ type OrderItemRow = {
   product: {
     name: string;
     sku: string | null;
+    barcode?: string | null;
   };
   availabilityOffer?: {
     reserveExpiresAt: Date | string | null;
@@ -79,6 +80,7 @@ export function OrderItemsPricingTable({
                     <div className="font-medium">{item.product.name}</div>
                     <div className="text-muted-foreground">
                       {item.product.sku ?? "—"}
+                      {item.product.barcode ? ` · Barcode ${item.product.barcode}` : ""}
                     </div>
                   </td>
                   <td className="px-3 py-3 tabular-nums">

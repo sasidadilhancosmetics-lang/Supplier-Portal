@@ -159,6 +159,7 @@ async function RequestList({
                         {requirementTitle}
                       </p>
                       <p className="text-sm text-muted-foreground">
+                        {row.reference ? `${row.reference} · ` : ""}
                         {row.brandName}
                         {" · "}
                         {row.itemCount} item{row.itemCount === 1 ? "" : "s"}

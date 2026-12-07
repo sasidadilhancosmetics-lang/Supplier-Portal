@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { requireAdmin } from "@/lib/auth/guards";
 import { refreshCataloguePhoto, refreshCataloguePhotoBatch } from "@/lib/integrations/cosmo/product-media";
-import { setCatalogueExclusion } from "@/lib/supplier/catalogue-admin";
+import { setBrandItemAccess, setCatalogueExclusion } from "@/lib/supplier/catalogue-admin";
 
 type State = {
   message?: string;
@@ -79,4 +79,19 @@ export async function refreshCataloguePhotoBatchAction(_: State, form: FormData)
   const approved = results.filter(({ outcome }) => outcome === "APPROVED").length;
   const review = results.filter(({ outcome }) => outcome === "NEEDS_REVIEW").length;
   return { next, message: `Checked ${results.length} products: ${approved} with photos, ${review} need review.` };
+}
+
+export async function saveBrandItemAccessAction(form: FormData) {
+  const supplierId = validId.safeParse(form.get("supplierId"));
+  const brandId = validId.safeParse(form.get("brandId"));
+  const ids = z.array(validId).max(5000);
+  const listed = ids.safeParse(form.getAll("listed"));
+  const allowed = ids.safeParse(form.getAll("allowed"));
+  if (!supplierId.success || !brandId.success || !listed.success || !allowed.success) {
+    await requireAdmin();
+    return;
+  }
+  await setBrandItemAccess(supplierId.data, brandId.data, listed.data, allowed.data);
+  revalidatePath("/admin/suppliers/[id]", "page");
+  revalidatePath("/supplier/catalogue", "layout");
 }

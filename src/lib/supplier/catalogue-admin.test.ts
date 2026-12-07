@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const { db, requireAdmin, audit, lockSuppliers } = vi.hoisted(() => ({
   db: {
     $transaction: vi.fn(),
-    product: { findFirst: vi.fn() },
+    product: { findFirst: vi.fn(), findMany: vi.fn() },
     supplierCatalogueSkuExclusion: { createMany: vi.fn(), deleteMany: vi.fn() },
   },
   requireAdmin: vi.fn(),
@@ -15,7 +15,7 @@ vi.mock("@/lib/auth/guards", () => ({ requireAdmin }));
 vi.mock("@/lib/audit", () => ({ writeAuditLog: audit }));
 vi.mock("@/lib/suppliers/locking", () => ({ lockSuppliers }));
 
-import { setCatalogueExclusion } from "./catalogue-admin";
+import { setBrandItemAccess, setCatalogueExclusion } from "./catalogue-admin";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -43,4 +43,25 @@ it("hides and restores a product by tenant-scoped exclusion only", async () => {
   expect(db.supplierCatalogueSkuExclusion.createMany).toHaveBeenCalledWith({ data: { ...scope, createdByUserId: "admin" }, skipDuplicates: true });
   expect(db.supplierCatalogueSkuExclusion.deleteMany).toHaveBeenCalledWith({ where: scope });
   expect(audit).toHaveBeenCalledTimes(2);
+});
+
+it("saves unticked brand items as exclusions and ignores a foreign supplier", async () => {
+  db.product.findMany.mockResolvedValue([{ id: "kept" }, { id: "unticked" }]);
+  db.supplierCatalogueSkuExclusion.createMany.mockResolvedValue({ count: 1 });
+  db.supplierCatalogueSkuExclusion.deleteMany.mockResolvedValue({ count: 0 });
+  lockSuppliers.mockResolvedValueOnce([]);
+  expect(await setBrandItemAccess("foreign", "brand", ["kept"], [])).toBe(false);
+  expect(db.supplierCatalogueSkuExclusion.createMany).not.toHaveBeenCalled();
+
+  expect(await setBrandItemAccess("supplier", "brand", ["kept", "unticked"], ["kept"])).toBe(true);
+  expect(db.supplierCatalogueSkuExclusion.createMany).toHaveBeenCalledWith({
+    data: [{ companyId: "company", supplierId: "supplier", productId: "unticked", createdByUserId: "admin" }],
+    skipDuplicates: true,
+  });
+});
+
+it("refuses a non-admin", async () => {
+  requireAdmin.mockRejectedValueOnce(new Error("FORBIDDEN"));
+  await expect(setBrandItemAccess("supplier", "brand", [], [])).rejects.toThrow("FORBIDDEN");
+  expect(db.$transaction).not.toHaveBeenCalled();
 });

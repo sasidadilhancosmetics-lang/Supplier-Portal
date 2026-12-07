@@ -48,7 +48,7 @@ export async function provisionOsfProducts(
   const skus = [...new Set(items.map((item) => item.sku))];
   const products = await tx.product.findMany({
     where: { companyId, sku: { in: skus } },
-    select: { id: true, brandId: true, sku: true, name: true, isActive: true },
+    select: { id: true, brandId: true, sku: true, name: true, barcode: true, isActive: true },
   });
   const byBrandSku = new Map<string, typeof products>();
   const key = (brandId: string, sku: string) => JSON.stringify([brandId, sku]);
@@ -64,9 +64,10 @@ export async function provisionOsfProducts(
     brandId: string;
     sku: string;
     name: string;
+    barcode: string | null;
     isActive: boolean;
   }> = [];
-  const nameUpdates: Array<{ id: string; name: string }> = [];
+  const updates: Array<{ id: string; name: string; barcode?: string }> = [];
 
   for (const item of items) {
     if (ambiguousBrands.has(item.brand.name)) continue;
@@ -78,8 +79,9 @@ export async function provisionOsfProducts(
     const candidates = byBrandSku.get(productKey) ?? [];
     const name = item.description.trim() || item.sku;
     if (candidates.length === 1 && candidates[0]!.isActive) {
-      if (candidates[0]!.name !== name) {
-        nameUpdates.push({ id: candidates[0]!.id, name });
+      const current = candidates[0]!;
+      if (current.name !== name || (item.barcode && current.barcode !== item.barcode)) {
+        updates.push({ id: current.id, name, barcode: item.barcode });
       }
       continue;
     }
@@ -92,6 +94,7 @@ export async function provisionOsfProducts(
       brandId,
       sku: item.sku,
       name,
+      barcode: item.barcode ?? null,
       isActive: true,
     };
     productsToCreate.push(product);
@@ -102,10 +105,10 @@ export async function provisionOsfProducts(
     await tx.product.createMany({ data: productsToCreate });
   }
 
-  for (const group of chunk(nameUpdates, UPDATE_CHUNK)) {
+  for (const group of chunk(updates, UPDATE_CHUNK)) {
     await Promise.all(
       group.map((row) =>
-        tx.product.update({ where: { id: row.id }, data: { name: row.name } }),
+        tx.product.update({ where: { id: row.id }, data: { name: row.name, barcode: row.barcode } }),
       ),
     );
   }

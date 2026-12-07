@@ -35,6 +35,7 @@ export default async function SupplierRescheduleDeliveryPage({
     orderItemId: string;
     productName: string;
     productSku: string | null;
+    productBarcode: string | null;
     quantityPlanned: string;
     remainingDeliverable: string;
   }[];
@@ -54,7 +55,7 @@ export default async function SupplierRescheduleDeliveryPage({
           include: {
             orderItem: {
               include: {
-                product: { select: { name: true, sku: true } },
+                product: { select: { name: true, sku: true, barcode: true } },
               },
             },
           },
@@ -81,6 +82,7 @@ export default async function SupplierRescheduleDeliveryPage({
         orderItemId: oi.id,
         productName: oi.product.name,
         productSku: oi.product.sku,
+        productBarcode: oi.product.barcode,
         quantityPlanned: item.quantityDelivered.toString(),
         remainingDeliverable: remaining.toString(),
       };

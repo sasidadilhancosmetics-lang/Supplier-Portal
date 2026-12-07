@@ -79,6 +79,21 @@ describe("OSF-owned product references", () => {
     expect(tx.product.update).not.toHaveBeenCalled();
   });
 
+  it("stores a pushed barcode and never clears one the push omits", async () => {
+    tx.brand.findMany.mockResolvedValue([{ id: "brand-a", name: "Brand A" }]);
+    tx.product.findMany.mockResolvedValue([
+      { id: "p1", brandId: "brand-a", sku: "SKU-1", name: "Title SKU-1", barcode: "111", isActive: true },
+    ]);
+    await provisionOsfProducts(tx as never, "company-a", [item("SKU-1")]);
+    expect(tx.product.update).not.toHaveBeenCalled();
+
+    await provisionOsfProducts(tx as never, "company-a", [{ ...item("SKU-1"), barcode: "222" }]);
+    expect(tx.product.update).toHaveBeenCalledWith({
+      where: { id: "p1" },
+      data: { name: "Title SKU-1", barcode: "222" },
+    });
+  });
+
   it("does not merge two source vendors under one brand name", async () => {
     const ambiguous = await provisionOsfProducts(tx as never, "company-a", [
       item("SKU-1", "Brand A", "vendor-a"),

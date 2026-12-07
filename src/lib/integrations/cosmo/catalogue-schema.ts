@@ -30,6 +30,7 @@ export const companyCatalogueSchema = z.strictObject({
     cosmoProductItemId: id,
     sku: z.string().trim().min(1).max(200),
     name: z.string().trim().min(1).max(200),
+    barcode: z.string().trim().max(64).nullish(),
     brand: z.string().trim().min(1).max(200),
     prices: companyPricesSchema,
     stock: companyCatalogueStockSchema.optional(),

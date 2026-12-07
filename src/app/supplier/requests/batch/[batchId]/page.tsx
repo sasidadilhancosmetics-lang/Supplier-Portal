@@ -83,6 +83,9 @@ export default async function SupplierRequestBatchPage({ params }: PageProps) {
                 {request.brand.name}
               </h2>
             ) : null}
+            {request.reference ? (
+              <p className="text-sm text-muted-foreground">Ref {request.reference}</p>
+            ) : null}
 
             {request.status === "CLOSED" || request.status === "CANCELLED" ? (
               <ClosedRequestNotice items={request.items} />

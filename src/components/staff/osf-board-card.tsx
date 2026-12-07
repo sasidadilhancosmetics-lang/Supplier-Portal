@@ -34,6 +34,7 @@ const actionButtonClass =
 export type OsfBoardCardItem = {
   id: string;
   sku: string;
+  barcode: string | null;
   name: string;
   brandId: string | null;
   brandName: string;
@@ -182,6 +183,7 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
           </h2>
           <p className="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
             {item.brandName} · {item.sku}
+            {item.barcode ? ` · Barcode ${item.barcode}` : ""}
             {priority ? ` · Priority ${priority}` : ""}
           </p>
           {openRequestLabel ? (

@@ -32,6 +32,7 @@ import {
 } from "@/lib/pricing/supplier-negotiation-display";
 
 import { RequestDomainError } from "./errors";
+import { requestReference } from "./reference";
 import { reserveNeedsExpiring, resolveReserveOnSubmit } from "./reserve";
 import { readAvailabilitySplits, totalAvailability, type AvailabilitySplit } from "./availability-splits";
 import {
@@ -125,6 +126,7 @@ async function loadOwnedRequest(
               id: true,
               name: true,
               sku: true,
+              barcode: true,
               priorityStatus: true,
               unitOfMeasure: true,
               catalogueMedia: { select: { imageUrl: true, status: true, mappedSku: true } },
@@ -946,6 +948,7 @@ export async function getSupplierRequestForSupplier(supplierRequestId: string) {
     sentAt: request.sentAt,
     brandId: request.brandId,
     brand: request.brand,
+    reference: requestReference(request),
     items,
   };
 }

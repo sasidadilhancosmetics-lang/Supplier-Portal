@@ -57,6 +57,7 @@ describe("parseOsfXlsxBuffer", () => {
     expect(parsed.rows).toEqual([
       {
         sku: "ANU03_1",
+        barcode: null,
         name: "Anua serum",
         brandName: "Anua",
         erp1Priority: "Top",

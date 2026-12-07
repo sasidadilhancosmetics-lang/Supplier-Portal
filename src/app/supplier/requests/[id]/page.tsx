@@ -63,6 +63,7 @@ export default async function SupplierRequestDetailPage({
             </Badge>
           </div>
           <p className="text-sm text-muted-foreground">
+            {request.reference ? `Ref ${request.reference} · ` : ""}
             {request.items.length} item
             {request.items.length === 1 ? "" : "s"}
             {request.responseDeadline

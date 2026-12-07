@@ -93,6 +93,9 @@ export async function ingestOsfWorkingSet(
           select: { sourceUpdatedAt: true },
         });
         if (current && current.sourceUpdatedAt >= snapshotAt) continue;
+        if (item.barcode) {
+          await tx.product.update({ where: { id: product.id }, data: { barcode: item.barcode } });
+        }
 
         await tx.osfWorkingItem.upsert({
           where: { companyId_sku: { companyId, sku: item.sku } },

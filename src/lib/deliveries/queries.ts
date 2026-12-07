@@ -30,7 +30,7 @@ export async function getSupplierOrderForDelivery(purchaseOrderId: string) {
       items: {
         include: {
           product: {
-            select: { id: true, name: true, sku: true, unitOfMeasure: true },
+            select: { id: true, name: true, sku: true, barcode: true, unitOfMeasure: true },
           },
         },
         orderBy: { createdAt: "asc" },
@@ -64,6 +64,7 @@ export async function getSupplierOrderForDelivery(purchaseOrderId: string) {
       orderItemId: item.id,
       productName: item.product.name,
       productSku: item.product.sku,
+      productBarcode: item.product.barcode,
       unitOfMeasure: item.product.unitOfMeasure,
       quantityOrdered: item.quantityOrdered.toString(),
       quantityCancelled: item.quantityCancelled.toString(),

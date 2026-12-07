@@ -51,6 +51,7 @@ function boardWhere(args: {
         { sku: { contains: args.search, mode: "insensitive" } },
         { name: { contains: args.search, mode: "insensitive" } },
         { brandName: { contains: args.search, mode: "insensitive" } },
+        { product: { barcode: { contains: args.search, mode: "insensitive" } } },
       ],
     });
   }
@@ -131,6 +132,7 @@ function mapBoardRow(row: {
   sourceUpdatedAt: Date;
   product: {
     id: string;
+    barcode: string | null;
     companyCatalogueItem: { companyPrices: unknown } | null;
     catalogueMedia: {
       imageUrl: string | null;
@@ -153,6 +155,7 @@ function mapBoardRow(row: {
   return {
     id: row.id,
     sku: row.sku,
+    barcode: row.product?.barcode ?? null,
     name: row.name,
     brandId: row.brandId,
     brandName: row.brandName,
@@ -177,6 +180,7 @@ async function hydrateBoardPage(companyId: string, pageIds: string[]) {
       product: {
         select: {
           id: true,
+          barcode: true,
           companyCatalogueItem: { select: { companyPrices: true } },
           catalogueMedia: {
             select: { imageUrl: true, status: true, mappedSku: true },
@@ -230,6 +234,12 @@ export async function listOsfBoard(raw: {
         "sku" ILIKE ${like}
         OR "name" ILIKE ${like}
         OR "brandName" ILIKE ${like}
+        OR EXISTS (
+          SELECT 1 FROM "Product" p
+          WHERE p."id" = "OsfWorkingItem"."productId"
+            AND p."companyId" = "OsfWorkingItem"."companyId"
+            AND p."barcode" ILIKE ${like}
+        )
       )`);
     }
     if (priority) {
@@ -294,6 +304,7 @@ export async function listOsfBoard(raw: {
         product: {
           select: {
             id: true,
+            barcode: true,
             companyCatalogueItem: { select: { companyPrices: true } },
             catalogueMedia: {
               select: { imageUrl: true, status: true, mappedSku: true },
@@ -417,6 +428,7 @@ export async function listRecentSuppliersForSku(sku: string): Promise<OsfBoardSu
     where: {
       companyId,
       status: "ACTIVE",
+      ...(productId ? { catalogueExclusions: { none: { productId } } } : {}),
       OR: [
         { supportsAllBrands: true },
         { brands: { some: { brandId } } },

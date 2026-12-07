@@ -18,6 +18,7 @@ const actor = { id: "staff", companyId: "company" } as ProvisionedAppUser;
 function fixture() {
   let memberships = [{ brandId: "brand" }];
   let hasRequest = false;
+  const excluded: { supplierId: string; productId: string }[] = [];
   let head = Promise.resolve();
   const calls: string[] = [];
   const create = vi.fn(async () => { hasRequest = true; });
@@ -43,6 +44,7 @@ function fixture() {
         create,
       },
       user: { findMany: async () => [] },
+      supplierCatalogueSkuExclusion: { findMany: async () => excluded },
       supplierBrand: {
         deleteMany: async () => { memberships = []; },
         createMany: vi.fn(),
@@ -54,7 +56,7 @@ function fixture() {
       release?.();
     }
   });
-  return { calls, create };
+  return { calls, create, excluded };
 }
 
 function distribute() {
@@ -93,4 +95,11 @@ it("rechecks recipient eligibility when concurrent brand removal wins", async ()
   expect(request).toMatchObject({ status: "rejected", reason: { code: "INVALID_SUPPLIER" } });
   expect(create).not.toHaveBeenCalled();
   expect(calls).toEqual(["lock", "lock"]);
+});
+
+it("does not send an item the supplier was unticked for", async () => {
+  const { create, excluded } = fixture();
+  excluded.push({ supplierId: supplier.id, productId: "product" });
+  await expect(distribute()).rejects.toThrow("does not supply Item");
+  expect(create).not.toHaveBeenCalled();
 });

@@ -10,6 +10,7 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     requirement: { findFirst: vi.fn() },
     supplier: { findMany: vi.fn() },
+    supplierCatalogueSkuExclusion: { findMany: vi.fn(async () => []) },
     supplierRequest: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
     user: { findMany: vi.fn() },
     auditLog: { create: vi.fn() },

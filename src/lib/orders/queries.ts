@@ -38,6 +38,7 @@ const orderItemInclude = {
       id: true,
       name: true,
       sku: true,
+      barcode: true,
       unitOfMeasure: true,
     },
   },
@@ -52,6 +53,7 @@ const orderItemInclude = {
       requestItem: {
         select: {
           requirementItemId: true,
+          supplierRequest: { select: { id: true, createdAt: true, respondedAt: true } },
           requirementItem: {
             select: {
               id: true,

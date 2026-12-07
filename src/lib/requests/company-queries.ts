@@ -8,6 +8,7 @@ import { REQUEST_PAGE_SIZE } from "./constants";
 import { RequestDomainError } from "./errors";
 import { expireOfferIfNeeded } from "./availability";
 import { readAvailabilitySplits } from "./availability-splits";
+import { requestReference } from "./reference";
 import { reserveNeedsExpiring } from "./reserve";
 import { isOfferNotSelected } from "./closure-reasons";
 import { supplierRequestListQuerySchema } from "./schema";
@@ -47,6 +48,7 @@ export async function listCompanySupplierRequests(rawQuery: {
   return {
     items: rows.map((row) => ({
       id: row.id,
+      reference: requestReference(row),
       status: row.status,
       brandName: row.brand.name,
       supplier: row.supplier,
@@ -189,6 +191,7 @@ export async function getCompanySupplierRequest(supplierRequestId: string) {
 
   return {
     id: request.id,
+    reference: requestReference(request),
     status: request.status,
     responseDeadline: request.responseDeadline,
     sentAt: request.sentAt,

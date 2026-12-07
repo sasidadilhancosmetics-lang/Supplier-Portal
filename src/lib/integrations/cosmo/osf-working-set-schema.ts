@@ -13,6 +13,7 @@ export const osfWorkingSetSchema = z.strictObject({
     cosmoProductItemId: id.optional(),
     sku: z.string().trim().min(1).max(200),
     name: z.string().trim().min(1).max(200),
+    barcode: z.string().trim().max(64).nullish(),
     brand: z.string().trim().min(1).max(200),
     erp1Priority: z.string().trim().max(64).nullish(),
     erp2Priority: z.string().trim().max(64).nullish(),

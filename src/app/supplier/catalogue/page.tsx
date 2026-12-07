@@ -58,7 +58,7 @@ export default async function CataloguePage({ searchParams }: {
           </p>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
             {search
-              ? "Try another SKU, product, or brand name."
+              ? "Try another SKU, barcode, product, or brand name."
               : "Ask your company Admin to turn on All brands or select brands on your supplier profile. Then items and photos appear here."}
           </p>
           {!search ? (

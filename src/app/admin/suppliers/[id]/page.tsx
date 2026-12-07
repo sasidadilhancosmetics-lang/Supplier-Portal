@@ -9,6 +9,8 @@ import {
   updateSupplierAction,
 } from "@/app/admin/suppliers/actions";
 import { RegistrationReviewPanel } from "@/components/admin/registration-review-panel";
+import { SupplierBrandItems } from "@/components/admin/supplier-brand-items";
+import { SupplierPriceChanges } from "@/components/admin/supplier-price-changes";
 import { CatalogueExclusionControls, CataloguePhotoBatchControl } from "@/components/admin/catalogue-exclusion-controls";
 import { SupplierCosmoLinkForm } from "@/components/admin/supplier-cosmo-link-form";
 import { SupplierForm } from "@/components/admin/supplier-form";
@@ -30,7 +32,7 @@ export const instant = false;
 
 type PageProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ catalogueSku?: string }>;
+  searchParams: Promise<{ catalogueSku?: string; brand?: string }>;
 };
 
 export async function generateMetadata({
@@ -50,7 +52,8 @@ export async function generateMetadata({
 
 export default async function SupplierDetailPage({ params, searchParams }: PageProps) {
   const { id } = await params;
-  const { catalogueSku } = await searchParams;
+  const { catalogueSku, brand } = await searchParams;
+  const openBrandId = typeof brand === "string" ? brand.slice(0, 128) : "";
   const catalogueSearch = typeof catalogueSku === "string" ? catalogueSku.trim().slice(0, 100) : "";
 
   let supplier;
@@ -129,6 +132,10 @@ export default async function SupplierDetailPage({ params, searchParams }: PageP
         users={usersPanel.users}
         invitations={usersPanel.invitations}
       />
+
+      <SupplierBrandItems supplierId={supplier.id} brandId={openBrandId} />
+
+      <SupplierPriceChanges supplierId={supplier.id} />
 
       <section id="catalogue" className="space-y-3">
         <h2 className="text-lg font-medium">Supplier catalogue prices</h2>

@@ -160,6 +160,9 @@ async function provisionChunk(
         data: { name: row.name },
       });
     }
+    if (row.barcode) {
+      await tx.product.update({ where: { id: product.id }, data: { barcode: row.barcode } });
+    }
     links.set(row.sku, { brandId: product.brandId, productId: product.id });
   }
 

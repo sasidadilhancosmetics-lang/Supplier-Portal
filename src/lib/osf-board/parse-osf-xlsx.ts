@@ -4,6 +4,7 @@ import type { CellValue, Buffer as ExcelBuffer } from "exceljs";
 
 export type ParsedOsfXlsxRow = {
   sku: string;
+  barcode: string | null;
   name: string;
   brandName: string;
   erp1Priority: string | null;
@@ -100,6 +101,7 @@ export async function parseOsfXlsxBuffer(buffer: ArrayBuffer | Buffer): Promise<
   }
 
   const imageCol = headerIndex.get("Image Src") ?? null;
+  const barcodeCol = headerIndex.get("Barcode") ?? null;
   const rows: ParsedOsfXlsxRow[] = [];
   let skippedEmptySku = 0;
   let skippedNonPositiveQty = 0;
@@ -128,6 +130,7 @@ export async function parseOsfXlsxBuffer(buffer: ArrayBuffer | Buffer): Promise<
 
     rows.push({
       sku,
+      barcode: barcodeCol ? cellText(row.getCell(barcodeCol).value) || null : null,
       name: description || sku,
       brandName,
       erp1Priority: erp1,

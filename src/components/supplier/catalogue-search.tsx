@@ -40,7 +40,7 @@ export function CatalogueSearch({ search, page }: { search: string; page: number
           id="catalogue-search"
           name="q"
           type="search"
-          placeholder="SKU, product or brand"
+          placeholder="SKU, barcode, product or brand"
           defaultValue={search}
           maxLength={100}
           className="min-h-11 min-w-0 rounded-md border bg-background px-3 text-base"

@@ -20,6 +20,7 @@ type Line = {
   orderItemId: string;
   productName: string;
   productSku: string | null;
+  productBarcode: string | null;
   unitOfMeasure: string | null;
   quantityOrdered: string;
   quantityVerifiedReceived: string;
@@ -180,6 +181,7 @@ export function ScheduleDeliveryForm({
                 <p className="font-medium">{line.productName}</p>
                 <p className="text-xs text-muted-foreground">
                   {line.productSku ?? "—"}
+                  {line.productBarcode ? ` · Barcode ${line.productBarcode}` : ""}
                   {line.expectedDeliveryLabel
                     ? ` · Expected ${line.expectedDeliveryLabel}`
                     : ""}

@@ -7,6 +7,7 @@ import { CancelOrderForm } from "@/components/supplier/cancel-order-form";
 import { ConfirmOrderForm } from "@/components/supplier/confirm-order-form";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { RequestRefs } from "@/components/orders/request-refs"
 import { formatDateTime } from "@/lib/dates";
 import { loadSubmittedDeliveryHolds } from "@/lib/deliveries/holds";
 import { prisma } from "@/lib/db";
@@ -91,6 +92,7 @@ export default async function SupplierOrderDetailPage({ params }: PageProps) {
               {supplierPurchaseOrderStatusLabel(po.status)}
             </Badge>
           </div>
+          <RequestRefs items={po.items} />
           <p className="text-sm text-muted-foreground">
             Created {formatDateTime(po.createdAt)}
             {po.confirmedAt

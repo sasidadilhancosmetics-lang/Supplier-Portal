@@ -10,7 +10,7 @@ import {
 
 type SummaryItem = {
   id: string;
-  product: { name: string; unitOfMeasure?: string | null; photo?: string | null };
+  product: { name: string; barcode?: string | null; unitOfMeasure?: string | null; photo?: string | null };
   offer: {
     status: string;
     notSelected?: boolean;
@@ -117,6 +117,9 @@ export function AvailabilityResponseSummary({
                 />
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <p className="font-medium leading-snug [overflow-wrap:anywhere]">{item.product.name}</p>
+                  {item.product.barcode ? (
+                    <span className="text-xs text-muted-foreground">Barcode {item.product.barcode}</span>
+                  ) : null}
                   {notAvailable ? (
                     <Badge variant="outline">Not available</Badge>
                   ) : isAgreedPriceAgreementStatus(
