@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Record receipt" };
+export const metadata: Metadata = { title: "Confirm delivery" };
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -42,7 +42,7 @@ export default async function StaffVerifyDeliveryPage({ params, searchParams }: 
         <div className="flex max-w-2xl flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-3xl font-semibold tracking-tight">
-              {delivery.needsScheduleApproval ? "Review proposed schedule" : delivery.isScheduled ? "Record receipt" : "Verify delivery"}
+              {delivery.needsScheduleApproval ? "Review proposed schedule" : "Confirm delivery"}
             </h1>
             <Badge variant="outline">{delivery.statusLabel}</Badge>
           </div>
@@ -50,7 +50,7 @@ export default async function StaffVerifyDeliveryPage({ params, searchParams }: 
             {delivery.supplierName} · {delivery.orderNumber}.{" "}
             {delivery.needsScheduleApproval
               ? "Review the proposed date and quantities before approving."
-              : "Enter what physically arrived. Planned/submitted amounts are reference only."}
+              : "Confirm once the goods have arrived."}
           </p>
           <p className="text-sm text-muted-foreground">
             {delivery.plannedDeliveryAtLabel
