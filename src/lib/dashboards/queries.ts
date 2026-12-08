@@ -63,6 +63,7 @@ export async function getAdminDashboard(rawQuery?: {
       submittedDeliveries,
       osfBoardAnalytics,
       supplierAlerts,
+      orderStatusCounts,
     ] = await Promise.all([
       prisma.supplier.count({
         where: { companyId, status: "PENDING_REVIEW" },
@@ -72,6 +73,11 @@ export async function getAdminDashboard(rawQuery?: {
       }),
       getOsfBoardAnalytics(companyId, osfThresholdRaw),
       loadSupplierResponseAlerts(companyId),
+      prisma.purchaseOrder.groupBy({
+        by: ["status"],
+        where: { companyId },
+        _count: { _all: true },
+      }),
     ]);
 
     const openRequests = supplierAlerts.summary.awaitingResponses;
@@ -135,8 +141,26 @@ export async function getAdminDashboard(rawQuery?: {
       });
     }
 
+    const orderCount = (status: string) =>
+      orderStatusCounts.find((row) => row.status === status)?._count._all ?? 0;
+    const orderStage = (status: string, label: string): DashboardStat => ({
+      id: status,
+      label,
+      value: orderCount(status),
+      href: `/staff/orders?status=${status}`,
+    });
+    const pipeline: DashboardStat[] = [
+      { id: "requested", label: "Requested", value: openRequests, href: "/staff/requests" },
+      orderStage("AWAITING_CONFIRMATION", "Awaiting acceptance"),
+      orderStage("CONFIRMED", "Accepted"),
+      { id: "scheduled", label: "Delivery scheduled", value: submittedDeliveries, href: "/staff/deliveries" },
+      orderStage("PARTIALLY_DELIVERED", "Partially delivered"),
+      orderStage("DELIVERED", "Delivered"),
+    ];
+
     return {
       alerts,
+      pipeline,
       osfBoardAnalytics,
     };
   });

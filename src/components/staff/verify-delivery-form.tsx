@@ -4,9 +4,7 @@ import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import {
-  rejectDeliveryAction,
   verifyDeliveryAction,
-  type RejectDeliveryActionResult,
   type VerifyDeliveryActionResult,
 } from "@/app/staff/deliveries/actions";
 import { buttonVariants } from "@/components/ui/button";
@@ -35,10 +33,6 @@ export function VerifyDeliveryForm({
 }) {
   const router = useRouter();
   const [verifyKey] = useState(() => crypto.randomUUID());
-  const [rejectKey] = useState(() => crypto.randomUUID());
-  const [received, setReceived] = useState<Record<string, string>>(() =>
-    Object.fromEntries(lines.map((l) => [l.deliveryItemId, ""])),
-  );
   const maxReceiptDate = todayCalendarDateInPortalTz();
 
   const [verifyState, verifyAction, verifyPending] = useActionState(
@@ -55,24 +49,8 @@ export function VerifyDeliveryForm({
     undefined as VerifyDeliveryActionResult | undefined,
   );
 
-  const [rejectState, rejectAction, rejectPending] = useActionState(
-    async (
-      prev: RejectDeliveryActionResult | undefined,
-      formData: FormData,
-    ) => {
-      const result = await rejectDeliveryAction(prev, formData);
-      if (result.ok) {
-        router.refresh();
-      }
-      return result;
-    },
-    undefined as RejectDeliveryActionResult | undefined,
-  );
-
-  const pending = verifyPending || rejectPending;
   const error =
-    (verifyState && !verifyState.ok ? verifyState.message : null) ||
-    (rejectState && !rejectState.ok ? rejectState.message : null);
+    verifyState && !verifyState.ok ? verifyState.message : null;
 
   return (
     <div className="flex flex-col gap-8">
@@ -87,9 +65,7 @@ export function VerifyDeliveryForm({
 
       {verifyState?.ok ? (
         <p className="text-sm text-muted-foreground" role="status">
-          Receipt verified
-          {verifyState.hasDiscrepancy ? " with discrepancy notes" : ""}.
-          {verifyState.grnId ? " GRN issued." : ""}
+          Goods delivery confirmed.
         </p>
       ) : null}
 
@@ -97,19 +73,15 @@ export function VerifyDeliveryForm({
         <input type="hidden" name="idempotencyKey" value={verifyKey} />
         <input type="hidden" name="deliveryId" value={deliveryId} />
 
-        <p className="text-sm text-muted-foreground">
-          Enter the actual quantity received for each line. {plannedLabel}{" "}
-          amounts are shown for reference only and are not assumed.
-        </p>
-
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="font-medium">Actual receipt date</span>
           <input
             type="date"
             name="receivedAt"
             required={requiresReceivedAt}
+            defaultValue={requiresReceivedAt ? maxReceiptDate : undefined}
             max={maxReceiptDate}
-            disabled={pending}
+            disabled={verifyPending}
             className="min-h-11 rounded-lg border border-border bg-background px-3 text-sm"
           />
           <span className="text-xs text-muted-foreground">
@@ -130,9 +102,8 @@ export function VerifyDeliveryForm({
               <tr>
                 <th className="px-3 py-3 font-medium">Product</th>
                 <th className="px-3 py-3 font-medium">Ordered</th>
-                <th className="px-3 py-3 font-medium">Already verified</th>
+                <th className="px-3 py-3 font-medium">Already received</th>
                 <th className="px-3 py-3 font-medium">{plannedLabel}</th>
-                <th className="px-3 py-3 font-medium">Received now</th>
               </tr>
             </thead>
             <tbody>
@@ -148,6 +119,12 @@ export function VerifyDeliveryForm({
                       name="deliveryItemId"
                       value={line.deliveryItemId}
                     />
+                    {/* shortcut: confirms the full planned quantity, actual counts get matched with the ERP GRN later */}
+                    <input
+                      type="hidden"
+                      name="quantityReceived"
+                      value={line.quantitySubmitted}
+                    />
                   </td>
                   <td className="px-3 py-3 tabular-nums">
                     {line.quantityOrdered}
@@ -158,83 +135,18 @@ export function VerifyDeliveryForm({
                   <td className="px-3 py-3 tabular-nums">
                     {line.quantitySubmitted}
                   </td>
-                  <td className="px-3 py-3">
-                    <input
-                      name="quantityReceived"
-                      inputMode="decimal"
-                      value={received[line.deliveryItemId] ?? ""}
-                      onChange={(e) =>
-                        setReceived((prev) => ({
-                          ...prev,
-                          [line.deliveryItemId]: e.target.value,
-                        }))
-                      }
-                      disabled={pending}
-                      required
-                      placeholder="Enter qty"
-                      className="min-h-11 w-28 rounded-lg border border-border bg-background px-3 text-sm"
-                      aria-label={`Actual received quantity for ${line.productName}`}
-                    />
-                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
 
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="font-medium">
-            Discrepancy notes (required if received differs or is zero)
-          </span>
-          <textarea
-            name="discrepancyNotes"
-            rows={3}
-            disabled={pending}
-            className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-          />
-        </label>
-
         <button
           type="submit"
-          disabled={pending}
+          disabled={verifyPending}
           className={cn(buttonVariants({ className: "min-h-11 w-fit" }))}
         >
-          {verifyPending ? "Verifying…" : "Verify & issue GRN"}
-        </button>
-      </form>
-
-      <form
-        action={rejectAction}
-        className="flex flex-col gap-4 rounded-lg border border-border p-4"
-      >
-        <input type="hidden" name="idempotencyKey" value={rejectKey} />
-        <input type="hidden" name="deliveryId" value={deliveryId} />
-        <h3 className="text-base font-medium">Flag discrepancy (reject hold)</h3>
-        <p className="text-sm text-muted-foreground">
-          Rejects the schedule or submission without counting received stock.
-          Quantity holds are released so the supplier can reschedule.
-        </p>
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="font-medium">Discrepancy notes</span>
-          <textarea
-            name="discrepancyNotes"
-            rows={2}
-            required
-            disabled={pending}
-            className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={pending}
-          className={cn(
-            buttonVariants({
-              variant: "outline",
-              className: "min-h-11 w-fit",
-            }),
-          )}
-        >
-          {rejectPending ? "Flagging…" : "Flag discrepancy"}
+          {verifyPending ? "Confirming…" : "Confirm goods delivered"}
         </button>
       </form>
     </div>

@@ -7,7 +7,7 @@ import { isAuthorizationError } from "@/lib/auth/errors";
 import { approveDeliverySchedule } from "@/lib/deliveries/approve";
 import { reportReceiptFailure } from "@/lib/deliveries/diagnostics";
 import { isDeliveryDomainError } from "@/lib/deliveries/errors";
-import { rejectDelivery, verifyDelivery } from "@/lib/deliveries/verify";
+import { verifyDelivery } from "@/lib/deliveries/verify";
 
 export type VerifyDeliveryActionResult =
   | {
@@ -16,19 +16,6 @@ export type VerifyDeliveryActionResult =
       purchaseOrderId: string;
       hasDiscrepancy: boolean;
       grnId: string | null;
-    }
-  | {
-      ok: false;
-      message: string;
-      code?: string;
-      fieldErrors?: Record<string, string>;
-    };
-
-export type RejectDeliveryActionResult =
-  | {
-      ok: true;
-      deliveryId: string;
-      purchaseOrderId: string;
     }
   | {
       ok: false;
@@ -102,38 +89,6 @@ export async function verifyDeliveryAction(
       };
     }
     reportReceiptFailure(error, phase);
-    return { ok: false, message: "Something went wrong. Please try again." };
-  }
-}
-
-export async function rejectDeliveryAction(
-  _prev: RejectDeliveryActionResult | undefined,
-  formData: FormData,
-): Promise<RejectDeliveryActionResult> {
-  try {
-    const result = await rejectDelivery({
-      idempotencyKey: String(formData.get("idempotencyKey") ?? ""),
-      deliveryId: String(formData.get("deliveryId") ?? ""),
-      discrepancyNotes: String(formData.get("discrepancyNotes") ?? ""),
-    });
-    revalidateDeliveryPaths(result.deliveryId, result.purchaseOrderId);
-    return {
-      ok: true,
-      deliveryId: result.deliveryId,
-      purchaseOrderId: result.purchaseOrderId,
-    };
-  } catch (error) {
-    if (isAuthorizationError(error)) {
-      return { ok: false, message: "You do not have permission to do that." };
-    }
-    if (isDeliveryDomainError(error)) {
-      return {
-        ok: false,
-        message: error.message,
-        code: error.code,
-        fieldErrors: error.fieldErrors,
-      };
-    }
     return { ok: false, message: "Something went wrong. Please try again." };
   }
 }
