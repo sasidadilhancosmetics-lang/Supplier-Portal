@@ -89,7 +89,7 @@ export async function ingestOsfWorkingSet(
         }
 
         // Before the stale-snapshot skip so a re-push can backfill a missing barcode.
-        if (item.barcode) {
+        if (item.barcode && !/^no barcode$/i.test(item.barcode)) {
           await tx.product.update({ where: { id: product.id }, data: { barcode: item.barcode } });
         }
 

@@ -57,7 +57,7 @@ export async function ingestCompanyCatalogue(authorizationHeader: string | null,
         });
         productId = product.id;
       }
-      if (item.barcode) await tx.product.update({ where: { id: productId }, data: { barcode: item.barcode } });
+      if (item.barcode && !/^no barcode$/i.test(item.barcode)) await tx.product.update({ where: { id: productId }, data: { barcode: item.barcode } });
       const key = { companyId, productId };
       const stockOnHand = item.stock?.onHand ?? null;
       const stockObservedAt = item.stock
