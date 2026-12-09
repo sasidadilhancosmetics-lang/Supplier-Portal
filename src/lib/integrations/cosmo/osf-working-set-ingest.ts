@@ -88,14 +88,16 @@ export async function ingestOsfWorkingSet(
           });
         }
 
+        // Before the stale-snapshot skip so a re-push can backfill a missing barcode.
+        if (item.barcode) {
+          await tx.product.update({ where: { id: product.id }, data: { barcode: item.barcode } });
+        }
+
         const current = await tx.osfWorkingItem.findUnique({
           where: { companyId_sku: { companyId, sku: item.sku } },
           select: { sourceUpdatedAt: true },
         });
         if (current && current.sourceUpdatedAt >= snapshotAt) continue;
-        if (item.barcode) {
-          await tx.product.update({ where: { id: product.id }, data: { barcode: item.barcode } });
-        }
 
         await tx.osfWorkingItem.upsert({
           where: { companyId_sku: { companyId, sku: item.sku } },
