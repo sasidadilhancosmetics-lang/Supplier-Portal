@@ -68,6 +68,8 @@ async function RequestList({
 
   const activeFilter = result.status ?? statusParam;
   const isNeedReply = activeFilter === "ACTION_REQUIRED";
+  const isResponded = activeFilter === "RESPONDED";
+  const isAll = !isNeedReply && !isResponded;
 
   return (
     <div className="flex flex-col gap-4">
@@ -90,12 +92,25 @@ async function RequestList({
           Need Reply
         </Link>
         <Link
-          href="/supplier/requests?status=ALL"
+          href="/supplier/requests?status=RESPONDED"
           role="tab"
-          aria-selected={!isNeedReply}
+          aria-selected={isResponded}
           className={cn(
             buttonVariants({
-              variant: !isNeedReply ? "default" : "outline",
+              variant: isResponded ? "default" : "outline",
+              className: "min-h-11",
+            }),
+          )}
+        >
+          Responded
+        </Link>
+        <Link
+          href="/supplier/requests?status=ALL"
+          role="tab"
+          aria-selected={isAll}
+          className={cn(
+            buttonVariants({
+              variant: isAll ? "default" : "outline",
               className: "min-h-11",
             }),
           )}
@@ -107,7 +122,11 @@ async function RequestList({
       {result.items.length === 0 ? (
         <div className="rounded-lg border border-border px-4 py-6" role="status">
           <p className="font-medium">
-            {isNeedReply ? "You're all caught up!" : "No requests yet."}
+            {isNeedReply
+              ? "You're all caught up!"
+              : isResponded
+                ? "No responded requests yet."
+                : "No requests yet."}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             {isNeedReply
@@ -126,7 +145,11 @@ async function RequestList({
             return (
               <li key={row.id}>
                 <Link
-                  href={row.href ?? action.href}
+                  href={
+                    !isNeedReply && row.href?.includes("/batch/")
+                      ? `${row.href}?view=all`
+                      : (row.href ?? action.href)
+                  }
                   className="block rounded-lg border border-border bg-card p-4 transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
