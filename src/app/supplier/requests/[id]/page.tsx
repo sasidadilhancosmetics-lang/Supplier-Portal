@@ -111,6 +111,7 @@ export default async function SupplierRequestDetailPage({
           <AvailabilityForm
             supplierRequestId={request.id}
             items={request.items}
+            returnTo={`/supplier/requests/${request.id}`}
           />
         </>
       )}

@@ -100,7 +100,10 @@ export async function submitAvailabilityAction(
     revalidatePath(`/supplier/requests/${supplierRequestId}`);
     revalidatePath("/supplier/requests");
     revalidatePath("/staff/requests");
-    // Success: leave the form and flash on the list. Errors stay on the form.
+    // Stay on the page the supplier came from so pending items remain visible;
+    // only same-site supplier request paths are accepted (no open redirect).
+    const returnTo = String(formData.get("returnTo") ?? "")
+    if (/^\/supplier\/requests\/[\w/-]+$/.test(returnTo)) redirect(returnTo)
     redirect("/supplier/requests?flash=availability-submitted");
   } catch (error) {
     if (isNextRedirect(error)) throw error;

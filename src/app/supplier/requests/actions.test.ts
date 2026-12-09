@@ -38,8 +38,10 @@ function form(lines: {
   quantity?: string;
   date?: string;
   notAvailable?: boolean;
+  returnTo?: string;
 }) {
   const fd = new FormData();
+  if (lines.returnTo) fd.set("returnTo", lines.returnTo);
   fd.set("supplierRequestId", lines.supplierRequestId);
   fd.append("requestItemId", lines.requestItemId);
   fd.set(`quantityDeclared:${lines.requestItemId}`, lines.quantity ?? "");
@@ -78,6 +80,19 @@ describe("supplier availability actions", () => {
       "/supplier/requests?flash=availability-submitted",
     );
   });
+
+  it("returns to a valid same-site page and ignores external returnTo", async () => {
+    vi.mocked(submitAvailability).mockResolvedValue({ id: "req_1", submittedCount: 1 })
+    const base = { supplierRequestId: "req_1", requestItemId: "item_1", quantity: "10", date: "2026-07-15" }
+    await expect(
+      submitAvailabilityAction(undefined, form({ ...base, returnTo: "/supplier/requests/batch/b1" })),
+    ).rejects.toThrow(/NEXT_REDIRECT/)
+    expect(redirect).toHaveBeenLastCalledWith("/supplier/requests/batch/b1")
+    await expect(
+      submitAvailabilityAction(undefined, form({ ...base, returnTo: "//evil.com" })),
+    ).rejects.toThrow(/NEXT_REDIRECT/)
+    expect(redirect).toHaveBeenLastCalledWith("/supplier/requests?flash=availability-submitted")
+  })
 
   it("stays on the form when submit validation fails", async () => {
     vi.mocked(submitAvailability).mockRejectedValue(

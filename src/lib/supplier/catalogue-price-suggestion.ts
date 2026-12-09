@@ -6,8 +6,8 @@ type SavedPrice = {
 };
 
 export function compatibleCataloguePrice(saved: SavedPrice | undefined, unit: string | null) {
-  const basis = saved?.unitOfMeasure?.trim();
-  if (!saved || saved.currencyCode !== "LKR" || !basis || basis !== unit?.trim()) return null;
+  // Products without a unit of measure save their price with a blank basis; blank matches blank.
+  if (!saved || saved.currencyCode !== "LKR" || (saved.unitOfMeasure?.trim() ?? "") !== (unit?.trim() ?? "")) return null;
   return { unitPrice: saved.unitPrice, moq: saved.moq };
 }
 

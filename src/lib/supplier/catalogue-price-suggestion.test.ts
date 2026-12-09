@@ -9,6 +9,12 @@ it("suggests only a saved LKR price on a known matching unit basis", () => {
   expect(compatibleCataloguePrice({ ...saved, currencyCode: "USD" }, "Each")).toBeNull();
 });
 
+it("matches a blank unit basis on both sides", () => {
+  const saved = { unitPrice: "1000.00", currencyCode: "LKR", unitOfMeasure: null, moq: null };
+  expect(compatibleCataloguePrice(saved, null)).toEqual({ unitPrice: "1000.00", moq: null });
+  expect(compatibleCataloguePrice(saved, "Each")).toBeNull();
+});
+
 it("checks the actual offered amount against MOQ without rounding", () => {
   expect(meetsCatalogueMoq("", "2")).toBe(false);
   expect(meetsCatalogueMoq("2.0000", "2")).toBe(true);
