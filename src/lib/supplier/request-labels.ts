@@ -27,6 +27,8 @@ export function editableUnitPriceDefault(
     if (offer.priceAgreement?.status === "COUNTER_PENDING") {
       return offer.supplierQuotedUnitPrice ?? "";
     }
+    // Unsent drafts follow the live catalogue price; only a submitted quote is a commitment.
+    if (offer.status === "DRAFT" && catalogueUnitPrice) return catalogueUnitPrice;
     const quoted = offer.supplierQuotedUnitPrice ?? offer.unitPrice;
     if (quoted) return quoted;
   }

@@ -52,6 +52,25 @@ describe("editableUnitPriceDefault", () => {
   });
 });
 
+describe("draft vs catalogue price", () => {
+  it("prefers the live catalogue price over a stale draft", () => {
+    expect(
+      editableUnitPriceDefault(
+        { status: "DRAFT", unitPrice: "0.02", supplierQuotedUnitPrice: "0.02", priceAgreement: null },
+        "1000.00",
+      ),
+    ).toBe("1000.00")
+  })
+  it("keeps a submitted quote", () => {
+    expect(
+      editableUnitPriceDefault(
+        { status: "SUBMITTED", unitPrice: "90", supplierQuotedUnitPrice: "90", priceAgreement: null },
+        "1000.00",
+      ),
+    ).toBe("90")
+  })
+})
+
 describe("mixed item states", () => {
   it("keeps editor open when one item is confirmed and another unanswered", () => {
     expect(
