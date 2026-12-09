@@ -10,19 +10,27 @@ import { buttonVariants } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/dates";
 import { getBoardSendBatchForSupplier } from "@/lib/osf-board/batch-requests";
 import { isRequestDomainError } from "@/lib/requests/errors";
-import { supplierRequestStatusLabel } from "@/lib/supplier/request-labels";
+import {
+  itemNeedsAvailabilityAnswer,
+  supplierRequestStatusLabel,
+} from "@/lib/supplier/request-labels";
 import { cn } from "@/lib/utils";
 
 export const instant = false;
 
 type PageProps = {
   params: Promise<{ batchId: string }>;
+  searchParams: Promise<{ view?: string }>;
 };
 
 export const metadata: Metadata = { title: "Respond to request" };
 
-export default async function SupplierRequestBatchPage({ params }: PageProps) {
+export default async function SupplierRequestBatchPage({
+  params,
+  searchParams,
+}: PageProps) {
   const { batchId } = await params;
+  const { view } = await searchParams;
   let batch;
   try {
     batch = await getBoardSendBatchForSupplier(batchId);
@@ -32,6 +40,16 @@ export default async function SupplierRequestBatchPage({ params }: PageProps) {
     }
     throw error;
   }
+
+  // Show only brands still needing a reply or price answer (all via ?view=all, e.g. Responded tab).
+  const open = batch.requests.filter((r) =>
+    r.items.some(
+      (i) =>
+        itemNeedsAvailabilityAnswer(i) ||
+        i.offer?.priceAgreement?.status === "COUNTER_PENDING",
+    ),
+  )
+  const visible = open.length && view !== "all" ? open : batch.requests
 
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
@@ -69,13 +87,13 @@ export default async function SupplierRequestBatchPage({ params }: PageProps) {
       </div>
 
       <div className="flex flex-col gap-8">
-        {batch.requests.map((request) => (
+        {visible.map((request) => (
           <section
             key={request.id}
             className="flex flex-col gap-4 border-t border-border pt-6 first:border-t-0 first:pt-0"
             aria-labelledby={`batch-brand-${request.id}`}
           >
-            {batch.requests.length > 1 ? (
+            {visible.length > 1 ? (
               <h2
                 id={`batch-brand-${request.id}`}
                 className="text-lg font-semibold tracking-tight"
