@@ -178,8 +178,10 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
           </h2>
           <p className="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
             {item.brandName} · {item.sku}
-            {item.barcode ? ` · Barcode ${item.barcode}` : ""}
             {priority ? ` · Priority ${priority}` : ""}
+          </p>
+          <p className="text-xs font-medium tabular-nums">
+            {item.barcode ? `Barcode ${item.barcode}` : <span className="font-normal text-muted-foreground">No barcode</span>}
           </p>
           {openRequestLabel ? (
             <div className="space-y-1 pt-1">

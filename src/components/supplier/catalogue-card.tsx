@@ -75,7 +75,8 @@ export function CatalogueCard({ product, showDetailLink = true }: {
           <h2 className="font-semibold">
             {showDetailLink ? <Link href={`/supplier/catalogue/${encodeURIComponent(product.productId)}`} className="underline-offset-4 hover:underline">{product.title}</Link> : product.title}
           </h2>
-          <p className="text-sm text-muted-foreground">{product.brand} · {product.sku}{product.barcode ? ` · Barcode ${product.barcode}` : ""}</p>
+          <p className="text-sm text-muted-foreground">{product.brand} · {product.sku}</p>
+          <p className="text-sm font-medium tabular-nums">{product.barcode ? `Barcode ${product.barcode}` : <span className="font-normal text-muted-foreground">No barcode</span>}</p>
           <p className="text-sm font-medium tabular-nums">{formatCataloguePrice(price)}</p>
         </div>
       </div>
