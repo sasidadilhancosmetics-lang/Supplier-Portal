@@ -382,9 +382,9 @@ export function AvailabilityForm({
                 {item.product.sku ? (
                   <p className="text-xs text-muted-foreground">{item.product.sku}</p>
                 ) : null}
-                {item.product.barcode ? (
-                  <p className="text-xs text-muted-foreground">Barcode {item.product.barcode}</p>
-                ) : null}
+                <p className="text-xs tabular-nums text-muted-foreground">
+                  {item.product.barcode ? `Barcode ${item.product.barcode}` : "No barcode"}
+                </p>
                 <p className="text-sm">
                   Requested{" "}
                   <span className="font-semibold tabular-nums">{item.quantityRequested}</span>
