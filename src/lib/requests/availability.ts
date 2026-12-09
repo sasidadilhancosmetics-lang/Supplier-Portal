@@ -817,9 +817,7 @@ export async function getSupplierRequestForSupplier(supplierRequestId: string) {
   // Read-only view still works after the company closes the request.
   const request = await loadOwnedRequest(supplierRequestId, supplierId, { allowClosed: true });
   const candidateIds = request.items.filter(({ product, availabilityOffer }) =>
-    product.unitOfMeasure?.trim() &&
-    (!availabilityOffer || (availabilityOffer.status === "DRAFT" &&
-      availabilityOffer.unitPrice === null && !availabilityOffer.priceAgreement)),
+    !availabilityOffer || (availabilityOffer.status === "DRAFT" && !availabilityOffer.priceAgreement),
   ).map(({ product }) => product.id);
   const savedRows = await loadSavedRequestPrices({
     companyId: user.companyId,

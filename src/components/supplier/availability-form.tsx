@@ -74,9 +74,11 @@ function fieldError(
 export function AvailabilityForm({
   supplierRequestId,
   items,
+  returnTo,
 }: {
   supplierRequestId: string;
   items: ItemRow[];
+  returnTo?: string;
 }) {
   const unanswered = items.filter(itemNeedsAvailabilityAnswer);
   const collapseByDefault = shouldCollapseAvailabilityEditor(items);
@@ -326,6 +328,7 @@ export function AvailabilityForm({
         if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
       }}>
         <input type="hidden" name="supplierRequestId" value={supplierRequestId} />
+        {returnTo ? <input type="hidden" name="returnTo" value={returnTo} /> : null}
         {items.map((item) => {
           // Closed by the company: read-only, and not posted with the form.
           if (item.offer?.notSelected) {
