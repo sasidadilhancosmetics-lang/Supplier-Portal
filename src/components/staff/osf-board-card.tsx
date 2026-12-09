@@ -70,11 +70,6 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
   const openRequestLabel = osfOpenRequestBadgeLabel(item.openRequest);
 
   useEffect(() => {
-    if (inBucket) return;
-    setMessage(null);
-  }, [inBucket]);
-
-  useEffect(() => {
     if (!listOpen) return;
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
       const target = event.target as Node | null;
@@ -324,7 +319,7 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
           ) : null}
 
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-          {message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
+          {message && inBucket ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
         </div>
       </div>
 

@@ -65,6 +65,12 @@ function decimalString(value: number | null): string | null {
  * Keeps rows with TOTAL ORDER QTY > 0 for the Staff ordering board.
  * exceljs is loaded only when parsing (not on every OSF board page render).
  */
+/** The sheet writes "No Barcode" for missing values; never store that as a barcode. */
+export function cleanBarcode(value: string): string | null {
+  const v = value.trim()
+  return !v || /^no barcode$/i.test(v) ? null : v
+}
+
 export async function parseOsfXlsxBuffer(buffer: ArrayBuffer | Buffer): Promise<ParsedOsfXlsx> {
   const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
@@ -101,7 +107,7 @@ export async function parseOsfXlsxBuffer(buffer: ArrayBuffer | Buffer): Promise<
   }
 
   const imageCol = headerIndex.get("Image Src") ?? null;
-  const barcodeCol = headerIndex.get("Barcode") ?? null;
+  const barcodeCol = headerIndex.get("Variant Barcode") ?? headerIndex.get("Barcode") ?? null;
   const rows: ParsedOsfXlsxRow[] = [];
   let skippedEmptySku = 0;
   let skippedNonPositiveQty = 0;
@@ -130,7 +136,7 @@ export async function parseOsfXlsxBuffer(buffer: ArrayBuffer | Buffer): Promise<
 
     rows.push({
       sku,
-      barcode: barcodeCol ? cellText(row.getCell(barcodeCol).value) || null : null,
+      barcode: barcodeCol ? cleanBarcode(cellText(row.getCell(barcodeCol).value)) : null,
       name: description || sku,
       brandName,
       erp1Priority: erp1,
