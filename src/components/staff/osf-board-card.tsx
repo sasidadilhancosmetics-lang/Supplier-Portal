@@ -9,11 +9,13 @@ import {
 } from "@/app/staff/osf/actions";
 import { useOsfBoardBucket } from "@/components/staff/osf-board-bucket";
 import { OsfSupplierQtyDialog } from "@/components/staff/osf-supplier-qty-dialog";
+import { OsfOrderProgress } from "@/components/staff/osf-order-progress";
 import { ProductPhoto } from "@/components/staff/product-photo";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import type { OsfBoardBucketLine } from "@/lib/osf-board/bucket-storage";
 import {
+  leftToOrderQty,
   osfOpenRequestBadgeLabel,
   type OsfBoardOpenRequestInfo,
 } from "@/lib/osf-board/open-requests-summary";
@@ -48,6 +50,7 @@ export type OsfBoardCardItem = {
   photo: string | null;
   prices: Partial<Record<(typeof priceLabels)[number][0], string | null>>;
   openRequest?: OsfBoardOpenRequestInfo | null;
+  onOrderQty?: string;
 };
 
 export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
@@ -126,6 +129,7 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
       stockOnHand: item.stockOnHand,
       priorityLabel: priority || null,
       openRequest: item.openRequest ?? null,
+      onOrderQty: item.onOrderQty,
       lines: nextLine ? [nextLine] : [],
     });
     if (!result.ok) {
@@ -211,6 +215,12 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
             <dd className="tabular-nums font-medium">{item.coverageLabel}</dd>
           </div>
         </dl>
+
+        <OsfOrderProgress
+          reorderQty={item.reorderQty}
+          requestedQty={item.openRequest?.requestedQty}
+          onOrderQty={item.onOrderQty}
+        />
 
         {prices.length ? (
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
@@ -329,7 +339,7 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         supplier={dialogSupplier}
-        defaultQty={item.reorderQty}
+        defaultQty={leftToOrderQty(item.reorderQty, item.onOrderQty)}
         confirmLabel="Add to bucket"
         onConfirm={handleConfirmQty}
       />

@@ -118,21 +118,7 @@ export async function getPurchaseOrderForStaff(purchaseOrderId: string) {
     };
   });
 
-  const reRequestRequirements = [
-    ...new Map(
-      coverage
-        .filter((c) => c.requirementId && Number(c.uncovered) > 0)
-        .map((c) => [
-          c.requirementId!,
-          {
-            requirementId: c.requirementId!,
-            title: c.requirementTitle,
-          },
-        ]),
-    ).values(),
-  ];
-
-  return { ...po, coverage, reRequestRequirements };
+  return { ...po, coverage };
 }
 
 export async function listPurchaseOrdersForStaff(rawQuery: {

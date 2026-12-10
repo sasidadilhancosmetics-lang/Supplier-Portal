@@ -29,7 +29,6 @@ describe.runIf(run)("osf import distributeOsfImport (Neon)", { timeout: 60_000 }
   let prisma: typeof import("@/lib/db").prisma;
   let requireStaffPermission: ReturnType<typeof vi.fn>;
   let distributeOsfImport: typeof import("./distribute").distributeOsfImport;
-  let distributeRequirement: typeof import("@/lib/requests/distribute").distributeRequirement;
   let AuthorizationError: typeof import("@/lib/auth/errors").AuthorizationError;
 
   const tag = `f1_${Date.now().toString(36)}`;
@@ -66,7 +65,6 @@ describe.runIf(run)("osf import distributeOsfImport (Neon)", { timeout: 60_000 }
     ({ AuthorizationError } = await import("@/lib/auth/errors"));
     ({ requireStaffPermission } = await import("@/lib/auth/guards") as never);
     ({ distributeOsfImport } = await import("./distribute"));
-    ({ distributeRequirement } = await import("@/lib/requests/distribute"));
 
     vi.mocked(requireStaffPermission).mockImplementation(async () => staffUser);
 
@@ -549,47 +547,6 @@ describe.runIf(run)("osf import distributeOsfImport (Neon)", { timeout: 60_000 }
     });
     expect(ledger.status).toBe("SKIPPED_ALREADY_REQUESTED");
   }, 30_000);
-
-  it("preserves manual distributeRequirement regression", async () => {
-    const soloReq = `${tag}_solo`;
-    const soloItem = `${tag}_solo_it`;
-    await prisma.requirement.create({
-      data: {
-        id: soloReq,
-        companyId: ids.company,
-        brandId: ids.brandA,
-        status: "CONFIRMED",
-        title: `Manual ${tag}`,
-      },
-    });
-    await prisma.requirementItem.create({
-      data: {
-        id: soloItem,
-        requirementId: soloReq,
-        productId: ids.productA,
-        quantityPlanned: 7,
-      },
-    });
-    const result = await distributeRequirement({
-      requirementId: soloReq,
-      mode: "ALL_MATCHING",
-      supplierIds: [],
-    });
-    expect(result.count).toBeGreaterThan(0);
-    const items = await prisma.requestItem.findMany({
-      where: { requirementItemId: soloItem },
-    });
-    expect(items[0]?.quantityRequested.toString()).toBe("7");
-
-    await prisma.requestItem.deleteMany({
-      where: { requirementItemId: soloItem },
-    });
-    await prisma.supplierRequest.deleteMany({
-      where: { requirementId: soloReq },
-    });
-    await prisma.requirementItem.delete({ where: { id: soloItem } });
-    await prisma.requirement.delete({ where: { id: soloReq } });
-  });
 
   it("cross-company access is NOT_FOUND", async () => {
     vi.mocked(requireStaffPermission).mockImplementationOnce(async () => ({

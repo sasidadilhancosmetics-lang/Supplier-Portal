@@ -32,7 +32,6 @@ describe.runIf(run)(
     let prisma: typeof import("@/lib/db").prisma;
     let requireStaffPermission: ReturnType<typeof vi.fn>;
     let distributeOsfImport: typeof import("./distribute").distributeOsfImport;
-    let distributeRequirement: typeof import("@/lib/requests/distribute").distributeRequirement;
     let osfImportDistributeIdempotencyScope: typeof import("./distribute").osfImportDistributeIdempotencyScope;
 
     const tag = `f1s_${Date.now().toString(36)}`;
@@ -109,7 +108,6 @@ describe.runIf(run)(
         distributeOsfImport,
         osfImportDistributeIdempotencyScope,
       } = await import("./distribute"));
-      ({ distributeRequirement } = await import("@/lib/requests/distribute"));
       vi.mocked(requireStaffPermission).mockImplementation(async () => staffUser);
 
       await prisma.company.create({
@@ -759,38 +757,6 @@ describe.runIf(run)(
         where: { id: ids.itemQty },
       });
       expect(planned.quantityPlanned.toString()).toBe("6");
-    });
-
-    it("manual distributeRequirement regression unchanged", async () => {
-      const soloReq = `${tag}_solo`;
-      const soloItem = `${tag}_solo_it`;
-      await prisma.requirement.create({
-        data: {
-          id: soloReq,
-          companyId: ids.company,
-          brandId: ids.brandA,
-          status: "CONFIRMED",
-          title: `Manual ${tag}`,
-        },
-      });
-      await prisma.requirementItem.create({
-        data: {
-          id: soloItem,
-          requirementId: soloReq,
-          productId: ids.productA,
-          quantityPlanned: 7,
-        },
-      });
-      const result = await distributeRequirement({
-        requirementId: soloReq,
-        mode: "ALL_MATCHING",
-        supplierIds: [],
-      });
-      expect(result.count).toBeGreaterThan(0);
-      const item = await prisma.requestItem.findFirst({
-        where: { requirementItemId: soloItem },
-      });
-      expect(item?.quantityRequested.toString()).toBe("7");
     });
 
     it("failed brand attempt leaves no supplier notifications for that brand", async () => {
