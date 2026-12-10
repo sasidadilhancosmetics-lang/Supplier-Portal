@@ -22,6 +22,7 @@ import {
   type RecentSupplierRow,
 } from "@/app/staff/osf/actions";
 import { OsfSupplierQtyDialog } from "@/components/staff/osf-supplier-qty-dialog";
+import { OsfOrderProgress } from "@/components/staff/osf-order-progress";
 import { ProductPhoto } from "@/components/staff/product-photo";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -37,7 +38,7 @@ import {
   type OsfBoardBucketItem,
   type OsfBoardBucketLine,
 } from "@/lib/osf-board/bucket-storage";
-import { osfOpenRequestBadgeLabel } from "@/lib/osf-board/open-requests-summary";
+import { leftToOrderQty, osfOpenRequestBadgeLabel } from "@/lib/osf-board/open-requests-summary";
 import { cn } from "@/lib/utils";
 
 const BUCKET_HREF = "/staff/osf/bucket";
@@ -215,6 +216,7 @@ export function OsfBoardBucketProvider({
             stockOnHand: row.stockOnHand,
             priorityLabel: row.priorityLabel,
             openRequest: row.openRequest,
+            onOrderQty: row.onOrderQty,
           };
         }),
       );
@@ -500,7 +502,7 @@ export function OsfBoardBucketView() {
     setDialog({
       workingItemId: item.workingItemId,
       supplier,
-      defaultQty: existing?.quantity ?? item.reorderQty,
+      defaultQty: existing?.quantity ?? leftToOrderQty(item.reorderQty, item.onOrderQty),
     });
   };
 
@@ -518,7 +520,7 @@ export function OsfBoardBucketView() {
       const line: OsfBoardBucketLine = {
         supplierId: supplier.supplierId,
         supplierName: itemSupplier.name,
-        quantity: existing?.quantity || item.reorderQty || "",
+        quantity: existing?.quantity || leftToOrderQty(item.reorderQty, item.onOrderQty),
         unitPrice: itemSupplier.unitPrice,
         pricedAt: itemSupplier.pricedAt,
       };
@@ -770,6 +772,12 @@ export function OsfBoardBucketView() {
                         </div>
                       </dl>
 
+                      <OsfOrderProgress
+                        reorderQty={item.reorderQty}
+                        requestedQty={item.openRequest?.requestedQty}
+                        onOrderQty={item.onOrderQty}
+                      />
+
                       <div className="relative max-w-xs">
                         <button
                           type="button"
@@ -831,7 +839,7 @@ export function OsfBoardBucketView() {
                                   )
                                 }
                                 aria-label={`Qty for ${line.supplierName}`}
-                                placeholder={item.reorderQty || "Qty"}
+                                placeholder={leftToOrderQty(item.reorderQty, item.onOrderQty) || "Qty"}
                                 className="h-9 w-16 rounded-md border bg-background px-2 text-center text-sm font-medium tabular-nums"
                               />
                               <button

@@ -76,7 +76,6 @@ describe("navItemsForAuth", () => {
     ]);
     const items = navItemsForAuth(provisioned("STAFF"), granted);
     // Staff Products list removed — OSF board is the ordering entry; MANAGE_PRODUCTS alone adds no nav item.
-    // Requirements drafts stay at /staff/requirements but are out of primary nav.
     expect(items.map((i) => i.href)).toEqual([
       "/staff",
       "/staff/osf",

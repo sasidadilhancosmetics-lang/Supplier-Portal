@@ -372,6 +372,7 @@ export type OsfBoardBucketDisplayRow = {
   stockOnHand: string | null;
   priorityLabel: string | null;
   openRequest: OsfBoardOpenRequestInfo | null;
+  onOrderQty: string;
 };
 
 /** Hydrate bucket cards with live board photo / ROP / stock / priority / open requests. */
@@ -397,6 +398,7 @@ export async function listOsfBoardBucketDisplay(
       stockOnHand: row.stockOnHand,
       priorityLabel,
       openRequest: row.openRequest,
+      onOrderQty: row.onOrderQty,
     };
   });
 }

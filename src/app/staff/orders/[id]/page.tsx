@@ -117,25 +117,17 @@ export default async function PurchaseOrderDetailPage({ params }: PageProps) {
               </tbody>
             </table>
           </div>
-          {po.reRequestRequirements.length > 0 ? (
+          {po.coverage.some((row) => Number(row.uncovered) > 0) ? (
             <div className="flex flex-col gap-2">
               <p className="text-sm text-muted-foreground">
-                Re-request uncovered demand manually. Sending a new supplier
-                request always requires explicit confirmation on the distribute
-                page.
+                Re-request uncovered quantity from the OSF board.
               </p>
-              <div className="flex flex-wrap gap-2">
-                {po.reRequestRequirements.map((req) => (
-                  <Link
-                    key={req.requirementId}
-                    href={`/staff/requirements/${req.requirementId}/distribute`}
-                    className={cn(buttonVariants({ className: "min-h-11" }))}
-                  >
-                    Re-request uncovered
-                    {req.title ? `: ${req.title}` : ""}
-                  </Link>
-                ))}
-              </div>
+              <Link
+                href="/staff/osf"
+                className={cn(buttonVariants({ className: "min-h-11 self-start" }))}
+              >
+                Open OSF board
+              </Link>
             </div>
           ) : null}
         </section>

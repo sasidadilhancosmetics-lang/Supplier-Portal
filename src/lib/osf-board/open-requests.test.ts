@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  leftToOrderQty,
+  onOrderQuantity,
   osfOpenRequestBadgeLabel,
   summarizeOpenRequestsByProduct,
 } from "./open-requests-summary";
@@ -80,5 +82,28 @@ describe("summarizeOpenRequestsByProduct", () => {
       },
     ]);
     expect(map.size).toBe(0);
+  });
+});
+
+describe("onOrderQuantity", () => {
+  it("keeps receipts the last OSF push has not seen, drops the ones it has", () => {
+    const line = {
+      quantityOrdered: "10",
+      quantityCancelled: "1",
+      deliveryItems: [
+        { quantityDelivered: "3", delivery: { verifiedAt: new Date("2026-12-01") } },
+        { quantityDelivered: "2", delivery: { verifiedAt: new Date("2026-12-05") } },
+      ],
+    };
+    expect(onOrderQuantity([line], new Date("2026-12-03"))).toBe(6);
+    expect(onOrderQuantity([line], new Date("2026-12-06"))).toBe(4);
+  });
+});
+
+describe("leftToOrderQty", () => {
+  it("subtracts what is on order and pre-fills nothing when none is left", () => {
+    expect(leftToOrderQty("68")).toBe("68");
+    expect(leftToOrderQty("68", "40")).toBe("28");
+    expect(leftToOrderQty("5", "9")).toBe("");
   });
 });

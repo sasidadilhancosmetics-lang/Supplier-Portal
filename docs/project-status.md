@@ -34,6 +34,8 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 - Supplier product offers MVP (3 December, local): Supplier **Send offer** (`/supplier/offers`) submits catalogue or new-item+photo lines (Immediate|date). Staff **Supplier Offers** inbox Accept → PO `SENT` / Reject; Price replies tab kept. Domain authz + label tests PASS; `tsc` PASS. Prepared migration `20261203120000_product_offer_delivery_media` **not applied** (needs Neon development approval). Deploy Portal after migration approval.
 
+- Requirement pages removed (10 December, local): `/staff/requirements` (list, new, detail, distribute) deleted; ordering starts from the OSF board, and the PO "Re-request uncovered" link now opens it. `Requirement` data model unchanged. Deploy Portal.
+
 - Company Requests + Supplier Offers nav (3 December, local): Sidebar **Requirements** / **Supplier Requests** replaced by **Company Requests** (`/staff/requests`, Respond tab for replies) and **Supplier Offers** (`/staff/offers` price review list). Requirement draft routes remain at `/staff/requirements` without primary nav. Nav unit tests updated. Deploy Portal.
 
 - OSF board qty dialog adds to bucket (3 December, local): Supplier → qty popup → **Add to bucket** now writes supplier+qty into the request bucket immediately (card **ADD** still optional without a supplier). Docs updated. Deploy Portal.

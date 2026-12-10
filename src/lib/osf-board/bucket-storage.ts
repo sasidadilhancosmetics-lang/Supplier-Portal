@@ -12,6 +12,7 @@ export type OsfBoardBucketLine = {
 export type OsfBoardBucketOpenRequest = {
   count: number;
   latestStatus: string;
+  requestedQty?: string;
 };
 
 export type OsfBoardBucketItem = {
@@ -28,6 +29,7 @@ export type OsfBoardBucketItem = {
   priorityLabel?: string | null;
   /** Live display only — refreshed from the server; not required in localStorage. */
   openRequest?: OsfBoardBucketOpenRequest | null;
+  onOrderQty?: string;
   lines: OsfBoardBucketLine[];
 };
 
