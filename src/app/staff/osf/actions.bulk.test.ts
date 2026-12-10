@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const sendOsfBoardRequests = vi.fn();
 const revalidatePath = vi.fn();
 
+vi.mock("@/lib/auth/guards", () => ({ requireStaffPermission: vi.fn() }));
 vi.mock("next/cache", () => ({
   revalidatePath: (...args: unknown[]) => revalidatePath(...args),
 }));

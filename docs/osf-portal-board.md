@@ -14,6 +14,15 @@ Cosmo OSF is the source of truth for items to order (SKU, brand, priority, ROP, 
 - **Admin:** assign brands; link registered Portal suppliers to Cosmo suppliers (directory dropdown); review supplier item prices.
 - **Cosmo supplier directory:** Cosmo Settings → Suppliers → **Push to Supplier Portal** upserts `CosmoSupplierDirectoryEntry`. That does not create Portal accounts. After self-registration / approval, Admin opens the registered supplier and selects the matching Cosmo supplier so `externalId` + `cosmoSupplierCode` identify one person.
 
+## Live sync (Sync board)
+
+**Sync board** posts to Cosmo `POST /api/integrations/supplier-portal/v1/osf-refresh`. Cosmo answers `202`, reads live ERP stock, and pushes the full OSF set back as `cosmo-osf-push.v1`; the board polls for up to 10 minutes. Without configuration the button falls back to rebuilding from the last stored send.
+
+Setup (one secret, 32-256 characters of `A-Z a-z 0-9 _ -`):
+
+- Portal env `PORTAL_COSMO_OSF_REFRESH_JSON`: `{"<portal companyId>":{"origin":"https://<cosmo host>","token":"<secret>"}}`
+- Cosmo env `SUPPLIER_PORTAL_OSF_REFRESH_BINDINGS_JSON`: `{"<portal companyId>":{"purpose":"osf:refresh","companyId":"<cosmo companyId>","tokenHash":"<sha256 hex of secret>","expiresAt":"<ISO date-time>"}}`
+
 ## Contracts
 
 | Purpose | Contract | Notes |

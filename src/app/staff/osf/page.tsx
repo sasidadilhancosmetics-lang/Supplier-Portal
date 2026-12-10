@@ -71,7 +71,7 @@ async function Board({
             ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <OsfBoardSyncButton />
+            <OsfBoardSyncButton lastSyncedAt={model.sync?.lastSuccessAt ?? null} />
             <Link
               href="/staff/osf-imports"
               prefetch={false}
@@ -87,10 +87,7 @@ async function Board({
           </div>
         </div>
         <p className="text-sm text-muted-foreground">
-          ERP stock and priorities are live only when Cosmo Generate/Send runs. Portal does not call ERP.
-          <span className="block sm:inline sm:before:content-['\00a0']">
-            Sync board rebuilds from the last Cosmo Send already stored here.
-          </span>
+          Sync board gets the latest stock and reorder quantities from Cosmo OS.
         </p>
         <p className="text-sm text-muted-foreground">
           Tap ADD to collect items (supplier optional on the card). Open the bottom-right bucket to choose suppliers and send.
