@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 const POLL_MS = 15_000;
 /** A full OSF send has taken about 7 minutes. */
 const WAIT_MS = 10 * 60_000;
+/** Cosmo sends batches without a total, so this long with no new batch means done. */
+const QUIET_MS = 2 * 60_000;
 
 export function OsfBoardSyncButton({ lastSyncedAt }: { lastSyncedAt: string | null }) {
   const router = useRouter();
@@ -20,11 +22,21 @@ export function OsfBoardSyncButton({ lastSyncedAt }: { lastSyncedAt: string | nu
   const [waiting, setWaiting] = useState<{ since: string | null } | null>(null);
   const [timedOut, setTimedOut] = useState(false);
 
+  const [settled, setSettled] = useState(false);
+
   const arrived = waiting !== null && lastSyncedAt !== waiting.since;
-  const busy = pending || (waiting !== null && !timedOut);
+  const done = settled || timedOut;
+  const busy = pending || (waiting !== null && !done);
+
+  // Restarts each time another batch moves the timestamp.
+  useEffect(() => {
+    if (!arrived) return;
+    const quiet = setTimeout(() => setSettled(true), QUIET_MS);
+    return () => clearTimeout(quiet);
+  }, [arrived, lastSyncedAt]);
 
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting || settled) return;
     const poll = setInterval(() => router.refresh(), POLL_MS);
     const stop = setTimeout(() => {
       clearInterval(poll);
@@ -34,13 +46,14 @@ export function OsfBoardSyncButton({ lastSyncedAt }: { lastSyncedAt: string | nu
       clearInterval(poll);
       clearTimeout(stop);
     };
-  }, [waiting, router]);
+  }, [waiting, settled, router]);
 
   const handleSync = () => {
     setMessage(null);
     setError(null);
     setWaiting(null);
     setTimedOut(false);
+    setSettled(false);
     startTransition(async () => {
       const result = await syncOsfBoardAction();
       if (!result.ok) {
@@ -58,7 +71,7 @@ export function OsfBoardSyncButton({ lastSyncedAt }: { lastSyncedAt: string | nu
   let status = message;
   if (waiting) {
     if (arrived) {
-      status = timedOut ? "Board synced." : "New figures are arriving. Cards update as they land.";
+      status = done ? "Board synced." : "New figures are arriving. Cards update as they land.";
     } else {
       status = timedOut
         ? "No new data from Cosmo OS yet. Try again, or check Cosmo OS."
