@@ -6,6 +6,7 @@ import { DurableCredentialForm } from "@/components/admin/integrations/durable-c
 import { MockTestStatus } from "@/components/admin/integrations/mock-test-status";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { requireAdminPage } from "@/lib/auth/guards";
 import { formatDateTime } from "@/lib/dates";
 import { listAdminIntegrations } from "@/lib/integrations/outbound/admin";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ const purposeLabel: Record<string, string> = {
 };
 
 export default async function IntegrationsPage() {
+  const { companyId } = await requireAdminPage();
   const { connections, cosmo, catalogue, osfBoard, syncStates } = await listAdminIntegrations();
   const catalogueCredentials = cosmo.filter(({ purpose }) => purpose === "COMPANY_CATALOGUE");
   const syncByPurpose = new Map(syncStates.map((row) => [row.purpose, row]));
@@ -34,6 +36,9 @@ export default async function IntegrationsPage() {
         <h1 className="text-3xl font-semibold tracking-tight">Integrations</h1>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
           Cosmo OS is Portal&apos;s only live external system. OSF is the source of truth for items — connect Cosmo once without picking a Cosmo company. Shopify and ERP sync stay in Cosmo.
+        </p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Portal company ID: <code className="select-all break-all text-foreground">{companyId}</code>
         </p>
       </header>
 
