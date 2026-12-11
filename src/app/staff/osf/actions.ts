@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 
+import { requireStaffPermission } from "@/lib/auth/guards";
+import { requestCosmoOsfRefresh } from "@/lib/integrations/cosmo/osf-refresh";
 import {
   listOsfBoardBucketDisplay,
   listRecentSuppliersForSku,
@@ -21,8 +23,17 @@ export async function syncOsfBoardAction(): Promise<{
   itemCount?: number;
   boardCount?: number;
   message?: string;
+  /** Cosmo is computing live figures; they arrive over the next few minutes. */
+  started?: boolean;
 }> {
   try {
+    const user = await requireStaffPermission("SEND_SUPPLIER_REQUEST");
+    const refresh = await requestCosmoOsfRefresh(user.companyId);
+    if (refresh === "STARTED") return { ok: true, started: true };
+    if (refresh === "UNAVAILABLE") {
+      return { ok: false, error: "Cosmo OS did not accept the sync. Try again shortly." };
+    }
+    // Live sync not set up yet: rebuild from what Cosmo last sent.
     const result = await refreshOsfBoardFromLatestImport();
     if (!result.ok) {
       return { ok: false, error: result.error };
