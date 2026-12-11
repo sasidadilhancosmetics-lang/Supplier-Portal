@@ -30,8 +30,8 @@ export async function syncOsfBoardAction(): Promise<{
     const user = await requireStaffPermission("SEND_SUPPLIER_REQUEST");
     const refresh = await requestCosmoOsfRefresh(user.companyId);
     if (refresh === "STARTED") return { ok: true, started: true };
-    if (refresh === "UNAVAILABLE") {
-      return { ok: false, error: "Cosmo OS did not accept the sync. Try again shortly." };
+    if (refresh !== "UNCONFIGURED") {
+      return { ok: false, error: `Sync did not start: ${refresh.failed}.` };
     }
     // Live sync not set up yet: rebuild from what Cosmo last sent.
     const result = await refreshOsfBoardFromLatestImport();

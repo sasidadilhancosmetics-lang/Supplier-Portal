@@ -29,9 +29,13 @@ describe("requestCosmoOsfRefresh", () => {
   it("never sends the token over plain http, and reports rejections", async () => {
     const request = vi.fn(async () => new Response(null, { status: 401 }))
     configure({ ...binding, origin: "http://cosmo.example.com" })
-    expect(await requestCosmoOsfRefresh("co_1", request)).toBe("UNAVAILABLE")
+    expect(await requestCosmoOsfRefresh("co_1", request)).toEqual({
+      failed: "the sync setting is not valid",
+    })
     expect(request).not.toHaveBeenCalled()
     configure(binding)
-    expect(await requestCosmoOsfRefresh("co_1", request)).toBe("UNAVAILABLE")
+    expect(await requestCosmoOsfRefresh("co_1", request)).toEqual({
+      failed: "Cosmo OS rejected the secret",
+    })
   })
 })
