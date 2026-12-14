@@ -44,6 +44,7 @@ async function Board({
     `/staff/osf?${new URLSearchParams({
       q: model.q,
       brandId: model.brandId,
+      supplierId: model.supplierId,
       priority: model.priority,
       coveragePct: model.coveragePct,
       page: String(page),
@@ -108,6 +109,15 @@ async function Board({
             </select>
           </label>
           <label className="grid gap-1 text-sm">
+            Open requests
+            <select name="supplierId" defaultValue={model.supplierId} className="min-h-11 rounded-md border bg-background px-3">
+              <option value="">Any item</option>
+              {model.suppliers.map((supplier) => (
+                <option key={supplier.id} value={supplier.id}>Requested from {supplier.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm">
             Priority
             <select name="priority" defaultValue={model.priority} className="min-h-11 rounded-md border bg-background px-3">
               <option value="">All priorities (excl. Discontinue)</option>
@@ -129,7 +139,7 @@ async function Board({
           <button type="submit" className="min-h-11 rounded-md border px-3 text-sm">
             Apply filters
           </button>
-          {model.q || model.brandId || model.priority || model.coveragePct || model.page > 1 ? (
+          {model.q || model.brandId || model.supplierId || model.priority || model.coveragePct || model.page > 1 ? (
             <Link
               href="/staff/osf"
               className="inline-flex min-h-11 items-center rounded-md border px-3 text-sm"
@@ -146,7 +156,7 @@ async function Board({
         {!model.items.length ? (
           <p role="status">
             {model.sync?.lastSuccessAt
-              ? "No OSF board items match these filters. Clear Max stock / ROP % or Priority and try again."
+              ? "No OSF board items match these filters. Clear a filter and try again."
               : "Board is empty. Open Upload / OSF Imports to load a Cosmo OSF .xlsx."}
           </p>
         ) : (

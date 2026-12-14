@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { requireAdmin } from "@/lib/auth/guards";
+import { requireAdmin, requireStaffPermission } from "@/lib/auth/guards";
 import { refreshCataloguePhoto, refreshCataloguePhotoBatch } from "@/lib/integrations/cosmo/product-media";
 import { setBrandItemAccess, setCatalogueExclusion } from "@/lib/supplier/catalogue-admin";
 
@@ -81,17 +81,24 @@ export async function refreshCataloguePhotoBatchAction(_: State, form: FormData)
   return { next, message: `Checked ${results.length} products: ${approved} with photos, ${review} need review.` };
 }
 
-export async function saveBrandItemAccessAction(form: FormData) {
+export async function saveBrandItemAccessAction(_: State, form: FormData): Promise<State> {
   const supplierId = validId.safeParse(form.get("supplierId"));
   const brandId = validId.safeParse(form.get("brandId"));
   const ids = z.array(validId).max(5000);
   const listed = ids.safeParse(form.getAll("listed"));
   const allowed = ids.safeParse(form.getAll("allowed"));
   if (!supplierId.success || !brandId.success || !listed.success || !allowed.success) {
-    await requireAdmin();
-    return;
+    await requireStaffPermission("MANAGE_SUPPLIERS");
+    return { message: "These items could not be saved.", error: true };
   }
-  await setBrandItemAccess(supplierId.data, brandId.data, listed.data, allowed.data);
+  const result = await setBrandItemAccess(supplierId.data, brandId.data, listed.data, allowed.data);
+  if (!result) return { message: "This supplier or brand is unavailable.", error: true };
   revalidatePath("/admin/suppliers/[id]", "page");
+  revalidatePath("/staff/suppliers/[id]", "page");
   revalidatePath("/supplier/catalogue", "layout");
+  return {
+    message: result.brandLocked
+      ? "Items hidden. The brand stays assigned because it has an active request."
+      : `Saved. The supplier sees ${result.shown} item${result.shown === 1 ? "" : "s"} of this brand.`,
+  };
 }

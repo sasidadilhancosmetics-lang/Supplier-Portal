@@ -298,8 +298,8 @@ export function OsfBoardCard({ item }: { item: OsfBoardCardItem }) {
                     </ul>
                   ) : (
                     <p className="px-3 py-3 text-sm text-muted-foreground" role="status">
-                      No suppliers are allowed for this brand yet. Assign the brand under Admin →
-                      Suppliers (or enable All Brands), then try again.
+                      No suppliers are available. Under Admin →
+                      Suppliers, assign the brand and link the supplier to Cosmo, then try again.
                     </p>
                   )}
                 </div>

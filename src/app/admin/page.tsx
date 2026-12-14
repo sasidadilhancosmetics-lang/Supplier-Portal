@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { DashboardAlerts } from "@/components/dashboard/dashboard-sections";
+import { ProductSearch } from "@/components/dashboard/product-search";
 import { OsfBoardAnalyticsPanel } from "@/components/dashboard/osf-board-analytics-panel";
 import { getAdminDashboard } from "@/lib/dashboards/queries";
 import { getPortalArea } from "@/lib/portal-areas";
@@ -26,6 +27,7 @@ async function AdminDashboardBody({
 
   return (
     <>
+      <ProductSearch action="/admin" query={params.q} />
       <section aria-labelledby="pipeline-heading" className="space-y-3">
         <h2 id="pipeline-heading" className="text-lg font-medium">Order pipeline</h2>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

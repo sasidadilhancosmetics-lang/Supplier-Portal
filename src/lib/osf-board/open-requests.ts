@@ -10,6 +10,47 @@ import { ACTIVE_REQUEST_STATUSES } from "@/lib/requests/distribute-core";
 
 export type { OsfBoardOpenRequestInfo };
 
+function openRequestItemWhere(companyId: string, supplierId?: string) {
+  return {
+    companyId,
+    supplierRequest: {
+      companyId,
+      ...(supplierId ? { supplierId } : {}),
+      status: { in: [...ACTIVE_REQUEST_STATUSES] },
+    },
+    // A line stops being "open" once ordered, or once the offer is declined/closed.
+    OR: [
+      { availabilityOffer: { is: null } },
+      {
+        availabilityOffer: {
+          is: {
+            status: { notIn: ["NOT_AVAILABLE" as const, "CANCELLED" as const] },
+            orderItems: { none: {} },
+          },
+        },
+      },
+    ],
+  };
+}
+
+export async function listOpenRequestProductIds(companyId: string, supplierId: string) {
+  const rows = await prisma.requestItem.findMany({
+    where: openRequestItemWhere(companyId, supplierId),
+    select: { productId: true },
+    distinct: ["productId"],
+  });
+  return rows.map((row) => row.productId);
+}
+
+/** Suppliers with at least one active request, for the board's supplier filter. */
+export function listSuppliersWithOpenRequests(companyId: string) {
+  return prisma.supplier.findMany({
+    where: { companyId, supplierRequests: { some: { companyId, status: { in: [...ACTIVE_REQUEST_STATUSES] } } } },
+    select: { id: true, name: true },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+  });
+}
+
 export async function loadOpenRequestInfoByProduct(
   companyId: string,
   productIds: readonly string[],
@@ -18,26 +59,7 @@ export async function loadOpenRequestInfoByProduct(
   if (!ids.length) return new Map();
 
   const rows = await prisma.requestItem.findMany({
-    where: {
-      companyId,
-      productId: { in: ids },
-      supplierRequest: {
-        companyId,
-        status: { in: [...ACTIVE_REQUEST_STATUSES] },
-      },
-      // A line stops being "open" once ordered, or once the offer is declined/closed.
-      OR: [
-        { availabilityOffer: { is: null } },
-        {
-          availabilityOffer: {
-            is: {
-              status: { notIn: ["NOT_AVAILABLE", "CANCELLED"] },
-              orderItems: { none: {} },
-            },
-          },
-        },
-      ],
-    },
+    where: { ...openRequestItemWhere(companyId), productId: { in: ids } },
     select: {
       productId: true,
       supplierRequestId: true,

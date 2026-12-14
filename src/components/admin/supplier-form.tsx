@@ -35,6 +35,8 @@ type SupplierFormProps = {
   defaults?: Partial<SupplierFormValues>;
   supplierId?: string;
   submitLabel: string;
+  /** Edit page: brands are assigned in Brands & items, so only carry them through. */
+  hideBrandList?: boolean;
 };
 
 const fieldClass =
@@ -48,6 +50,7 @@ export function SupplierForm({
   defaults,
   supplierId,
   submitLabel,
+  hideBrandList,
 }: SupplierFormProps) {
   const [state, formAction, pending] = useActionState(action, undefined);
 
@@ -198,6 +201,10 @@ export function SupplierForm({
           </span>
         </label>
 
+        {hideBrandList ? (
+          defaults?.brandIds?.map((id) => <input key={id} type="hidden" name="brandIds" value={id} />)
+        ) : (
+          <>
         <p className="text-sm text-muted-foreground">
           When All brands is off, select brands below. Those brands control both
           request matching and Catalogue items/photos. Use Assign brands and
@@ -229,6 +236,8 @@ export function SupplierForm({
             ))}
           </ul>
           </div>
+        )}
+          </>
         )}
       </fieldset>
 

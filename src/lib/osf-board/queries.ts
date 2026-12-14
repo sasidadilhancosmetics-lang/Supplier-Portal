@@ -12,7 +12,11 @@ import {
   parseCoverageThreshold,
   stockCoverage,
 } from "@/lib/osf-imports/stock-coverage";
-import { attachOpenRequestsToBoardItems } from "@/lib/osf-board/open-requests";
+import {
+  attachOpenRequestsToBoardItems,
+  listOpenRequestProductIds,
+  listSuppliersWithOpenRequests,
+} from "@/lib/osf-board/open-requests";
 import type { OsfBoardOpenRequestInfo } from "@/lib/osf-board/open-requests-summary";
 import { withServerTiming } from "@/lib/perf/server-timing";
 import { catalogueImageUrl } from "@/lib/supplier/catalogue-image";
@@ -43,6 +47,7 @@ function boardWhere(args: {
   brandId: string;
   search: string;
   priority: string;
+  productIds: string[] | null;
 }): Prisma.OsfWorkingItemWhereInput {
   const and: Prisma.OsfWorkingItemWhereInput[] = [];
   if (args.search) {
@@ -95,6 +100,7 @@ function boardWhere(args: {
   return {
     companyId: args.companyId,
     ...(args.brandId ? { brandId: args.brandId } : {}),
+    ...(args.productIds ? { productId: { in: args.productIds } } : {}),
     ...(and.length ? { AND: and } : {}),
   };
 }
@@ -200,6 +206,7 @@ async function hydrateBoardPage(companyId: string, pageIds: string[]) {
 export async function listOsfBoard(raw: {
   q?: string;
   brandId?: string;
+  supplierId?: string;
   priority?: string;
   coveragePct?: string;
   page?: string;
@@ -215,7 +222,12 @@ export async function listOsfBoard(raw: {
   const pageNum = Number(raw.page);
   const page = Number.isSafeInteger(pageNum) ? Math.min(500, Math.max(1, pageNum)) : 1;
   const skip = (page - 1) * PAGE_SIZE;
-  const where = boardWhere({ companyId, brandId, search, priority });
+  const supplierId = typeof raw.supplierId === "string" ? raw.supplierId.trim().slice(0, 128) : "";
+  const [productIds, suppliers] = await Promise.all([
+    supplierId ? listOpenRequestProductIds(companyId, supplierId) : null,
+    listSuppliersWithOpenRequests(companyId),
+  ]);
+  const where = boardWhere({ companyId, brandId, search, priority, productIds });
 
   // PAGE_SIZE+1 avoids a full filtered COUNT(*) on every navigation.
   const fetchSize = PAGE_SIZE + 1;
@@ -228,6 +240,9 @@ export async function listOsfBoard(raw: {
     // Matches isBelowCoverage: stock*100*scale < rop*value with known stock and rop > 0.
     const filterSql: Prisma.Sql[] = [Prisma.sql`"companyId" = ${companyId}`];
     if (brandId) filterSql.push(Prisma.sql`"brandId" = ${brandId}`);
+    if (productIds) {
+      filterSql.push(productIds.length ? Prisma.sql`"productId" IN (${Prisma.join(productIds)})` : Prisma.sql`FALSE`);
+    }
     if (search) {
       const like = `%${search}%`;
       filterSql.push(Prisma.sql`(
@@ -278,6 +293,8 @@ export async function listOsfBoard(raw: {
     return {
       companyId,
       brands,
+      suppliers,
+      supplierId,
       sync: mapSync(sync),
       page,
       hasMore,
@@ -328,6 +345,8 @@ export async function listOsfBoard(raw: {
   return {
     companyId,
     brands,
+    suppliers,
+    supplierId,
     sync: mapSync(sync),
     page,
     hasMore,
@@ -430,6 +449,8 @@ export async function listRecentSuppliersForSku(sku: string): Promise<OsfBoardSu
     where: {
       companyId,
       status: "ACTIVE",
+      // Unlinked suppliers cannot be ordered from, so they are not offered on the board.
+      externalId: { not: null },
       ...(productId ? { catalogueExclusions: { none: { productId } } } : {}),
       OR: [
         { supportsAllBrands: true },
