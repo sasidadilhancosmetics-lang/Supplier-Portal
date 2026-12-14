@@ -17,7 +17,7 @@ export function generateOrderNumberCandidate(now = new Date()): string {
   return `PO-${stamp(now)}-${suffix}`;
 }
 
-/** Same-digits number for an order made from one request: base, then base-2, base-3 … */
+/** Same-digits number for an order made from one request: base, then base-2, base-3, ... */
 async function nextNumberFromBase(tx: Prisma.TransactionClient, companyId: string, base: string) {
   const taken = new Set(
     (
