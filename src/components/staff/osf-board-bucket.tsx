@@ -812,7 +812,7 @@ export function OsfBoardBucketView() {
                             <SupplierDropdownPanel
                               suppliers={state.suppliers}
                               loading={state.loading}
-                              emptyMessage="No suppliers allowed for this brand yet. Assign the brand under Admin → Suppliers (or enable All Brands), then try again."
+                              emptyMessage="No suppliers available. Under Admin → Suppliers, assign the brand and link the supplier to Cosmo, then try again."
                               disabled={pending}
                               onPick={(supplier) => handlePickItemSupplier(item, supplier)}
                             />

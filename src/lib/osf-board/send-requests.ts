@@ -14,6 +14,7 @@ import {
 } from "@/lib/requests/distribute-core";
 import { RESERVE_TTL_MS } from "@/lib/requests/constants";
 import { RequestDomainError } from "@/lib/requests/errors";
+import { isSupplierLinkedToCosmo } from "@/lib/suppliers/cosmo-link";
 
 /** Default supplier response window for OSF board sends (same length as reserve TTL). */
 export const OSF_BOARD_DEFAULT_RESPONSE_DEADLINE_MS = RESERVE_TTL_MS;
@@ -77,10 +78,13 @@ export async function sendOsfBoardRequests(raw: unknown) {
   const supplierIds = [...new Set(parsed.data.allocations.map((row) => row.supplierId))];
   const suppliers = await prisma.supplier.findMany({
     where: { companyId: actor.companyId, id: { in: supplierIds }, status: "ACTIVE" },
-    select: { id: true, name: true },
+    select: { id: true, name: true, externalId: true },
   });
   if (suppliers.length !== supplierIds.length) {
     throw new RequestDomainError("VALIDATION", "One or more suppliers are inactive or missing.");
+  }
+  if (!suppliers.every(isSupplierLinkedToCosmo)) {
+    throw new RequestDomainError("VALIDATION", "Link every supplier to Cosmo OS before sending requests.");
   }
   const supplierName = new Map(suppliers.map((row) => [row.id, row.name]));
 

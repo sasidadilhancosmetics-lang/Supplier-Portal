@@ -89,6 +89,9 @@ export function navItemsForAuth(
     if (staffPermissions.has("VERIFY_DELIVERY")) {
       items.push({ href: "/staff/deliveries", label: "Deliveries" });
     }
+    if (staffPermissions.has("MANAGE_SUPPLIERS")) {
+      items.push({ href: "/staff/suppliers", label: "Supplier brands" });
+    }
     items.push({ href: "/staff/notifications", label: "Notifications" });
 
     return items;
@@ -110,7 +113,7 @@ const companySidebarGroups = [
       ["/staff/deliveries"],
     ],
   },
-  { label: "Suppliers", routes: [["/admin/suppliers", "Supplier Management"]] },
+  { label: "Suppliers", routes: [["/admin/suppliers", "Supplier Management"], ["/staff/suppliers"]] },
   { label: "Insights", routes: [] },
   {
     label: "Administration",

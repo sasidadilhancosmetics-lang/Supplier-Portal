@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { DashboardAlerts } from "@/components/dashboard/dashboard-sections";
+import { ProductSearch } from "@/components/dashboard/product-search";
 import { OsfBoardAnalyticsPanel } from "@/components/dashboard/osf-board-analytics-panel";
 import { getStaffDashboard } from "@/lib/dashboards/queries";
 import { getPortalArea } from "@/lib/portal-areas";
@@ -25,15 +26,19 @@ async function StaffDashboardBody({
 
   if (!data.osfBoardAnalytics) {
     return (
+      <>
+      <ProductSearch action="/staff" query={params.q} />
       <p className="text-sm text-muted-foreground" role="status">
         OSF board analysis needs the Send supplier request permission. Use the sidebar for other
         staff tools.
       </p>
+      </>
     );
   }
 
   return (
     <>
+      <ProductSearch action="/staff" query={params.q} />
       {data.alerts.length ? (
         <section className="space-y-2" aria-label="Alerts">
           <DashboardAlerts alerts={data.alerts} />

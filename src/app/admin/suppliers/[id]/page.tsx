@@ -86,8 +86,8 @@ export default async function SupplierDetailPage({ params, searchParams }: PageP
             <SupplierStatusBadge status={supplier.status} />
           </div>
           <p className="text-base leading-7 text-muted-foreground">
-            Edit company profile and brand membership. Profile edits do not
-            require approval.
+            Assign brands and items, and edit the company profile. Profile edits
+            do not require approval.
           </p>
         </div>
         <Link
@@ -118,6 +118,12 @@ export default async function SupplierDetailPage({ params, searchParams }: PageP
         />
       ) : null}
 
+      <SupplierBrandItems
+        supplierId={supplier.id}
+        brandId={openBrandId}
+        basePath={`/admin/suppliers/${encodeURIComponent(supplier.id)}`}
+      />
+
       <SupplierCosmoLinkForm
         supplierId={supplier.id}
         currentExternalId={supplier.externalId}
@@ -133,16 +139,13 @@ export default async function SupplierDetailPage({ params, searchParams }: PageP
         invitations={usersPanel.invitations}
       />
 
-      <SupplierBrandItems supplierId={supplier.id} brandId={openBrandId} />
-
       <SupplierPriceChanges supplierId={supplier.id} />
 
       <section id="catalogue" className="space-y-3">
         <h2 className="text-lg font-medium">Supplier catalogue prices</h2>
         <p className="text-sm text-muted-foreground">
-          Brand access for requests and Catalogue items is set in the Brands
-          section above (All brands or selected brands). Open this page to review
-          prices the supplier entered.
+          Brands and items are assigned in Brands &amp; items above. Open this page
+          to review prices the supplier entered.
         </p>
         <Link className="inline-flex min-h-11 items-center underline" href={`/admin/suppliers/${encodeURIComponent(supplier.id)}/catalogue-brands`}>
           Review supplier prices
@@ -180,6 +183,7 @@ export default async function SupplierDetailPage({ params, searchParams }: PageP
           brands={brands}
           supplierId={supplier.id}
           submitLabel="Save changes"
+          hideBrandList
           defaults={{
             name: supplier.name,
             contactName: supplier.contactName,
