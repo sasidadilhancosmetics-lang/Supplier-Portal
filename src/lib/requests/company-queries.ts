@@ -2,6 +2,11 @@ import "server-only";
 
 import { requireStaffPermission } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
+import {
+  formatBoardSendBrandLabel,
+  resolveBoardSendGroup,
+  rollupBoardSendBatchStatus,
+} from "@/lib/osf-board/send-batch";
 import { approvedProductPhoto } from "@/lib/supplier/catalogue-image";
 
 import { REQUEST_PAGE_SIZE } from "./constants";
@@ -35,29 +40,97 @@ export async function listCompanySupplierRequests(rawQuery: {
       where,
       orderBy: [{ sentAt: "desc" }, { createdAt: "desc" }],
       skip: (parsed.data.page - 1) * REQUEST_PAGE_SIZE,
-      take: REQUEST_PAGE_SIZE,
-      include: {
+      take: REQUEST_PAGE_SIZE * 3,
+      select: {
+        id: true,
+        createdAt: true,
+        status: true,
+        responseDeadline: true,
+        sentAt: true,
+        respondedAt: true,
         brand: { select: { name: true } },
         supplier: { select: { id: true, name: true } },
-        requirement: { select: { id: true, title: true } },
+        requirement: { select: { id: true, title: true, notes: true } },
         _count: { select: { items: true } },
       },
     }),
   ]);
 
-  return {
-    items: rows.map((row) => ({
+  type ListRow = {
+    id: string;
+    reference: string | null;
+    status: string;
+    brandName: string;
+    brandNames: string[];
+    supplier: { id: string; name: string };
+    itemCount: number;
+    responseDeadline: Date | null;
+    sentAt: Date | null;
+    respondedAt: Date | null;
+    href: string;
+  };
+
+  const grouped = new Map<string, ListRow>();
+  for (const row of rows) {
+    const resolved = resolveBoardSendGroup({
       id: row.id,
-      reference: requestReference(row),
-      status: row.status,
-      brandName: row.brand.name,
-      supplier: row.supplier,
-      requirement: row.requirement,
-      itemCount: row._count.items,
-      responseDeadline: row.responseDeadline,
       sentAt: row.sentAt,
-      respondedAt: row.respondedAt,
-    })),
+      requirement: row.requirement,
+    });
+    // One board send to two suppliers → two cards.
+    const groupKey = resolved.batchId
+      ? `${resolved.groupKey}:supplier:${row.supplier.id}`
+      : resolved.groupKey;
+    const href = resolved.batchId
+      ? `/staff/requests/batch/${encodeURIComponent(resolved.batchId)}?supplierId=${encodeURIComponent(row.supplier.id)}`
+      : `/staff/requests/${row.id}`;
+    const existing = grouped.get(groupKey);
+    if (!existing) {
+      grouped.set(groupKey, {
+        id: resolved.batchId ? `batch:${resolved.batchId}:${row.supplier.id}` : row.id,
+        reference: resolved.batchId ? null : requestReference(row),
+        status: row.status,
+        brandName: row.brand.name,
+        brandNames: [row.brand.name],
+        supplier: row.supplier,
+        itemCount: row._count.items,
+        responseDeadline: row.responseDeadline,
+        sentAt: row.sentAt,
+        respondedAt: row.respondedAt,
+        href,
+      });
+      continue;
+    }
+    existing.brandNames.push(row.brand.name);
+    existing.itemCount += row._count.items;
+    existing.status = rollupBoardSendBatchStatus([existing.status, row.status]);
+    if (
+      row.responseDeadline &&
+      (!existing.responseDeadline ||
+        row.responseDeadline < existing.responseDeadline)
+    ) {
+      existing.responseDeadline = row.responseDeadline;
+    }
+    if (row.sentAt && (!existing.sentAt || row.sentAt > existing.sentAt)) {
+      existing.sentAt = row.sentAt;
+    }
+  }
+
+  const items = [...grouped.values()].slice(0, REQUEST_PAGE_SIZE).map((row) => ({
+    id: row.id,
+    reference: row.reference,
+    status: row.status,
+    brandName: formatBoardSendBrandLabel(row.brandNames),
+    supplier: row.supplier,
+    itemCount: row.itemCount,
+    responseDeadline: row.responseDeadline,
+    sentAt: row.sentAt,
+    respondedAt: row.respondedAt,
+    href: row.href,
+  }));
+
+  return {
+    items,
     total,
     page: parsed.data.page,
     pageSize: REQUEST_PAGE_SIZE,
@@ -189,9 +262,20 @@ export async function getCompanySupplierRequest(supplierRequestId: string) {
     });
   }
 
+  // POs made (fully or partly) from this request, for follow-up by ref.
+  const purchaseOrders = await prisma.purchaseOrder.findMany({
+    where: {
+      companyId: user.companyId,
+      items: { some: { availabilityOffer: { requestItem: { supplierRequestId: request.id } } } },
+    },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, orderNumber: true },
+  });
+
   return {
     id: request.id,
     reference: requestReference(request),
+    purchaseOrders,
     status: request.status,
     responseDeadline: request.responseDeadline,
     sentAt: request.sentAt,

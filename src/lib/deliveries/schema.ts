@@ -69,7 +69,13 @@ export const scheduleDeliveryLineSchema = z.object({
 export const scheduleDeliveryInputSchema = z.object({
   idempotencyKey: uuidSchema,
   purchaseOrderId: z.string().trim().min(1),
-  plannedDeliveryAt: calendarDateSchema,
+  /** Optional legacy client field — schedule derives from order-line expected dates. */
+  plannedDeliveryAt: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : undefined))
+    .pipe(calendarDateSchema.optional()),
   notes: z
     .string()
     .trim()

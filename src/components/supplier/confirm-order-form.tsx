@@ -13,9 +13,12 @@ import { cn } from "@/lib/utils";
 export function ConfirmOrderForm({
   purchaseOrderId,
   orderNumber,
+  defaultDeliveryDate = "",
 }: {
   purchaseOrderId: string;
   orderNumber: string;
+  /** Date promised in the availability reply; confirming then also plans delivery. */
+  defaultDeliveryDate?: string;
 }) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -77,17 +80,21 @@ export function ConfirmOrderForm({
                 </p>
                 <form action={action} className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
                   <label className="flex w-full flex-col gap-1.5 text-sm">
-                    <span className="font-medium">Delivery date (optional)</span>
+                    <span className="font-medium">Delivery date</span>
                     <input
                       type="date"
                       name="deliveryDate"
+                      defaultValue={defaultDeliveryDate}
                       min={todayCalendarDateInPortalTz()}
                       disabled={pending}
                       className="min-h-11 w-full rounded-lg border border-border bg-background px-3 text-base"
                     />
                     <span className="text-xs text-muted-foreground">
-                      Plans delivery of the whole order, and the order can then no longer be
-                      cancelled. Leave empty to plan later or deliver in parts.
+                      {defaultDeliveryDate
+                        ? "The date you promised. Change it if needed. "
+                        : ""}
+                      Confirming plans delivery of the whole order, and it can then no longer
+                      be cancelled. Clear the date to plan later or deliver in parts.
                     </span>
                   </label>
                   <input type="hidden" name="idempotencyKey" value={idempotencyKey} />

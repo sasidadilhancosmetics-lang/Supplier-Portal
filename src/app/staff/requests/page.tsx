@@ -139,12 +139,10 @@ async function RequestList({
             const action = staffSupplierRequestNextAction(row.status)
             const sent = formatDay(row.sentAt)
             const deadline = formatDay(row.responseDeadline)
-            const requirementTitle =
-              row.requirement.title?.trim() || row.requirement.id
             return (
               <li key={row.id}>
                 <Link
-                  href={`/staff/requests/${row.id}`}
+                  href={row.href}
                   className="block rounded-xl border bg-card p-4 transition-colors duration-150 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40 motion-reduce:transition-none"
                 >
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -155,9 +153,6 @@ async function RequestList({
                         </p>
                         <SupplierRequestStatusBadge status={row.status} />
                       </div>
-                      <p className="truncate text-sm text-foreground/90">
-                        {requirementTitle}
-                      </p>
                       <p className="text-sm text-muted-foreground">
                         {row.reference ? `${row.reference} · ` : ""}
                         {row.brandName}

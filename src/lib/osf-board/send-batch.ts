@@ -76,3 +76,21 @@ export function formatBoardSendBrandLabel(brandNames: string[]): string {
   if (unique.length === 2) return `${unique[0]} · ${unique[1]}`;
   return `${unique[0]} · +${unique.length - 1} brands`;
 }
+
+/** Rolled-up status for one board-send batch card (staff or supplier). */
+export function rollupBoardSendBatchStatus(statuses: string[]): string {
+  if (!statuses.length) return "NEW";
+  if (statuses.some((status) => status === "PARTIALLY_RESPONDED")) {
+    return "PARTIALLY_RESPONDED";
+  }
+  if (statuses.every((status) => status === "RESPONDED")) {
+    return "RESPONDED";
+  }
+  if (
+    statuses.some((status) => status === "RESPONDED") &&
+    statuses.some((status) => status === "NEW")
+  ) {
+    return "PARTIALLY_RESPONDED";
+  }
+  return statuses[0]!;
+}

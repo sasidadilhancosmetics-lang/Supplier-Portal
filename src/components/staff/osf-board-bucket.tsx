@@ -724,24 +724,34 @@ export function OsfBoardBucketView() {
                         url={item.photo ?? undefined}
                         alt={item.name}
                         variant="hero"
+                        linkable={false}
                       />
                       <span className="absolute end-2 top-2 max-w-[80%] truncate rounded-md bg-background/90 px-2 py-1 text-[11px] font-medium text-foreground">
                         {item.sku}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => removeFromBucket(item.workingItemId)}
-                        className="absolute start-2 top-2 rounded-md bg-background/90 px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:text-destructive"
-                      >
-                        Remove
-                      </button>
                     </div>
 
                     <div className="min-w-0 flex-1 space-y-3">
                       <div className="space-y-1">
-                        <h2 className="text-base font-semibold leading-snug [overflow-wrap:anywhere]">
-                          {item.name}
-                        </h2>
+                        <div className="flex items-start justify-between gap-3">
+                          <h2 className="min-w-0 text-base font-semibold leading-snug [overflow-wrap:anywhere]">
+                            {item.name}
+                          </h2>
+                          <button
+                            type="button"
+                            onClick={() => removeFromBucket(item.workingItemId)}
+                            className={cn(
+                              buttonVariants({
+                                variant: "outline",
+                                className:
+                                  "min-h-11 shrink-0 justify-center px-3 text-sm font-medium text-muted-foreground hover:border-destructive/40 hover:text-destructive",
+                              }),
+                            )}
+                            aria-label={`Remove ${item.name} from bucket`}
+                          >
+                            Remove
+                          </button>
+                        </div>
                         <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                           {meta}
                         </p>

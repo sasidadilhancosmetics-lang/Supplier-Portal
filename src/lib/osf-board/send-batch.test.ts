@@ -7,6 +7,7 @@ import {
   parseBoardSendBatchId,
   parseLegacyBoardSendBatchBucket,
   resolveBoardSendGroup,
+  rollupBoardSendBatchStatus,
 } from "./send-batch";
 
 describe("board send batch helpers", () => {
@@ -21,6 +22,15 @@ describe("board send batch helpers", () => {
     expect(formatBoardSendBrandLabel(["Acnes", "AXIS-Y"])).toBe("Acnes · AXIS-Y");
     expect(formatBoardSendBrandLabel(["Acnes", "AXIS-Y", "Buddy"])).toBe(
       "Acnes · +2 brands",
+    );
+  });
+
+  it("rolls up mixed brand statuses for a batch card", () => {
+    expect(rollupBoardSendBatchStatus(["NEW", "NEW"])).toBe("NEW");
+    expect(rollupBoardSendBatchStatus(["RESPONDED", "RESPONDED"])).toBe("RESPONDED");
+    expect(rollupBoardSendBatchStatus(["NEW", "RESPONDED"])).toBe("PARTIALLY_RESPONDED");
+    expect(rollupBoardSendBatchStatus(["RESPONDED", "PARTIALLY_RESPONDED"])).toBe(
+      "PARTIALLY_RESPONDED",
     );
   });
 
