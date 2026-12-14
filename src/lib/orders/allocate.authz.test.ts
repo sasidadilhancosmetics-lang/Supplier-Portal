@@ -11,6 +11,7 @@ vi.mock("@/lib/db", () => ({
     $transaction: vi.fn(),
     availabilityOffer: { findMany: vi.fn() },
     requirementItem: { findMany: vi.fn() },
+    supplier: { findFirst: vi.fn() },
     $queryRaw: vi.fn(),
   },
 }));

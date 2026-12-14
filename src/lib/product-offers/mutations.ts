@@ -12,6 +12,10 @@ import { prisma } from "@/lib/db";
 import { createId } from "@/lib/id";
 import { createUserNotification } from "@/lib/notifications";
 import { createPurchaseOrderWithUniqueNumber } from "@/lib/orders/order-number";
+import {
+  COSMO_LINK_REQUIRED_MESSAGE,
+  isSupplierLinkedToCosmo,
+} from "@/lib/suppliers/cosmo-link";
 
 import {
   PRODUCT_OFFER_ALLOWED_MEDIA_TYPES,
@@ -385,7 +389,9 @@ export async function acceptProductOffer(raw: unknown) {
       where: { id: input.productOfferId, companyId: user.companyId },
       include: {
         items: { orderBy: { createdAt: "asc" } },
-        supplier: { select: { id: true, name: true, status: true } },
+        supplier: {
+          select: { id: true, name: true, status: true, externalId: true },
+        },
       },
     });
     if (!offer) {
@@ -425,6 +431,12 @@ export async function acceptProductOffer(raw: unknown) {
       throw new ProductOfferDomainError(
         "CONFLICT",
         "Supplier is not active.",
+      );
+    }
+    if (!isSupplierLinkedToCosmo(offer.supplier)) {
+      throw new ProductOfferDomainError(
+        "CONFLICT",
+        COSMO_LINK_REQUIRED_MESSAGE,
       );
     }
     if (!offer.items.length) {

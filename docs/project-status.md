@@ -20,6 +20,8 @@ Repositories are C:\dev\Supplier Portal and C:\dev\cosmo-os. Reuse existing arch
 
 ## Latest verification
 
+- Backlog gaps closed (14 December, local): Cosmo-link required before allocate / accept product-offer PO; staff+supplier order lists filter by agreed delivery date; admin notified on supplier catalogue price save; supplier can confirm selected PO lines (unselected cancelled/released). Mobile named bugs still needed. Focused vitest PASS; `tsc` PASS. Not deployed.
+
 - Staff roles / user management (14 December, local + Neon): Admin Users / Roles / Permissions (`/admin/staff*`); `StaffPermission` dropped. `20261214153000_staff_roles` applied on Neon **development**. Same day, owner-approved Neon **production** (`br-fancy-voice-b33wenqw` / `ep-purple-dust`): branch had **empty** schema (0 public tables / no `_prisma_migrations`); `migrate deploy` applied all **21** migrations including staff roles. Production schema now up to date / empty of business data. Confirm Vercel production `DATABASE_URL` targets this branch before cutting over.
 
 - Order selected items only (4 December, local): Create PO orders only lines with a qty; blank lines are skipped and keep their supplier hold. New opt-in checkbox "Tell <supplier> the blank items were not selected" (shown when some but not all lines have qty) runs existing `closeNotSelectedOffers` after the PO commits — supplier notified, audit written, offers with ordered qty untouched. Separate transaction: if the close fails the PO stands and the error is only logged. `allocate-form-data` tests PASS; `tsc` PASS. Not committed; deploy Portal.

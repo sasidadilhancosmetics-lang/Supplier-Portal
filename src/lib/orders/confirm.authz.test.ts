@@ -15,6 +15,14 @@ vi.mock("@/lib/db", () => ({
       updateMany: vi.fn(),
       findUniqueOrThrow: vi.fn(),
     },
+    orderItem: {
+      findMany: vi.fn(),
+      update: vi.fn(),
+    },
+    availabilityOffer: {
+      findUniqueOrThrow: vi.fn(),
+      updateMany: vi.fn(),
+    },
     user: { findMany: vi.fn(), findFirst: vi.fn() },
     auditLog: { findFirst: vi.fn() },
     idempotencyKey: {
@@ -112,8 +120,9 @@ describe("confirm purchase order transitions", () => {
     const items = [
       {
         id: "oi_1",
-        quantityOrdered: { toString: () => "10" },
-        quantityCancelled: { toString: () => "0" },
+        quantityOrdered: "10",
+        quantityCancelled: "0",
+        quantityVerifiedReceived: "0",
         availabilityOfferId: "off_1",
       },
     ];

@@ -136,7 +136,12 @@ describe("product offer authz", () => {
       status: "SUBMITTED",
       supplierId: "sup_1",
       companyId: "co_1",
-      supplier: { id: "sup_1", name: "Buddy", status: "ACTIVE" },
+      supplier: {
+        id: "sup_1",
+        name: "Buddy",
+        status: "ACTIVE",
+        externalId: "cosmo_sup_1",
+      },
       items: [
         {
           id: "item_1",

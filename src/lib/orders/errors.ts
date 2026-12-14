@@ -13,7 +13,9 @@ export type OrderDomainCode =
   | "INVALID_STATUS"
   | "DELIVERY_HOLD"
   | "NOTHING_TO_CANCEL"
-  | "ALLOCATION_BALANCE_MISMATCH";
+  | "ALLOCATION_BALANCE_MISMATCH"
+  | "COSMO_NOT_LINKED"
+  | "NOTHING_TO_CONFIRM";
 
 export class OrderDomainError extends Error {
   readonly code: OrderDomainCode;
