@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 export const instant = false
 
 type PageProps = {
-  searchParams: Promise<{ status?: string; page?: string }>
+  searchParams: Promise<{ status?: string; agreedDate?: string; page?: string }>
 }
 
 function formatDay(value: Date | null) {
@@ -31,9 +31,14 @@ function formatDay(value: Date | null) {
   }).format(value)
 }
 
-function filterHref(args: { status?: string | null; page?: number }) {
+function filterHref(args: {
+  status?: string | null
+  agreedDate?: string | null
+  page?: number
+}) {
   const params = new URLSearchParams()
   if (args.status) params.set("status", args.status)
+  if (args.agreedDate) params.set("agreedDate", args.agreedDate)
   if (args.page && args.page > 1) params.set("page", String(args.page))
   const query = params.toString()
   return query ? `/staff/orders?${query}` : "/staff/orders"
@@ -78,6 +83,7 @@ async function OrderList({
     { value: "CANCELLED", label: "Cancelled" },
   ] as const
   const activeStatus = result.status ?? ""
+  const agreedDate = result.agreedDate ?? ""
 
   return (
     <div className="flex flex-col gap-6">
@@ -91,7 +97,10 @@ async function OrderList({
           return (
             <Link
               key={tab.label}
-              href={filterHref({ status: tab.value || null })}
+              href={filterHref({
+                status: tab.value || null,
+                agreedDate: agreedDate || null,
+              })}
               role="tab"
               aria-selected={selected}
               className={cn(
@@ -106,6 +115,38 @@ async function OrderList({
           )
         })}
       </div>
+
+      <form
+        action="/staff/orders"
+        className="flex flex-wrap items-end gap-2"
+      >
+        {activeStatus ? (
+          <input type="hidden" name="status" value={activeStatus} />
+        ) : null}
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium">Agreed delivery date</span>
+          <input
+            type="date"
+            name="agreedDate"
+            defaultValue={agreedDate}
+            className="min-h-11 rounded-md border bg-background px-3"
+          />
+        </label>
+        <button
+          type="submit"
+          className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
+        >
+          Filter by date
+        </button>
+        {agreedDate ? (
+          <Link
+            href={filterHref({ status: activeStatus || null })}
+            className={cn(buttonVariants({ variant: "ghost", className: "min-h-11" }))}
+          >
+            Clear date
+          </Link>
+        ) : null}
+      </form>
 
       {result.items.length === 0 ? (
         <div
@@ -192,6 +233,7 @@ async function OrderList({
             <Link
               href={filterHref({
                 status: result.status,
+                agreedDate: result.agreedDate,
                 page: result.page - 1,
               })}
               className={cn(
@@ -205,6 +247,7 @@ async function OrderList({
             <Link
               href={filterHref({
                 status: result.status,
+                agreedDate: result.agreedDate,
                 page: result.page + 1,
               })}
               className={cn(

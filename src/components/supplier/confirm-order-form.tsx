@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 
 import {
   confirmPurchaseOrderAction,
@@ -10,24 +10,53 @@ import { buttonVariants } from "@/components/ui/button";
 import { todayCalendarDateInPortalTz } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
+type ConfirmLine = {
+  id: string;
+  label: string;
+  quantity: string;
+};
+
 export function ConfirmOrderForm({
   purchaseOrderId,
   orderNumber,
   defaultDeliveryDate = "",
+  lines,
 }: {
   purchaseOrderId: string;
   orderNumber: string;
   /** Date promised in the availability reply; confirming then also plans delivery. */
   defaultDeliveryDate?: string;
+  lines: ConfirmLine[];
 }) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [selected, setSelected] = useState(() => new Set(lines.map((line) => line.id)));
   const [state, action, pending] = useActionState(
     confirmPurchaseOrderAction,
     undefined as ConfirmOrderActionResult | undefined,
   );
 
+  const allSelected = selected.size === lines.length && lines.length > 0;
+  const selectedCount = selected.size;
   const showDialog = dialogOpen && !state?.ok;
+
+  const selectedLines = useMemo(
+    () => lines.filter((line) => selected.has(line.id)),
+    [lines, selected],
+  );
+
+  const handleToggle = (id: string, checked: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
+
+  const handleSelectAll = (checked: boolean) => {
+    setSelected(checked ? new Set(lines.map((line) => line.id)) : new Set())
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -51,13 +80,41 @@ export function ConfirmOrderForm({
 
       {!state?.ok ? (
         <>
+          <fieldset className="space-y-2 rounded-lg border p-3">
+            <legend className="px-1 text-sm font-medium">Items to confirm</legend>
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                onChange={(event) => handleSelectAll(event.target.checked)}
+                disabled={pending}
+              />
+              Select all
+            </label>
+            {lines.map((line) => (
+              <label key={line.id} className="flex min-h-11 items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={selected.has(line.id)}
+                  onChange={(event) => handleToggle(line.id, event.target.checked)}
+                  disabled={pending}
+                />
+                <span>
+                  <span className="font-medium">{line.label}</span>
+                  <span className="block text-muted-foreground">Qty {line.quantity}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+
           <button
             type="button"
             className={cn(buttonVariants({ className: "min-h-11 w-full sm:w-fit" }))}
             onClick={() => setDialogOpen(true)}
-            disabled={pending}
+            disabled={pending || selectedCount === 0}
           >
-            Confirm entire order
+            {allSelected ? "Confirm entire order" : `Confirm ${selectedCount} selected item${selectedCount === 1 ? "" : "s"}`}
           </button>
 
           {showDialog ? (
@@ -75,9 +132,17 @@ export function ConfirmOrderForm({
                   Confirm order {orderNumber}?
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  This confirms the entire purchase order. Quantities will not
-                  change.
+                  {allSelected
+                    ? "This confirms the entire purchase order. Quantities will not change."
+                    : `Only ${selectedCount} selected line${selectedCount === 1 ? "" : "s"} will be confirmed. Unselected lines are cancelled and released.`}
                 </p>
+                {!allSelected ? (
+                  <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                    {selectedLines.map((line) => (
+                      <li key={line.id}>{line.label}</li>
+                    ))}
+                  </ul>
+                ) : null}
                 <form action={action} className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
                   <label className="flex w-full flex-col gap-1.5 text-sm">
                     <span className="font-medium">Delivery date</span>
@@ -93,12 +158,14 @@ export function ConfirmOrderForm({
                       {defaultDeliveryDate
                         ? "The date you promised. Change it if needed. "
                         : ""}
-                      Confirming plans delivery of the whole order, and it can then no longer
-                      be cancelled. Clear the date to plan later or deliver in parts.
+                      Confirming plans delivery of the confirmed quantity. Clear the date to plan later.
                     </span>
                   </label>
                   <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
                   <input type="hidden" name="purchaseOrderId" value={purchaseOrderId} />
+                  {[...selected].map((id) => (
+                    <input key={id} type="hidden" name="orderItemId" value={id} />
+                  ))}
                   <button
                     type="button"
                     className={cn(
@@ -115,9 +182,13 @@ export function ConfirmOrderForm({
                   <button
                     type="submit"
                     className={cn(buttonVariants({ className: "min-h-11" }))}
-                    disabled={pending}
+                    disabled={pending || selectedCount === 0}
                   >
-                    {pending ? "Confirming…" : "Confirm entire order"}
+                    {pending
+                      ? "Confirming…"
+                      : allSelected
+                        ? "Confirm entire order"
+                        : "Confirm selected items"}
                   </button>
                 </form>
               </div>

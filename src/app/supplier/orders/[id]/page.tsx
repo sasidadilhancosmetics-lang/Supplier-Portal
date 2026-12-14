@@ -245,6 +245,15 @@ export default async function SupplierOrderDetailPage({ params }: PageProps) {
               purchaseOrderId={po.id}
               orderNumber={orderNumber}
               defaultDeliveryDate={defaultDeliveryDate}
+              lines={po.items
+                .filter((item) =>
+                  Number(item.quantityOrdered) > Number(item.quantityCancelled),
+                )
+                .map((item) => ({
+                  id: item.id,
+                  label: item.product.name,
+                  quantity: String(item.quantityOrdered),
+                }))}
             />
           ) : null}
           {canCancel ? (

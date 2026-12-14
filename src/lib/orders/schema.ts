@@ -38,6 +38,8 @@ export const previewAllocationSchema = z.object({
 export const confirmOrderInputSchema = z.object({
   idempotencyKey: uuidSchema,
   purchaseOrderId: z.string().trim().min(1),
+  /** When set, only these lines stay; others are cancelled before confirm. Omit = all lines. */
+  orderItemIds: z.array(z.string().trim().min(1)).optional(),
 });
 
 export const cancelOrderInputSchema = z.object({
@@ -50,10 +52,21 @@ export const cancelOrderInputSchema = z.object({
     .max(500, "Cancellation reason must be at most 500 characters."),
 });
 
+const agreedDateSchema = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.")
+    .optional(),
+)
+
 export const supplierOrderListQuerySchema = z.object({
   status: z
     .enum(["SENT", "CONFIRMED", "CANCELLED", "DRAFT", "PARTIALLY_DELIVERED", "PARTIALLY_CANCELLED", "DELIVERED"])
     .optional(),
+  /** Filter POs that have a line with this agreed/expected delivery calendar day. */
+  agreedDate: agreedDateSchema,
   page: z.coerce.number().int().min(1).default(1),
 });
 
@@ -70,6 +83,7 @@ export const staffOrderListQuerySchema = z.object({
       "AWAITING_CONFIRMATION",
     ])
     .optional(),
+  agreedDate: agreedDateSchema,
   page: z.coerce.number().int().min(1).default(1),
 });
 
@@ -106,8 +120,17 @@ export function canonicalAllocatePayload(input: {
   };
 }
 
-export function canonicalConfirmPayload(input: { purchaseOrderId: string }) {
-  return { purchaseOrderId: input.purchaseOrderId };
+export function canonicalConfirmPayload(input: {
+  purchaseOrderId: string
+  orderItemIds?: string[]
+}) {
+  const orderItemIds = input.orderItemIds?.length
+    ? [...new Set(input.orderItemIds)].sort()
+    : undefined
+  return {
+    purchaseOrderId: input.purchaseOrderId,
+    ...(orderItemIds ? { orderItemIds } : {}),
+  }
 }
 
 export function canonicalCancelPayload(input: {

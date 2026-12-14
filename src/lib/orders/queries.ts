@@ -121,8 +121,23 @@ export async function getPurchaseOrderForStaff(purchaseOrderId: string) {
   return { ...po, coverage };
 }
 
+function agreedDateItemFilter(agreedDate: string | undefined) {
+  if (!agreedDate) return undefined;
+  const day = parseCalendarDateInput(agreedDate);
+  if (!day) return undefined;
+  const next = new Date(day.getTime() + 24 * 60 * 60 * 1000);
+  return {
+    items: {
+      some: {
+        originalExpectedDeliveryAt: { gte: day, lt: next },
+      },
+    },
+  };
+}
+
 export async function listPurchaseOrdersForStaff(rawQuery: {
   status?: string;
+  agreedDate?: string;
   page?: string | number;
 }) {
   const user = await requireStaffPermission("ALLOCATE_ORDER");
@@ -141,6 +156,7 @@ export async function listPurchaseOrdersForStaff(rawQuery: {
   const where = {
     companyId: user.companyId,
     ...(statusFilter ? { status: statusFilter } : {}),
+    ...agreedDateItemFilter(parsed.data.agreedDate),
   };
 
   const [total, rows] = await prisma.$transaction([
@@ -164,11 +180,13 @@ export async function listPurchaseOrdersForStaff(rawQuery: {
     pageSize: ORDER_PAGE_SIZE,
     pageCount: Math.max(1, Math.ceil(total / ORDER_PAGE_SIZE)),
     status: parsed.data.status ?? null,
+    agreedDate: parsed.data.agreedDate ?? null,
   };
 }
 
 export async function listPurchaseOrdersForSupplier(rawQuery: {
   status?: string;
+  agreedDate?: string;
   page?: string | number;
 }) {
   const user = await requireSupplier();
@@ -186,6 +204,7 @@ export async function listPurchaseOrdersForSupplier(rawQuery: {
     ...(parsed.data.status
       ? { status: parsed.data.status as PurchaseOrderStatus }
       : {}),
+    ...agreedDateItemFilter(parsed.data.agreedDate),
   };
 
   const [total, anyOrderCount, rows] = await prisma.$transaction([
@@ -272,6 +291,7 @@ export async function listPurchaseOrdersForSupplier(rawQuery: {
     pageSize: ORDER_PAGE_SIZE,
     pageCount: Math.max(1, Math.ceil(total / ORDER_PAGE_SIZE)),
     status: parsed.data.status ?? null,
+    agreedDate: parsed.data.agreedDate ?? null,
   };
 }
 
@@ -332,7 +352,7 @@ export async function listAllocatableOffersForRequest(
   const request = await prisma.supplierRequest.findFirst({
     where: { id: supplierRequestId, companyId: user.companyId },
     include: {
-      supplier: { select: { id: true, name: true } },
+      supplier: { select: { id: true, name: true, externalId: true } },
       items: {
         include: {
           product: {

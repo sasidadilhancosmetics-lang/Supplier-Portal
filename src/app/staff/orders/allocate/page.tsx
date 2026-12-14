@@ -6,6 +6,10 @@ import { AllocateForm } from "@/components/staff/allocate-form";
 import { buttonVariants } from "@/components/ui/button";
 import { OrderDomainError } from "@/lib/orders/errors";
 import { listAllocatableOffersForRequest } from "@/lib/orders/queries";
+import {
+  COSMO_LINK_REQUIRED_MESSAGE,
+  isSupplierLinkedToCosmo,
+} from "@/lib/suppliers/cosmo-link";
 import { cn } from "@/lib/utils";
 
 export const instant = false;
@@ -46,6 +50,8 @@ export default async function AllocateOrderPage({ searchParams }: PageProps) {
     throw error;
   }
 
+  const cosmoLinked = isSupplierLinkedToCosmo(result.supplier);
+
   return (
     <div className="flex flex-col gap-6">
       <div className="overflow-hidden rounded-2xl border bg-card">
@@ -63,6 +69,18 @@ export default async function AllocateOrderPage({ searchParams }: PageProps) {
               <p className="text-sm leading-6 text-muted-foreground">
                 Order at the supplier&apos;s offered price, or negotiate first. Only offers still held by the supplier are shown.
               </p>
+              {!cosmoLinked ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {COSMO_LINK_REQUIRED_MESSAGE}{" "}
+                  <Link
+                    href={`/admin/suppliers/${result.supplierId}`}
+                    className="underline"
+                  >
+                    Open supplier profile
+                  </Link>
+                  .
+                </p>
+              ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
               <Link
@@ -82,7 +100,7 @@ export default async function AllocateOrderPage({ searchParams }: PageProps) {
         </div>
       </div>
 
-      {result.allocatableLines.length === 0 ? (
+      {!cosmoLinked ? null : result.allocatableLines.length === 0 ? (
         <div className="flex flex-col gap-3 rounded-xl border border-dashed bg-card p-4">
           <p className="text-sm text-muted-foreground">
             No lines are allocatable right now. Allocation requires submitted

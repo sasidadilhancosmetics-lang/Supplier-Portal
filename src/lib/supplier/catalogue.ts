@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { requireSupplier } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
+import { upsertUnreadEntityNotification } from "@/lib/notifications";
 import { lockCompanyCatalogue } from "@/lib/osf-imports/catalogue-lock";
 import { lockSuppliers } from "@/lib/suppliers/locking";
 
@@ -154,6 +155,29 @@ export async function saveCataloguePrice(raw: unknown) {
     await tx.supplierCataloguePriceRevision.create({
       data: { ...key, revision, unitPrice, moq, unitOfMeasure: product.uom, actorUserId: user.id, idempotencyKey, payloadHash },
     });
+    const admins = await tx.user.findMany({
+      where: {
+        companyId: scope.companyId,
+        role: "ADMIN",
+        isActive: true,
+      },
+      select: { id: true },
+    });
+    const supplier = await tx.supplier.findFirst({
+      where: { id: scope.supplierId, companyId: scope.companyId },
+      select: { name: true },
+    });
+    const supplierName = supplier?.name ?? "A supplier";
+    for (const admin of admins) {
+      await upsertUnreadEntityNotification({
+        tx,
+        userId: admin.id,
+        title: "Supplier catalogue price updated",
+        body: `${supplierName} set ${product.title} to ${unitPrice}${product.brand ? ` (${product.brand})` : ""}.`,
+        entityType: "SupplierCataloguePrice",
+        entityId: `${scope.supplierId}:${productId}`,
+      });
+    }
     return { status: "SAVED", revision, unitPrice, moq } as const;
   }, { isolationLevel: "ReadCommitted" });
 }

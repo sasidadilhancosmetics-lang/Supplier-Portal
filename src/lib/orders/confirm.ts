@@ -37,8 +37,12 @@ async function confirmOnce(
   user: ProvisionedAppUser,
   input: ConfirmOrderInput,
 ): Promise<ConfirmIdempotencyResult> {
+  const keepIds = input.orderItemIds?.length
+    ? [...new Set(input.orderItemIds)]
+    : null;
   const requestHash = hashConfirmPayload({
     purchaseOrderId: input.purchaseOrderId,
+    ...(keepIds ? { orderItemIds: keepIds } : {}),
   });
   const now = new Date();
 
@@ -80,7 +84,9 @@ async function confirmOnce(
               id: true,
               quantityOrdered: true,
               quantityCancelled: true,
+              quantityVerifiedReceived: true,
               availabilityOfferId: true,
+              status: true,
             },
           },
         },
@@ -111,12 +117,114 @@ async function confirmOnce(
         );
       }
 
-      const quantitySnapshot = po.items.map((i) => ({
-        id: i.id,
-        quantityOrdered: i.quantityOrdered.toString(),
-        quantityCancelled: i.quantityCancelled.toString(),
-        availabilityOfferId: i.availabilityOfferId,
-      }));
+      if (keepIds) {
+        const known = new Set(po.items.map((item) => item.id));
+        for (const id of keepIds) {
+          if (!known.has(id)) {
+            throw new OrderDomainError(
+              "VALIDATION",
+              "One or more selected lines are not on this order.",
+            );
+          }
+        }
+        const releaseByOffer = new Map<string, Prisma.Decimal>();
+        for (const item of po.items) {
+          if (keepIds.includes(item.id)) continue;
+          const ordered = new Prisma.Decimal(item.quantityOrdered);
+          const cancelled = new Prisma.Decimal(item.quantityCancelled);
+          const verified = new Prisma.Decimal(item.quantityVerifiedReceived);
+          if (verified.gt(0)) {
+            throw new OrderDomainError(
+              "INVALID_STATUS",
+              "Cannot drop a line that already has verified receipt.",
+            );
+          }
+          const releaseQty = ordered.minus(cancelled);
+          if (releaseQty.lte(0)) continue;
+          await tx.orderItem.update({
+            where: { id: item.id },
+            data: {
+              quantityCancelled: ordered,
+              status: "CANCELLED",
+              cancelledAt: now,
+              cancelReason: "Not confirmed by supplier",
+            },
+          });
+          if (item.availabilityOfferId) {
+            const prev =
+              releaseByOffer.get(item.availabilityOfferId) ??
+              new Prisma.Decimal(0);
+            releaseByOffer.set(
+              item.availabilityOfferId,
+              prev.plus(releaseQty),
+            );
+          }
+        }
+        for (const [offerId, releaseQty] of [...releaseByOffer.entries()].sort(
+          (a, b) => a[0].localeCompare(b[0]),
+        )) {
+          const offer = await tx.availabilityOffer.findUniqueOrThrow({
+            where: { id: offerId },
+          });
+          const beforeActive = new Prisma.Decimal(offer.quantityOrderedActive);
+          if (beforeActive.lt(releaseQty)) {
+            throw new OrderDomainError(
+              "ALLOCATION_BALANCE_MISMATCH",
+              `Cannot release ${releaseQty.toString()} from offer allocation balance ${beforeActive.toString()}.`,
+            );
+          }
+          const released = await tx.availabilityOffer.updateMany({
+            where: {
+              id: offerId,
+              quantityOrderedActive: { gte: releaseQty },
+              version: offer.version,
+            },
+            data: {
+              quantityOrderedActive: beforeActive.minus(releaseQty),
+              version: { increment: 1 },
+            },
+          });
+          if (released.count !== 1) {
+            throw new OrderDomainError(
+              "CONCURRENCY_CONFLICT",
+              "Offer allocation changed during confirmation; retry.",
+              { retryable: true },
+            );
+          }
+        }
+      }
+
+      const remainingLines = keepIds
+        ? await tx.orderItem.findMany({
+            where: { purchaseOrderId: po.id },
+            select: {
+              id: true,
+              quantityOrdered: true,
+              quantityCancelled: true,
+              availabilityOfferId: true,
+            },
+          })
+        : po.items
+      const confirmable = remainingLines.filter((item) =>
+        new Prisma.Decimal(item.quantityOrdered).gt(
+          new Prisma.Decimal(item.quantityCancelled),
+        ),
+      )
+      if (keepIds && !confirmable.length) {
+        throw new OrderDomainError(
+          "NOTHING_TO_CONFIRM",
+          "Select at least one line to confirm.",
+        )
+      }
+
+      const quantitySnapshot = (confirmable.length ? confirmable : po.items).map(
+        (i) => ({
+          id: i.id,
+          quantityOrdered: i.quantityOrdered.toString(),
+          quantityCancelled: i.quantityCancelled.toString(),
+          availabilityOfferId: i.availabilityOfferId,
+        }),
+      )
 
       const claimed = await tx.purchaseOrder.updateMany({
         where: {
@@ -219,6 +327,10 @@ async function confirmOnce(
           statusAfter: "CONFIRMED",
           confirmedAt: confirmedAt.toISOString(),
           idempotencyKey: input.idempotencyKey,
+          confirmedOrderItemIds: quantitySnapshot.map((item) => item.id),
+          droppedLineCount: keepIds
+            ? po.items.length - confirmable.length
+            : 0,
         },
       });
 

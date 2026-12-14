@@ -30,6 +30,10 @@ import {
   lockRequirementItemsForUpdate,
 } from "./locks";
 import { orderNumberBaseForRequest } from "@/lib/requests/reference";
+import {
+  COSMO_LINK_REQUIRED_MESSAGE,
+  isSupplierLinkedToCosmo,
+} from "@/lib/suppliers/cosmo-link";
 
 import { createPurchaseOrderWithUniqueNumber } from "./order-number";
 import {
@@ -290,6 +294,26 @@ async function allocateOnce(
       });
       if (claim.kind === "replay") {
         return claim.result;
+      }
+
+      const supplier = await tx.supplier.findFirst({
+        where: { id: input.supplierId, companyId: user.companyId },
+        select: { id: true, externalId: true, status: true },
+      });
+      if (!supplier) {
+        throw new OrderDomainError("NOT_FOUND", "Supplier not found.");
+      }
+      if (supplier.status !== "ACTIVE") {
+        throw new OrderDomainError(
+          "INVALID_STATUS",
+          "Supplier must be active before placing an order.",
+        );
+      }
+      if (!isSupplierLinkedToCosmo(supplier)) {
+        throw new OrderDomainError(
+          "COSMO_NOT_LINKED",
+          COSMO_LINK_REQUIRED_MESSAGE,
+        );
       }
 
       const offerIds = distinctOfferIds(input.lines);

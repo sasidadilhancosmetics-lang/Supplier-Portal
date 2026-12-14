@@ -65,9 +65,15 @@ export async function confirmPurchaseOrderAction(
   }
   let planFailedFor: string | null = null;
   try {
+    const orderItemIds = formData
+      .getAll("orderItemId")
+      .map(String)
+      .map((id) => id.trim())
+      .filter(Boolean);
     const result = await confirmPurchaseOrder({
       idempotencyKey,
       purchaseOrderId: String(formData.get("purchaseOrderId") ?? ""),
+      ...(orderItemIds.length ? { orderItemIds } : {}),
     });
     if (deliveryDate) {
       try {

@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 export const instant = false;
 
 type PageProps = {
-  searchParams: Promise<{ status?: string; page?: string }>;
+  searchParams: Promise<{ status?: string; agreedDate?: string; page?: string }>;
 };
 
 async function OrderList({
@@ -45,7 +45,7 @@ async function OrderList({
   return (
     <div className="flex flex-col gap-4">
       {showFilter ? (
-        <Form action="/supplier/orders" className="flex flex-wrap gap-2">
+        <Form action="/supplier/orders" className="flex flex-wrap items-end gap-2">
           <label className="sr-only" htmlFor="status">
             Status
           </label>
@@ -62,6 +62,15 @@ async function OrderList({
             <option value="DELIVERED">Delivered</option>
             <option value="CANCELLED">Cancelled</option>
           </select>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="font-medium">Agreed date</span>
+            <input
+              type="date"
+              name="agreedDate"
+              defaultValue={result.agreedDate ?? ""}
+              className="min-h-11 rounded-lg border border-border bg-background px-3 text-sm"
+            />
+          </label>
           <button
             type="submit"
             className={cn(buttonVariants({ className: "min-h-11" }))}

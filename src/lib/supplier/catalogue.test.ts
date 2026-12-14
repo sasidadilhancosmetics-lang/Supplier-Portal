@@ -1,19 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Prisma } from "@/generated/prisma/client";
 
-const { db, requireSupplier, lockSuppliers, lockCompanyCatalogue } = vi.hoisted(() => ({
+const { db, requireSupplier, lockSuppliers, lockCompanyCatalogue, upsertUnread } = vi.hoisted(() => ({
   db: {
     $queryRaw: vi.fn(), $transaction: vi.fn(),
     supplierCataloguePriceRevision: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn() },
+    user: { findMany: vi.fn() },
+    supplier: { findFirst: vi.fn() },
   },
   requireSupplier: vi.fn(),
   lockSuppliers: vi.fn(),
   lockCompanyCatalogue: vi.fn(),
+  upsertUnread: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 vi.mock("@/lib/auth/guards", () => ({ requireSupplier }));
 vi.mock("@/lib/suppliers/locking", () => ({ lockSuppliers }));
 vi.mock("@/lib/osf-imports/catalogue-lock", () => ({ lockCompanyCatalogue }));
+vi.mock("@/lib/notifications", () => ({ upsertUnreadEntityNotification: upsertUnread }));
 
 import { cataloguePriceInput, getSupplierCatalogueProduct, listSupplierCatalogue, saveCataloguePrice } from "./catalogue";
 
@@ -21,7 +25,7 @@ const input = {
   productId: "product", expectedRevision: 0,
   idempotencyKey: "f6612781-e9a9-4878-894b-d81e1a788b9d", unitPrice: "10.50", moq: null,
 };
-const product = { productId: "product", sku: "SKU", revision: null, uom: "Each" };
+const product = { productId: "product", sku: "SKU", title: "Product", brand: "Brand", revision: null, uom: "Each" };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -30,6 +34,9 @@ beforeEach(() => {
   lockSuppliers.mockResolvedValue([{ id: "supplier" }]);
   db.$transaction.mockImplementation((operation) => operation(db));
   db.$queryRaw.mockResolvedValue([product]);
+  db.user.findMany.mockResolvedValue([{ id: "admin_1" }]);
+  db.supplier.findFirst.mockResolvedValue({ name: "Acme" });
+  upsertUnread.mockResolvedValue({});
 });
 
 describe("catalogue visibility and price revisions", () => {
