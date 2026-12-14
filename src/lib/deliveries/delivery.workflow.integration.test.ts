@@ -124,19 +124,14 @@ describe.runIf(run)("delivery workflow (Neon)", () => {
         isActive: true,
       },
     });
-    await prisma.staffPermission.createMany({
-      data: [
-        {
-          id: `${tag}_perm_v`,
-          userId: ids.staff,
-          code: "VERIFY_DELIVERY",
-        },
-        {
-          id: `${tag}_perm_g`,
-          userId: ids.staff,
-          code: "ISSUE_GRN",
-        },
-      ],
+    const { grantTestStaffPermissionCodes } = await import(
+      "@/lib/staff-access/test-grants"
+    );
+    await grantTestStaffPermissionCodes(prisma, {
+      companyId: ids.company,
+      userId: ids.staff,
+      codes: ["VERIFY_DELIVERY", "ISSUE_GRN"],
+      roleName: `test-role:${tag}:recv`,
     });
     await prisma.purchaseOrder.create({
       data: {
@@ -179,7 +174,10 @@ describe.runIf(run)("delivery workflow (Neon)", () => {
     await prisma.delivery.deleteMany({ where: { purchaseOrderId: ids.po } });
     await prisma.orderItem.deleteMany({ where: { purchaseOrderId: ids.po } });
     await prisma.purchaseOrder.deleteMany({ where: { id: ids.po } });
-    await prisma.staffPermission.deleteMany({ where: { userId: ids.staff } });
+    const { revokeTestStaffGrants } = await import(
+      "@/lib/staff-access/test-grants"
+    );
+    await revokeTestStaffGrants(prisma, { userIds: [ids.staff] });
     await prisma.notification.deleteMany({
       where: { userId: { in: [ids.staff, ids.supplierUser, ids.otherUser] } },
     });

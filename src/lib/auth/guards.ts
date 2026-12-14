@@ -2,7 +2,7 @@ import "server-only";
 
 import { notFound, redirect } from "next/navigation";
 
-import type { StaffPermissionCode } from "@/generated/prisma/client";
+import type { StaffPermissionCode } from "@/lib/auth/staff-permission-codes";
 
 import {
   assertAdmin,
@@ -64,7 +64,7 @@ export async function requireAdmin(): Promise<ProvisionedAppUser> {
 }
 
 /**
- * STAFF must hold the given StaffPermission row. ADMIN bypasses by default.
+ * STAFF must hold the permission code via assigned roles. ADMIN bypasses by default.
  * Deny by default for any other role or missing grant.
  */
 export async function requireStaffPermission(

@@ -23,7 +23,15 @@ export async function resolveCompanyOrderNotificationRecipients(
         companyId: args.companyId,
         role: "STAFF",
         isActive: true,
-        staffPermissions: { some: { code: "ALLOCATE_ORDER" } },
+        staffRoles: {
+          some: {
+            role: {
+              permissions: {
+                some: { permission: { code: "ALLOCATE_ORDER" } },
+              },
+            },
+          },
+        },
       },
       select: { id: true },
     }),

@@ -1,4 +1,4 @@
-import type { StaffPermissionCode } from "@/generated/prisma/client";
+import type { StaffPermissionCode } from "@/lib/auth/staff-permission-codes";
 
 import type { AuthState } from "@/lib/auth/types";
 
@@ -48,6 +48,9 @@ export function navItemsForAuth(
     return [
       { href: "/admin", label: "Dashboard" },
       { href: "/admin/suppliers", label: "Suppliers" },
+      { href: "/admin/staff", label: "Users" },
+      { href: "/admin/staff/roles", label: "Roles" },
+      { href: "/admin/staff/permissions", label: "Permissions" },
       { href: "/admin/settings/integrations", label: "Integrations" },
       { href: "/staff/osf", label: "OSF board" },
       { href: "/staff/osf-imports", label: "OSF Imports" },
@@ -109,7 +112,15 @@ const companySidebarGroups = [
   },
   { label: "Suppliers", routes: [["/admin/suppliers", "Supplier Management"]] },
   { label: "Insights", routes: [] },
-  { label: "Administration", routes: [["/admin/settings/integrations"]] },
+  {
+    label: "Administration",
+    routes: [
+      ["/admin/staff", "Users"],
+      ["/admin/staff/roles", "Roles"],
+      ["/admin/staff/permissions", "Permissions"],
+      ["/admin/settings/integrations"],
+    ],
+  },
 ] as const;
 
 /** Group only destinations already authorized by navItemsForAuth. */

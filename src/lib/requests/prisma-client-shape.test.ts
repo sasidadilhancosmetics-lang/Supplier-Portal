@@ -9,8 +9,10 @@ describe("generated Prisma client Stage 5B shape", () => {
     );
   });
 
-  it("includes MANAGE_REQUIREMENTS in StaffPermissionCode", async () => {
-    const { StaffPermissionCode } = await import("@/generated/prisma/client");
-    expect(StaffPermissionCode.MANAGE_REQUIREMENTS).toBe("MANAGE_REQUIREMENTS");
+  it("includes MANAGE_REQUIREMENTS in system staff permission codes", async () => {
+    const { SYSTEM_STAFF_PERMISSION_CODES } = await import(
+      "@/lib/auth/staff-permission-codes"
+    );
+    expect(SYSTEM_STAFF_PERMISSION_CODES).toContain("MANAGE_REQUIREMENTS");
   });
 });

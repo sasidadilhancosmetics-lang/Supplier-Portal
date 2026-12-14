@@ -1,9 +1,7 @@
-import type {
-  StaffPermissionCode,
-  SupplierStatus,
-} from "@/generated/prisma/client";
+import type { SupplierStatus } from "@/generated/prisma/client";
 
 import { AuthorizationError } from "./errors";
+import type { StaffPermissionCode } from "./staff-permission-codes";
 import type { ProvisionedAppUser } from "./types";
 
 /** Active internal user required for any protected data access. */
@@ -25,11 +23,11 @@ export function assertAdmin(user: ProvisionedAppUser): void {
 /**
  * Staff permission check. Deny by default.
  * ADMIN bypasses staff permission grants when `adminBypass` is true (default).
- * Permissions must come from StaffPermission rows — never from client input.
+ * Permissions must come from assigned staff roles — never from client input.
  */
 export function assertStaffPermission(
   user: ProvisionedAppUser,
-  granted: ReadonlySet<StaffPermissionCode>,
+  granted: ReadonlySet<string>,
   permission: StaffPermissionCode,
   options: { adminBypass?: boolean } = {},
 ): void {
@@ -55,7 +53,7 @@ export function assertStaffPermission(
  */
 export function assertStaffPermissions(
   user: ProvisionedAppUser,
-  granted: ReadonlySet<StaffPermissionCode>,
+  granted: ReadonlySet<string>,
   permissions: readonly StaffPermissionCode[],
   options: { adminBypass?: boolean } = {},
 ): void {

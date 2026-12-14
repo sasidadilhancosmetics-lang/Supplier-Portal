@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Accept invitation",
-  description: "Link your Auth0 account to a supplier company.",
+  description: "Link your Auth0 account to the Supplier Portal.",
 };
 
 export const instant = false;
@@ -72,7 +72,7 @@ export default async function AcceptInvitePage({ searchParams }: PageProps) {
         </h1>
         <p className="text-muted-foreground">
           This invitation for {preview.invitedEmail} to join{" "}
-          {preview.supplierName} is {preview.status.toLowerCase()}.
+          {preview.orgName} is {preview.status.toLowerCase()}.
         </p>
         <Link href="/" className={cn(buttonVariants({ className: "min-h-11 w-fit" }))}>
           Home
@@ -92,8 +92,9 @@ export default async function AcceptInvitePage({ searchParams }: PageProps) {
           Accept invitation
         </h1>
         <p className="text-base leading-7 text-muted-foreground">
-          Join <span className="font-medium text-foreground">{preview.supplierName}</span>{" "}
-          as a supplier user. You must be signed in with{" "}
+          Join <span className="font-medium text-foreground">{preview.orgName}</span>{" "}
+          as {preview.kind === "staff" ? "company staff" : "a supplier user"}.
+          You must be signed in with{" "}
           <span className="font-medium text-foreground">{preview.invitedEmail}</span>{" "}
           and a verified Auth0 email.
         </p>

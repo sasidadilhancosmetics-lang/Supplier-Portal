@@ -21,7 +21,15 @@ export async function resolveCompanyDeliveryNotificationRecipients(
         companyId,
         role: "STAFF",
         isActive: true,
-        staffPermissions: { some: { code: "VERIFY_DELIVERY" } },
+        staffRoles: {
+          some: {
+            role: {
+              permissions: {
+                some: { permission: { code: "VERIFY_DELIVERY" } },
+              },
+            },
+          },
+        },
       },
       select: { id: true },
     }),

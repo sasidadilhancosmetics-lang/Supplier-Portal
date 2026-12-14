@@ -82,19 +82,14 @@ describe.runIf(run)("price negotiation workflow (Neon UAT)", () => {
         name: "PN Staff",
       },
     });
-    await prisma.staffPermission.createMany({
-      data: [
-        {
-          id: `${tag}_perm_alloc`,
-          userId: ids.staff,
-          code: "ALLOCATE_ORDER",
-        },
-        {
-          id: `${tag}_perm_send`,
-          userId: ids.staff,
-          code: "SEND_SUPPLIER_REQUEST",
-        },
-      ],
+    const { grantTestStaffPermissionCodes } = await import(
+      "@/lib/staff-access/test-grants"
+    );
+    await grantTestStaffPermissionCodes(prisma, {
+      companyId: ids.company,
+      userId: ids.staff,
+      codes: ["ALLOCATE_ORDER", "SEND_SUPPLIER_REQUEST"],
+      roleName: `test-role:${tag}:buy`,
     });
     await prisma.supplier.create({
       data: {
@@ -215,7 +210,10 @@ describe.runIf(run)("price negotiation workflow (Neon UAT)", () => {
         OR: [{ actorUserId: ids.staff }, { actorUserId: ids.supplierUser }],
       },
     });
-    await prisma.staffPermission.deleteMany({ where: { userId: ids.staff } });
+    const { revokeTestStaffGrants } = await import(
+      "@/lib/staff-access/test-grants"
+    );
+    await revokeTestStaffGrants(prisma, { userIds: [ids.staff] });
     await prisma.user.deleteMany({
       where: { id: { in: [ids.staff, ids.supplierUser] } },
     });

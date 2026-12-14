@@ -174,12 +174,14 @@ describe.runIf(run)("cancel concurrency (Neon)", () => {
         isActive: true,
       },
     });
-    await prisma.staffPermission.create({
-      data: {
-        id: `${tag}_perm`,
-        userId: ids.staff,
-        code: "ALLOCATE_ORDER",
-      },
+    const { grantTestStaffPermissionCodes } = await import(
+      "@/lib/staff-access/test-grants"
+    );
+    await grantTestStaffPermissionCodes(prisma, {
+      companyId: ids.company,
+      userId: ids.staff,
+      codes: ["ALLOCATE_ORDER"],
+      roleName: `test-role:${tag}:alloc`,
     });
     await prisma.supplier.create({
       data: {
@@ -297,7 +299,10 @@ describe.runIf(run)("cancel concurrency (Neon)", () => {
         ],
       },
     });
-    await prisma.staffPermission.deleteMany({ where: { userId: ids.staff } });
+    const { revokeTestStaffGrants } = await import(
+      "@/lib/staff-access/test-grants"
+    );
+    await revokeTestStaffGrants(prisma, { userIds: [ids.staff] });
     await prisma.user.deleteMany({
       where: { id: { in: [ids.staff, ids.supplierUser] } },
     });
