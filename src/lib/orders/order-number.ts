@@ -17,6 +17,20 @@ export function generateOrderNumberCandidate(now = new Date()): string {
   return `PO-${stamp(now)}-${suffix}`;
 }
 
+/** Same-digits number for an order made from one request: base, then base-2, base-3, ... */
+async function nextNumberFromBase(tx: Prisma.TransactionClient, companyId: string, base: string) {
+  const taken = new Set(
+    (
+      await tx.purchaseOrder.findMany({
+        where: { companyId, orderNumber: { startsWith: base } },
+        select: { orderNumber: true },
+      })
+    ).map((row) => row.orderNumber),
+  );
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
+}
+
 /**
  * Create PurchaseOrder with retry on company-scoped orderNumber unique conflicts.
  */
@@ -33,10 +47,16 @@ export async function createPurchaseOrderWithUniqueNumber(
     originalExpectedDeliveryAt?: Date | null;
   },
   attempts = 5,
+  /** Request-derived base (single source request); otherwise a random number is used. */
+  numberBase?: string | null,
 ): Promise<{ id: string; orderNumber: string }> {
   let lastError: unknown;
   for (let i = 0; i < attempts; i++) {
-    const orderNumber = generateOrderNumberCandidate();
+    // Retries fall back to random: a base-derived conflict means a concurrent allocation took it.
+    const orderNumber =
+      numberBase && i === 0
+        ? await nextNumberFromBase(tx, data.companyId, numberBase)
+        : generateOrderNumberCandidate();
     try {
       const po = await tx.purchaseOrder.create({
         data: {

@@ -143,7 +143,7 @@ export function AvailabilityResponseSummary({
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted-foreground">Available dates</dt>
+                    <dt className="text-xs text-muted-foreground">Delivery dates</dt>
                     <dd className="font-medium">
                       {offer.splits?.length ? (
                         <ul className="space-y-1">

@@ -11,8 +11,7 @@ export function RequestRefs({ items }: { items: Item[] }) {
   const refs = new Set(
     items.flatMap((item) => {
       const request = item.availabilityOffer?.requestItem.supplierRequest
-      const ref = request ? requestReference(request) : null
-      return ref ? [ref] : []
+      return request ? [requestReference(request)] : []
     }),
   )
   return refs.size ? <p className="text-sm text-muted-foreground">Request ref {[...refs].join(", ")}</p> : null

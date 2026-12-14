@@ -12,11 +12,14 @@ export function ProductPhoto({
   alt,
   large = false,
   variant = "thumb",
+  linkable = true,
 }: {
   url?: string;
   alt?: string;
   large?: boolean;
   variant?: "thumb" | "hero";
+  /** When false, render a static thumb (avoids stealing clicks from overlay controls). */
+  linkable?: boolean;
 }) {
   const [failedUrl, setFailedUrl] = useState<string>();
   const isHero = variant === "hero";
@@ -53,7 +56,7 @@ export function ProductPhoto({
     </div>
   );
 
-  if (!showImage || !url) return thumb;
+  if (!linkable || !showImage || !url) return thumb;
 
   return (
     <a

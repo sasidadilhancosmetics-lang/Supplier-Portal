@@ -8,6 +8,7 @@ import type { ProvisionedAppUser } from "@/lib/auth/types";
 import {
   isPastPortalCalendarDate,
   parseCalendarDateInput,
+  todayCalendarDateInPortalTz,
 } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { createId } from "@/lib/id";
@@ -25,6 +26,7 @@ import {
 } from "./idempotency";
 import { lockOrderItemsForUpdate, lockPurchaseOrderForUpdate } from "./locks";
 import { resolveCompanyDeliveryNotificationRecipients } from "./notifications";
+import { plannedDeliveryAtFromExpectedDates } from "./planned-from-expected";
 import {
   scheduleDeliveryInputSchema,
   type ScheduleDeliveryInput,
@@ -39,29 +41,6 @@ async function scheduleOnce(
   user: ProvisionedAppUser,
   input: ScheduleDeliveryInput,
 ): Promise<ScheduleDeliveryIdempotencyResult> {
-  const requestHash = hashScheduleDeliveryPayload({
-    purchaseOrderId: input.purchaseOrderId,
-    plannedDeliveryAt: input.plannedDeliveryAt,
-    notes: input.notes,
-    lines: input.lines,
-  });
-  const now = new Date();
-  const plannedDeliveryAt = parseCalendarDateInput(input.plannedDeliveryAt);
-  if (!plannedDeliveryAt) {
-    throw new DeliveryDomainError("VALIDATION", "Invalid planned delivery date.");
-  }
-  if (isPastPortalCalendarDate(input.plannedDeliveryAt, now)) {
-    throw new DeliveryDomainError(
-      "VALIDATION",
-      "Planned delivery date cannot be in the past.",
-      {
-        fieldErrors: {
-          plannedDeliveryAt: "Choose today or a future date.",
-        },
-      },
-    );
-  }
-
   const lineMap = new Map<string, Prisma.Decimal>();
   for (const line of input.lines) {
     if (lineMap.has(line.orderItemId)) {
@@ -72,6 +51,15 @@ async function scheduleOnce(
     }
     lineMap.set(line.orderItemId, new Prisma.Decimal(line.quantity));
   }
+
+  const now = new Date();
+  // Hash without client date — planned day is derived from PO line expected dates.
+  const requestHash = hashScheduleDeliveryPayload({
+    purchaseOrderId: input.purchaseOrderId,
+    plannedDeliveryAt: input.plannedDeliveryAt ?? "",
+    notes: input.notes,
+    lines: input.lines,
+  });
 
   return prisma.$transaction(
     async (tx) => {
@@ -113,6 +101,7 @@ async function scheduleOnce(
               quantityCancelled: true,
               quantityVerifiedReceived: true,
               status: true,
+              originalExpectedDeliveryAt: true,
             },
           },
         },
@@ -143,6 +132,32 @@ async function scheduleOnce(
             "One or more order lines do not belong to this purchase order.",
           );
         }
+      }
+
+      const todayYmd = todayCalendarDateInPortalTz(now);
+      const derivedYmd =
+        plannedDeliveryAtFromExpectedDates(
+          itemIds.map((id) => itemsById.get(id)?.originalExpectedDeliveryAt),
+          todayYmd,
+        ) ??
+        (input.plannedDeliveryAt && !isPastPortalCalendarDate(input.plannedDeliveryAt, now)
+          ? input.plannedDeliveryAt
+          : null);
+      if (!derivedYmd) {
+        throw new DeliveryDomainError(
+          "VALIDATION",
+          "This order has no delivery date from the availability reply. Ask the company to re-allocate from a dated offer, or reschedule after staff fixes the expected date.",
+          {
+            fieldErrors: {
+              plannedDeliveryAt:
+                "Missing delivery date on the order lines (from the availability reply).",
+            },
+          },
+        );
+      }
+      const plannedDeliveryAt = parseCalendarDateInput(derivedYmd);
+      if (!plannedDeliveryAt) {
+        throw new DeliveryDomainError("VALIDATION", "Invalid planned delivery date.");
       }
 
       const holds = await loadSubmittedDeliveryHolds(

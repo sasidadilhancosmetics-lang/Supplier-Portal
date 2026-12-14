@@ -1,20 +1,24 @@
 import "server-only";
 
-import { requireSupplier } from "@/lib/auth/guards";
+import { requireStaffPermission, requireSupplier } from "@/lib/auth/guards";
 import {
   BOARD_SEND_LEGACY_WINDOW_MS,
   boardSendBatchNote,
   formatBoardSendBrandLabel,
   parseLegacyBoardSendBatchBucket,
+  rollupBoardSendBatchStatus,
 } from "@/lib/osf-board/send-batch";
 import { prisma } from "@/lib/db";
 import { getSupplierRequestForSupplier } from "@/lib/requests/availability";
+import { getCompanySupplierRequest } from "@/lib/requests/company-queries";
 import { RequestDomainError } from "@/lib/requests/errors";
 
-export async function getBoardSendBatchForSupplier(batchId: string) {
-  const user = await requireSupplier();
-  const supplierId = user.supplierId!;
-  const trimmed = decodeURIComponent(batchId.trim());
+async function findBatchRequestIds(args: {
+  companyId: string;
+  supplierId: string;
+  batchId: string;
+}) {
+  const trimmed = decodeURIComponent(args.batchId.trim());
   if (!trimmed) {
     throw new RequestDomainError("NOT_FOUND", "Request batch not found.");
   }
@@ -24,8 +28,8 @@ export async function getBoardSendBatchForSupplier(batchId: string) {
     legacyBucket != null
       ? await prisma.supplierRequest.findMany({
           where: {
-            companyId: user.companyId,
-            supplierId,
+            companyId: args.companyId,
+            supplierId: args.supplierId,
             sentAt: {
               gte: new Date(legacyBucket),
               lt: new Date(legacyBucket + BOARD_SEND_LEGACY_WINDOW_MS),
@@ -39,8 +43,8 @@ export async function getBoardSendBatchForSupplier(batchId: string) {
         })
       : await prisma.supplierRequest.findMany({
           where: {
-            companyId: user.companyId,
-            supplierId,
+            companyId: args.companyId,
+            supplierId: args.supplierId,
             requirement: { notes: boardSendBatchNote(trimmed) },
           },
           orderBy: [{ brand: { name: "asc" } }, { createdAt: "asc" }],
@@ -51,9 +55,21 @@ export async function getBoardSendBatchForSupplier(batchId: string) {
     throw new RequestDomainError("NOT_FOUND", "Request batch not found.");
   }
 
+  return { batchId: trimmed, ids: rows.map((row) => row.id) };
+}
+
+export async function getBoardSendBatchForSupplier(batchId: string) {
+  const user = await requireSupplier();
+  const supplierId = user.supplierId!;
+  const { batchId: trimmed, ids } = await findBatchRequestIds({
+    companyId: user.companyId,
+    supplierId,
+    batchId,
+  });
+
   const requests = [];
-  for (const row of rows) {
-    requests.push(await getSupplierRequestForSupplier(row.id));
+  for (const id of ids) {
+    requests.push(await getSupplierRequestForSupplier(id));
   }
 
   const brandNames = requests.map((request) => request.brand.name);
@@ -65,18 +81,61 @@ export async function getBoardSendBatchForSupplier(batchId: string) {
     deadlines.length > 0
       ? deadlines.reduce((min, value) => (value < min ? value : min))
       : null;
-  const status = requests.some((request) => request.status === "PARTIALLY_RESPONDED")
-    ? "PARTIALLY_RESPONDED"
-    : requests.every((request) => request.status === "RESPONDED")
-      ? "RESPONDED"
-      : requests[0]?.status ?? "NEW";
 
   return {
     batchId: trimmed,
     title: formatBoardSendBrandLabel(brandNames),
     itemCount,
-    status,
+    status: rollupBoardSendBatchStatus(requests.map((request) => request.status)),
     responseDeadline: earliestDeadline,
     requests,
+  };
+}
+
+/** Staff view of one board send to one supplier: brands → items. */
+export async function getBoardSendBatchForCompany(batchId: string, supplierId: string) {
+  const user = await requireStaffPermission("SEND_SUPPLIER_REQUEST");
+  const trimmedSupplierId = supplierId.trim();
+  if (!trimmedSupplierId) {
+    throw new RequestDomainError("NOT_FOUND", "Request batch not found.");
+  }
+
+  const { batchId: trimmed, ids } = await findBatchRequestIds({
+    companyId: user.companyId,
+    supplierId: trimmedSupplierId,
+    batchId,
+  });
+
+  const brands = [];
+  for (const id of ids) {
+    brands.push(await getCompanySupplierRequest(id));
+  }
+
+  const brandNames = brands.map((request) => request.brand.name);
+  const itemCount = brands.reduce((sum, request) => sum + request.lines.length, 0);
+  const deadlines = brands
+    .map((request) => request.responseDeadline)
+    .filter((value): value is Date => value != null);
+  const earliestDeadline =
+    deadlines.length > 0
+      ? deadlines.reduce((min, value) => (value < min ? value : min))
+      : null;
+  const sentAts = brands
+    .map((request) => request.sentAt)
+    .filter((value): value is Date => value != null);
+  const latestSent =
+    sentAts.length > 0
+      ? sentAts.reduce((max, value) => (value > max ? value : max))
+      : null;
+
+  return {
+    batchId: trimmed,
+    title: formatBoardSendBrandLabel(brandNames),
+    itemCount,
+    status: rollupBoardSendBatchStatus(brands.map((request) => request.status)),
+    responseDeadline: earliestDeadline,
+    sentAt: latestSent,
+    supplier: brands[0]!.supplier,
+    brands,
   };
 }

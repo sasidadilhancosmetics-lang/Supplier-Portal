@@ -64,7 +64,6 @@ export async function scheduleDeliveryAction(
     const result = await scheduleDelivery({
       idempotencyKey: String(formData.get("idempotencyKey") ?? ""),
       purchaseOrderId: String(formData.get("purchaseOrderId") ?? ""),
-      plannedDeliveryAt: String(formData.get("plannedDeliveryAt") ?? ""),
       notes: String(formData.get("notes") ?? ""),
       confirmed: parseConfirmed(formData),
       lines: parseLines(formData),

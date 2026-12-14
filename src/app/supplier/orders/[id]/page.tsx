@@ -8,7 +8,12 @@ import { ConfirmOrderForm } from "@/components/supplier/confirm-order-form";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { RequestRefs } from "@/components/orders/request-refs"
-import { formatCalendarDate, formatDateTime } from "@/lib/dates";
+import {
+  formatCalendarDate,
+  formatDateTime,
+  isPastPortalCalendarDate,
+  toCalendarDateInputValue,
+} from "@/lib/dates";
 import { loadSubmittedDeliveryHolds } from "@/lib/deliveries/holds";
 import { prisma } from "@/lib/db";
 import { OrderDomainError } from "@/lib/orders/errors";
@@ -40,6 +45,20 @@ export default async function SupplierOrderDetailPage({ params }: PageProps) {
   }
 
   const orderNumber = po.orderNumber ?? po.id;
+  // Date the supplier already promised when answering the request: latest line date, so all goods are ready.
+  // Split-date orders need company approval, so they are planned on the delivery page instead.
+  const promised = po.requiresScheduleApproval
+    ? ""
+    : toCalendarDateInputValue(
+        po.items.reduce<Date | null>(
+          (latest, item) =>
+            item.originalExpectedDeliveryAt && (!latest || item.originalExpectedDeliveryAt > latest)
+              ? item.originalExpectedDeliveryAt
+              : latest,
+          null,
+        ),
+      );
+  const defaultDeliveryDate = promised && !isPastPortalCalendarDate(promised) ? promised : "";
   const canConfirm = po.status === "SENT";
   const canCancel = canSupplierCancelOrder(po.status);
   const canDeliver =
@@ -225,6 +244,7 @@ export default async function SupplierOrderDetailPage({ params }: PageProps) {
             <ConfirmOrderForm
               purchaseOrderId={po.id}
               orderNumber={orderNumber}
+              defaultDeliveryDate={defaultDeliveryDate}
             />
           ) : null}
           {canCancel ? (

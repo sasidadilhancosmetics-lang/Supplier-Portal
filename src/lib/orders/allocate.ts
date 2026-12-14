@@ -29,6 +29,8 @@ import {
   lockAvailabilityOffersForUpdate,
   lockRequirementItemsForUpdate,
 } from "./locks";
+import { orderNumberBaseForRequest } from "@/lib/requests/reference";
+
 import { createPurchaseOrderWithUniqueNumber } from "./order-number";
 import {
   isPricingDomainError,
@@ -105,6 +107,7 @@ type LoadedOffer = {
     requirementItemId: string | null;
     productId: string;
     quantityRequested: Prisma.Decimal;
+    supplierRequest: { id: string; createdAt: Date };
   };
 };
 
@@ -128,6 +131,7 @@ async function loadOffersForSupplier(
           requirementItemId: true,
           productId: true,
           quantityRequested: true,
+          supplierRequest: { select: { id: true, createdAt: true } },
         },
       },
     },
@@ -411,14 +415,26 @@ async function allocateOnce(
       const currencyCode =
         prepared.find((p) => p.offer.currencyCode)?.offer.currencyCode ?? "LKR";
 
-      const po = await createPurchaseOrderWithUniqueNumber(tx, {
-        id: poId,
-        companyId: user.companyId,
-        supplierId: input.supplierId,
-        status: "SENT",
-        currencyCode,
-        requiresScheduleApproval: prepared.some((line) => Boolean(line.splitDate)),
-      });
+      // One source request: the PO carries that request's digits. Mixed sources keep a random number.
+      const sourceRequests = new Map(
+        prepared.map((p) => [p.offer.requestItem.supplierRequest.id, p.offer.requestItem.supplierRequest]),
+      );
+      const numberBase =
+        sourceRequests.size === 1 ? orderNumberBaseForRequest([...sourceRequests.values()][0]) : null;
+
+      const po = await createPurchaseOrderWithUniqueNumber(
+        tx,
+        {
+          id: poId,
+          companyId: user.companyId,
+          supplierId: input.supplierId,
+          status: "SENT",
+          currencyCode,
+          requiresScheduleApproval: prepared.some((line) => Boolean(line.splitDate)),
+        },
+        undefined,
+        numberBase,
+      );
 
       const auditLines = [];
       const applied = new Map<string, { quantity: Prisma.Decimal; version: number }>();

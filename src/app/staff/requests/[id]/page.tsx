@@ -115,11 +115,24 @@ export default async function CompanyRequestDetailPage({ params }: PageProps) {
                 <SupplierRequestStatusBadge status={request.status} />
               </div>
               <p className="text-sm text-muted-foreground">
-                {request.reference ? `Ref ${request.reference} · ` : ""}
+                {`Ref ${request.reference} · `}
                 Sent {formatDateTime(request.sentAt)}
                 {request.responseDeadline ? ` · Reply by ${formatDateTime(request.responseDeadline)}` : ""}
                 {request.respondedAt ? ` · Answered ${formatDateTime(request.respondedAt)}` : ""}
               </p>
+              {request.purchaseOrders.length ? (
+                <p className="text-sm text-muted-foreground">
+                  Orders:{" "}
+                  {request.purchaseOrders.map((po, i) => (
+                    <span key={po.id}>
+                      {i ? ", " : ""}
+                      <Link href={`/staff/orders/${po.id}`} className="underline underline-offset-4">
+                        {po.orderNumber ?? po.id}
+                      </Link>
+                    </span>
+                  ))}
+                </p>
+              ) : null}
               {closed ? (
                 <p className="text-sm text-muted-foreground">
                   {request.cancelReason ?? "Closed"} — the supplier can no longer reply.

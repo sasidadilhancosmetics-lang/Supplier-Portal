@@ -441,7 +441,7 @@ export function AvailabilityForm({
                       />
                     </label>
                     <label className="flex min-w-0 flex-col gap-1.5">
-                      <span className="text-sm font-medium">Available date{index > 0 ? " " + (index + 1) : ""}</span>
+                      <span className="text-sm font-medium">Delivery date{index > 0 ? " " + (index + 1) : ""}</span>
                       <input
                         name={(index === 0 ? "availableDate:" : "splitDate:") + item.id}
                         type="date" disabled={Boolean(na[item.id]) || pending}
@@ -453,14 +453,14 @@ export function AvailabilityForm({
                     </label>
                     {rows.length > 1 && (
                       <button type="button" disabled={pending || Boolean(na[item.id])}
-                        aria-label={"Remove date " + (index + 1) + " for " + item.product.name}
+                        aria-label={"Remove delivery date " + (index + 1) + " for " + item.product.name}
                         className="min-h-11 w-fit text-sm underline sm:col-span-2"
                         onClick={() => {
                           setSplits((current) => ({ ...current, [item.id]: rows.filter((entry) => entry.key !== row.key) }));
                           queueDraft(item.id);
                           requestAnimationFrame(() => document.getElementById("add-availability-" + item.id)?.focus());
                         }}>
-                        Remove date {index + 1}
+                        Remove delivery date {index + 1}
                       </button>
                     )}
                   </div>
@@ -475,7 +475,7 @@ export function AvailabilityForm({
                         setSplits((current) => ({ ...current, [item.id]: [...current[item.id], { key, quantity: "", date: "" }] }));
                         requestAnimationFrame(() => document.getElementById("availability-quantity-" + item.id + "-" + key)?.focus());
                       }}>
-                      Add another date
+                      Add another delivery date
                     </button>
                     <p className="text-sm" aria-live="polite">Total available: {total}</p>
                   </div>

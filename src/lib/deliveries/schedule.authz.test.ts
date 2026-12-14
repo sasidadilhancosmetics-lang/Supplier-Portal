@@ -133,6 +133,7 @@ describe("scheduleDeliveryForUser authz", () => {
               quantityCancelled: new Prisma.Decimal(0),
               quantityVerifiedReceived: new Prisma.Decimal(0),
               status: "ACTIVE",
+              originalExpectedDeliveryAt: new Date(Date.UTC(2099, 0, 15)),
             },
           ],
         });
@@ -146,7 +147,6 @@ describe("scheduleDeliveryForUser authz", () => {
       scheduleDeliveryForUser(user, {
         idempotencyKey: "11111111-1111-4111-8111-111111111111",
         purchaseOrderId: "po_1",
-        plannedDeliveryAt: "2099-01-15",
         confirmed: true,
         lines: [{ orderItemId: "oi_1", quantity: "3" }],
       }),

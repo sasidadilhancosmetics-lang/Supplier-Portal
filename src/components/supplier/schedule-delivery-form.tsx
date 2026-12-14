@@ -8,7 +8,6 @@ import {
   type ScheduleDeliveryActionResult,
 } from "@/app/supplier/orders/delivery-actions";
 import { buttonVariants } from "@/components/ui/button";
-import { todayCalendarDateInPortalTz } from "@/lib/dates";
 import {
   createDeliveryIdempotencyKey,
   emptyDeliverNowQuantities,
@@ -107,12 +106,21 @@ export function ScheduleDeliveryForm({
     () => lines.some((l) => Number(qtys[l.orderItemId] || 0) > 0),
     [lines, qtys],
   );
-  const minDeliveryDate = todayCalendarDateInPortalTz();
   const totalRemaining = useMemo(
     () =>
       lines.reduce((acc, l) => acc + Number(l.remainingDeliverable || 0), 0),
     [lines],
   );
+  const expectedDates = useMemo(() => {
+    const unique = [
+      ...new Set(
+        lines
+          .map((line) => line.expectedDeliveryLabel.trim())
+          .filter((label) => label.length > 0 && label !== "—"),
+      ),
+    ];
+    return unique;
+  }, [lines]);
 
   return (
     <form key={formEpoch} action={action} className="flex flex-col gap-6">
@@ -149,25 +157,23 @@ export function ScheduleDeliveryForm({
         </div>
       ) : null}
 
-      <label className="flex flex-col gap-1.5 text-sm">
-        <span className="font-medium">Planned delivery date</span>
-        <input
-          type="date"
-          name="plannedDeliveryAt"
-          required
-          min={minDeliveryDate}
-          disabled={pending}
-          className="min-h-11 w-full max-w-xs rounded-lg border border-border bg-background px-3 text-sm"
-        />
+      <div className="flex flex-col gap-1.5 text-sm">
+        <span className="font-medium">Delivery date</span>
+        <p className="min-h-11 rounded-lg border border-border bg-muted/40 px-3 py-3 text-sm">
+          {expectedDates.length
+            ? expectedDates.join(" · ")
+            : "No delivery date on this order yet (from your availability reply)."}
+        </p>
         <span className="text-xs text-muted-foreground">
-          Today or later (Asia/Colombo).
+          Taken from your availability reply. Use Reschedule later if the plan
+          date must change.
         </span>
         {state && !state.ok && state.fieldErrors?.plannedDeliveryAt ? (
-          <span className="text-xs text-destructive">
+          <span role="alert" className="text-xs text-destructive">
             {state.fieldErrors.plannedDeliveryAt}
           </span>
         ) : null}
-      </label>
+      </div>
 
       <ul className="flex flex-col gap-3">
         {lines.map((line) => (
