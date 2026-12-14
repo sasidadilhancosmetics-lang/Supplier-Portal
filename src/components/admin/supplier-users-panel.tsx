@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 
 import {
@@ -66,20 +67,30 @@ export function SupplierUsersPanel({
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h2 className="text-lg font-medium">Users</h2>
+        <h2 className="text-lg font-medium">Supplier users</h2>
         <p className="text-sm text-muted-foreground">
-          Invite people to this supplier company. Email is only the invitation
-          destination — Auth0 identity is linked on accept.
+          Invite people to this supplier company using the same Auth0 accept
+          flow as company staff: email is the invitation destination only;
+          identity links on accept with a verified matching address. Supplier
+          role and isolation stay unchanged.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Company staff invites live under{" "}
+          <Link href="/admin/staff" className="underline">
+            Administration → Users
+          </Link>
+          .
         </p>
       </div>
 
       <form
         action={inviteAction}
-        className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-end"
+        className="space-y-3 rounded-xl border bg-card p-4"
       >
+        <h3 className="text-base font-semibold">Invite supplier user</h3>
         <input type="hidden" name="supplierId" value={supplierId} />
-        <label className="flex flex-1 flex-col gap-1.5">
-          <span className="text-sm font-medium">Invite email</span>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium">Email</span>
           <input
             className={fieldClass}
             type="email"
@@ -87,6 +98,7 @@ export function SupplierUsersPanel({
             required
             placeholder="user@example.com"
             autoComplete="email"
+            disabled={invitePending}
           />
         </label>
         <button
@@ -105,15 +117,19 @@ export function SupplierUsersPanel({
       ) : null}
 
       {inviteState?.ok && inviteState.acceptUrl ? (
-        <div className="rounded-lg border bg-muted px-4 py-3 text-sm leading-6">
-          <p className="font-medium">Development invitation link</p>
-          <p className="mt-1 text-muted-foreground">
-            No email provider is configured. Copy this link now — it is shown
-            once and is not stored in plaintext.
+        <div
+          className="space-y-2 rounded-xl border bg-muted/40 px-4 py-3 text-sm leading-6"
+          role="status"
+        >
+          <p className="font-medium text-foreground">Invitation created</p>
+          <p className="text-muted-foreground">
+            Copy the accept link once — it is not stored in plaintext.
           </p>
-          <p className="mt-2 break-all font-mono text-xs">{inviteState.acceptUrl}</p>
+          <p className="break-all rounded-md border bg-background px-3 py-2 font-mono text-xs text-foreground">
+            {inviteState.acceptUrl}
+          </p>
           {inviteState.expiresAt ? (
-            <p className="mt-2 text-muted-foreground">
+            <p className="text-muted-foreground">
               Expires {formatWhen(inviteState.expiresAt)}
             </p>
           ) : null}

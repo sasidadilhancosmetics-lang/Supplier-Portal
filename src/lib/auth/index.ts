@@ -31,6 +31,12 @@ export {
 } from "./guards";
 export { authorizationErrorResponse } from "./http";
 export { loadStaffPermissionCodes } from "./permissions";
+export {
+  SYSTEM_STAFF_PERMISSIONS,
+  SYSTEM_STAFF_PERMISSION_CODES,
+  isSystemStaffPermissionCode,
+} from "./staff-permission-codes";
+export type { StaffPermissionCode } from "./staff-permission-codes";
 export { getAuthState } from "./session";
 export { loadSupplierAccount } from "./supplier-account";
 export type { SupplierAccountRow } from "./supplier-account";

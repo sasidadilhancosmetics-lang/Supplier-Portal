@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { StaffPermissionCode } from "@/generated/prisma/client";
+import type { StaffPermissionCode } from "@/lib/auth/staff-permission-codes";
 import {
   activeCompanyDestination,
   groupCompanySidebar,
@@ -45,6 +45,9 @@ describe("navItemsForAuth", () => {
     expect(items.map((i) => i.href)).toEqual([
       "/admin",
       "/admin/suppliers",
+      "/admin/staff",
+      "/admin/staff/roles",
+      "/admin/staff/permissions",
       "/admin/settings/integrations",
       "/staff/osf",
       "/staff/osf-imports",

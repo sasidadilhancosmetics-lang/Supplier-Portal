@@ -90,9 +90,19 @@ async function notifyCompanyOfSubmittedOffer(
         { role: "ADMIN" },
         {
           role: "STAFF",
-          staffPermissions: {
+          staffRoles: {
             some: {
-              code: { in: ["SEND_SUPPLIER_REQUEST", "ALLOCATE_ORDER"] },
+              role: {
+                permissions: {
+                  some: {
+                    permission: {
+                      code: {
+                        in: ["SEND_SUPPLIER_REQUEST", "ALLOCATE_ORDER"],
+                      },
+                    },
+                  },
+                },
+              },
             },
           },
         },

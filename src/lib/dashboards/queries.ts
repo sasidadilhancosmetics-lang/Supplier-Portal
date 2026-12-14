@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { StaffPermissionCode } from "@/generated/prisma/client";
+import type { StaffPermissionCode } from "@/lib/auth/staff-permission-codes";
 
 import { requireAdmin, requireStaffAreaPage, requireSupplier } from "@/lib/auth/guards";
 import { loadStaffPermissionCodes } from "@/lib/auth/permissions";

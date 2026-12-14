@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { StaffPermissionCode } from "@/generated/prisma/client";
+import type { StaffPermissionCode } from "@/lib/auth/staff-permission-codes";
 
 import {
   assertAdmin,

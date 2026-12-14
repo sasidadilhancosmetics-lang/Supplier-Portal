@@ -9,11 +9,16 @@ import {
 } from "@/lib/invitations/errors";
 import { buildInviteLoginHref } from "@/lib/invitations/redirects";
 import { acceptSupplierInvitation } from "@/lib/invitations/service";
+import { acceptStaffInvitation } from "@/lib/staff-access/invitations";
 
 export async function acceptInviteAction(formData: FormData) {
   const token = String(formData.get("token") ?? "");
 
   try {
+    const staff = await acceptStaffInvitation(token);
+    if (staff) {
+      redirect("/staff");
+    }
     await acceptSupplierInvitation(token);
     redirect("/supplier/profile");
   } catch (error) {

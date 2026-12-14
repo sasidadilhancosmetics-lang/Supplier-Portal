@@ -42,22 +42,6 @@ enum SupplierRegistrationSource {
   SELF
 }
 
-/// Provisional staff permission catalog. Finalize before enforcing in APIs.
-enum StaffPermissionCode {
-  MANAGE_SUPPLIERS
-  MANAGE_BRANDS
-  MANAGE_PRODUCTS
-  /// Create/edit draft requirements (Stage 5B split from confirm).
-  MANAGE_REQUIREMENTS
-  CONFIRM_REQUIREMENT
-  SEND_SUPPLIER_REQUEST
-  ALLOCATE_ORDER
-  VERIFY_DELIVERY
-  ISSUE_GRN
-  REVIEW_PRODUCT_OFFER
-  APPROVE_PERFORMANCE_EXCEPTION
-  VIEW_REPORTS
-}
 
 enum PriceNegotiationChannel {
   PORTAL
@@ -274,6 +258,9 @@ model Company {
   productOffers      ProductOffer[]
   performanceExceptions PerformanceException[]
   supplierInvitations SupplierInvitation[]
+  staffInvitations       StaffInvitation[]
+  staffPermissions       StaffAccessPermission[]
+  staffRoles             StaffRole[]
   osfImportLines         OsfImportLine[]
   osfImportDistributions OsfImportDistribution[]
   integrationCredentials IntegrationCredential[]
@@ -305,13 +292,16 @@ model User {
   /// Auth0 (and future IdP) subjects mapped to this internal user. Never use Auth0 sub as User.id.
   externalIdentities ExternalIdentity[]
 
-  staffPermissions StaffPermission[]
+  staffRoles       UserStaffRole[]
   notifications    Notification[]
   auditLogs        AuditLog[]
 
   invitationsSent     SupplierInvitation[] @relation("InvitationInvitedBy")
   invitationsAccepted SupplierInvitation[] @relation("InvitationAcceptedBy")
   invitationsRevoked  SupplierInvitation[] @relation("InvitationRevokedBy")
+  staffInvitationsSent     StaffInvitation[] @relation("StaffInvitationInvitedBy")
+  staffInvitationsAccepted StaffInvitation[] @relation("StaffInvitationAcceptedBy")
+  staffInvitationsRevoked  StaffInvitation[] @relation("StaffInvitationRevokedBy")
   suppliersReviewed   Supplier[]            @relation("SupplierReviewedBy")
 
   availabilityChanges       AvailabilityChange[]     @relation("AvailabilityChangeActor")
@@ -357,17 +347,104 @@ model ExternalIdentity {
   @@index([userId])
 }
 
-model StaffPermission {
-  id        String              @id @default(cuid())
+/// Company-scoped permission catalog (seeded from legacy codes; Admin can add more).
+model StaffAccessPermission {
+  id          String   @id @default(cuid())
+  companyId   String
+  /// Stable key used by requireStaffPermission (e.g. ALLOCATE_ORDER).
+  code        String
+  label       String
+  description String?
+  /// Seeded system codes cannot be deleted while referenced by guards.
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  roles   StaffRolePermission[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+}
+
+model StaffRole {
+  id          String   @id @default(cuid())
+  companyId   String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  permissions StaffRolePermission[]
+  users       UserStaffRole[]
+  invitations StaffInvitationRole[]
+
+  @@unique([companyId, name])
+  @@index([companyId])
+}
+
+model StaffRolePermission {
+  id           String @id @default(cuid())
+  roleId       String
+  permissionId String
+
+  role       StaffRole             @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission StaffAccessPermission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model UserStaffRole {
+  id        String   @id @default(cuid())
   userId    String
-  code      StaffPermissionCode
-  createdAt DateTime            @default(now())
+  roleId    String
+  createdAt DateTime @default(now())
 
-  /// Safe: permission grants only; not business history.
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role StaffRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, code])
-  @@index([code])
+  @@unique([userId, roleId])
+  @@index([roleId])
+}
+
+/// Admin-issued invite for a company STAFF user. Email is destination only.
+model StaffInvitation {
+  id              String           @id @default(cuid())
+  companyId       String
+  invitedEmail    String
+  tokenHash       String           @unique
+  status          InvitationStatus @default(PENDING)
+  expiresAt       DateTime
+  invitedByUserId String
+  acceptedAt      DateTime?
+  acceptedUserId  String?
+  revokedAt       DateTime?
+  revokedByUserId String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  company      Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  invitedBy    User                  @relation("StaffInvitationInvitedBy", fields: [invitedByUserId], references: [id], onDelete: Restrict)
+  acceptedUser User?                 @relation("StaffInvitationAcceptedBy", fields: [acceptedUserId], references: [id], onDelete: Restrict)
+  revokedBy    User?                 @relation("StaffInvitationRevokedBy", fields: [revokedByUserId], references: [id], onDelete: Restrict)
+  roles        StaffInvitationRole[]
+
+  @@index([companyId, invitedEmail, status])
+  @@index([expiresAt, status])
+}
+
+model StaffInvitationRole {
+  id           String @id @default(cuid())
+  invitationId String
+  roleId       String
+
+  invitation StaffInvitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  role       StaffRole       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([invitationId, roleId])
+  @@index([roleId])
 }
 
 model Supplier {

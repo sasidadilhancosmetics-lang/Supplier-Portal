@@ -95,13 +95,26 @@ describe.runIf(run)("delivery verification safety (Neon)", () => {
         },
       });
     }
-    await prisma.staffPermission.createMany({
-      data: [
-        { id: `${tag}_p1`, userId: ids.staffBoth, code: "VERIFY_DELIVERY" },
-        { id: `${tag}_p2`, userId: ids.staffBoth, code: "ISSUE_GRN" },
-        { id: `${tag}_p3`, userId: ids.staffVerifyOnly, code: "VERIFY_DELIVERY" },
-        { id: `${tag}_p4`, userId: ids.staffGrnOnly, code: "ISSUE_GRN" },
-      ],
+    const { grantTestStaffPermissionCodes } = await import(
+      "@/lib/staff-access/test-grants"
+    );
+    await grantTestStaffPermissionCodes(prisma, {
+      companyId: ids.company,
+      userId: ids.staffBoth,
+      codes: ["VERIFY_DELIVERY", "ISSUE_GRN"],
+      roleName: `test-role:${tag}:both`,
+    });
+    await grantTestStaffPermissionCodes(prisma, {
+      companyId: ids.company,
+      userId: ids.staffVerifyOnly,
+      codes: ["VERIFY_DELIVERY"],
+      roleName: `test-role:${tag}:verify`,
+    });
+    await grantTestStaffPermissionCodes(prisma, {
+      companyId: ids.company,
+      userId: ids.staffGrnOnly,
+      codes: ["ISSUE_GRN"],
+      roleName: `test-role:${tag}:grn`,
     });
     await prisma.purchaseOrder.create({
       data: {
@@ -141,12 +154,11 @@ describe.runIf(run)("delivery verification safety (Neon)", () => {
     await prisma.delivery.deleteMany({ where: { purchaseOrderId: ids.po } });
     await prisma.orderItem.deleteMany({ where: { purchaseOrderId: ids.po } });
     await prisma.purchaseOrder.deleteMany({ where: { id: ids.po } });
-    await prisma.staffPermission.deleteMany({
-      where: {
-        userId: {
-          in: [ids.staffBoth, ids.staffVerifyOnly, ids.staffGrnOnly],
-        },
-      },
+    const { revokeTestStaffGrants } = await import(
+      "@/lib/staff-access/test-grants"
+    );
+    await revokeTestStaffGrants(prisma, {
+      userIds: [ids.staffBoth, ids.staffVerifyOnly, ids.staffGrnOnly],
     });
     await prisma.notification.deleteMany({
       where: {

@@ -205,9 +205,17 @@ async function resolveCompanyPriceRecipients(
         { role: "ADMIN" },
         {
           role: "STAFF",
-          staffPermissions: {
+          staffRoles: {
             some: {
-              code: { in: ["ALLOCATE_ORDER", "SEND_SUPPLIER_REQUEST"] },
+              role: {
+                permissions: {
+                  some: {
+                    permission: {
+                      code: { in: ["ALLOCATE_ORDER", "SEND_SUPPLIER_REQUEST"] },
+                    },
+                  },
+                },
+              },
             },
           },
         },

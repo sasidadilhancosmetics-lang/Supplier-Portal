@@ -497,6 +497,26 @@ export async function getInvitationPreview(rawToken: string) {
     throw new InvitationError("VALIDATION", "Invitation token is missing.");
   }
   const tokenHash = hashInviteToken(rawToken);
+
+  const staffInvite = await prisma.staffInvitation.findUnique({
+    where: { tokenHash },
+    include: { company: { select: { name: true } } },
+  });
+  if (staffInvite) {
+    return {
+      kind: "staff" as const,
+      invitedEmail: staffInvite.invitedEmail,
+      orgName: staffInvite.company.name,
+      supplierName: staffInvite.company.name,
+      supplierStatus: null as string | null,
+      status: invitationEffectiveStatus({
+        status: staffInvite.status,
+        expiresAt: staffInvite.expiresAt,
+      }),
+      expiresAt: staffInvite.expiresAt,
+    };
+  }
+
   const invitation = await prisma.supplierInvitation.findUnique({
     where: { tokenHash },
     include: {
@@ -513,7 +533,9 @@ export async function getInvitationPreview(rawToken: string) {
   });
 
   return {
+    kind: "supplier" as const,
     invitedEmail: invitation.invitedEmail,
+    orgName: invitation.supplier.name,
     supplierName: invitation.supplier.name,
     supplierStatus: invitation.supplier.status,
     status,

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import type { StaffPermissionCode } from "@/generated/prisma/client";
+import type { StaffPermissionCode } from "@/lib/auth/staff-permission-codes";
 
 import { SiteHeader } from "@/components/site-header";
 import {

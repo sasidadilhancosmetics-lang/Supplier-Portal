@@ -2,24 +2,37 @@ import "server-only";
 
 import { cache } from "react";
 
-import type { StaffPermissionCode } from "@/generated/prisma/client";
-
 import { prisma } from "@/lib/db";
 
+import type { StaffPermissionCode } from "./staff-permission-codes";
+
 /**
- * Load StaffPermission codes for a user from Postgres.
- * Empty set means deny-by-default for staff permission checks.
- * Memoized per request so header nav and page guards share one query.
+ * Load effective staff permission codes from assigned roles.
+ * Empty set means deny-by-default. Memoized per request.
  */
 async function loadStaffPermissionCodesUncached(
   userId: string,
 ): Promise<Set<StaffPermissionCode>> {
-  const rows = await prisma.staffPermission.findMany({
+  const rows = await prisma.userStaffRole.findMany({
     where: { userId },
-    select: { code: true },
+    select: {
+      role: {
+        select: {
+          permissions: {
+            select: { permission: { select: { code: true } } },
+          },
+        },
+      },
+    },
   });
 
-  return new Set(rows.map((row) => row.code));
+  const codes = new Set<StaffPermissionCode>();
+  for (const row of rows) {
+    for (const link of row.role.permissions) {
+      codes.add(link.permission.code as StaffPermissionCode);
+    }
+  }
+  return codes;
 }
 
 export const loadStaffPermissionCodes: (
