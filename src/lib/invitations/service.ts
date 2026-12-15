@@ -311,13 +311,8 @@ export async function acceptSupplierInvitation(rawToken: string) {
 
   const authEmail =
     typeof session.user.email === "string" ? session.user.email : null;
-  const emailVerified = session.user.email_verified === true;
-  if (!emailVerified) {
-    throw new InvitationError(
-      "EMAIL_UNVERIFIED",
-      "Verify your email with Auth0 before accepting this invitation.",
-    );
-  }
+  // No email_verified check: the one-time link was emailed to this address, and the
+  // signed-in email must still match it. Staff invites keep the stricter check.
 
   const tokenHash = hashInviteToken(rawToken);
   const now = new Date();

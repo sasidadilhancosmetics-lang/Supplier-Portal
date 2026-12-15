@@ -85,6 +85,14 @@ export default async function AcceptInvitePage({ searchParams }: PageProps) {
     redirect(buildInviteLoginHref(token));
   }
 
+  // Signed in with the emailed link: link the account and go straight to the portal.
+  // A failure comes back here with ?error=, which shows the message instead of retrying.
+  if (!errorMessage) {
+    const formData = new FormData();
+    formData.set("token", token);
+    await acceptInviteAction(formData);
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-6">
       <div className="flex flex-col gap-3">
@@ -95,8 +103,7 @@ export default async function AcceptInvitePage({ searchParams }: PageProps) {
           Join <span className="font-medium text-foreground">{preview.orgName}</span>{" "}
           as {preview.kind === "staff" ? "company staff" : "a supplier user"}.
           You must be signed in with{" "}
-          <span className="font-medium text-foreground">{preview.invitedEmail}</span>{" "}
-          and a verified Auth0 email.
+          <span className="font-medium text-foreground">{preview.invitedEmail}</span>.
         </p>
       </div>
 

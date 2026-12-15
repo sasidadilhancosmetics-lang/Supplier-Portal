@@ -143,7 +143,7 @@ describe("invitation acceptance security", () => {
     );
   });
 
-  it("rejects unverified Auth0 email", async () => {
+  it("does not require a verified Auth0 email for supplier invitations", async () => {
     getSessionMock.mockResolvedValueOnce({
       user: {
         sub: "auth0|1",
@@ -152,8 +152,11 @@ describe("invitation acceptance security", () => {
       },
     } as never);
 
+    vi.mocked(prisma.supplierInvitation.findUnique).mockResolvedValue(null);
+
+    // Gets past the session checks and fails only because the token is unknown.
     await expect(acceptSupplierInvitation("a".repeat(32))).rejects.toMatchObject({
-      code: "EMAIL_UNVERIFIED",
+      code: "NOT_FOUND",
     });
   });
 

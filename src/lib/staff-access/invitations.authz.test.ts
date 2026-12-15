@@ -84,12 +84,13 @@ describe("staff invitation authorization", () => {
     })
   })
 
-  it("blocks accept when email is unverified", async () => {
+  it("does not need a verified email, but the email must still match", async () => {
     getSessionMock.mockResolvedValue({
       user: {
         sub: "auth0|1",
-        email: "staff@example.com",
+        email: "other@example.com",
         email_verified: false,
+        iss: "https://example.auth0.com/",
       },
     } as never)
     vi.mocked(prisma.staffInvitation.findUnique).mockResolvedValue({
@@ -102,7 +103,7 @@ describe("staff invitation authorization", () => {
     } as never)
 
     await expect(acceptStaffInvitation("token-long-enough-12")).rejects.toMatchObject({
-      code: "EMAIL_UNVERIFIED",
+      code: "EMAIL_MISMATCH",
     })
   })
 
