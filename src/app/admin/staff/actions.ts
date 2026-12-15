@@ -171,7 +171,9 @@ export async function inviteStaffAction(
     return {
       ok: true,
       acceptUrl: result.acceptUrl,
-      message: "Invitation created. Copy the accept link once.",
+      message: result.emailed
+        ? "Invitation emailed. The link is below if you also want to send it yourself."
+        : "Invitation created, but no email was sent. Copy the link and send it yourself.",
     }
   } catch (error) {
     return {

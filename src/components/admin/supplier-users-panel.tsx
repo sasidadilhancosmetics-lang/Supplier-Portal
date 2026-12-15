@@ -123,7 +123,9 @@ export function SupplierUsersPanel({
         >
           <p className="font-medium text-foreground">Invitation created</p>
           <p className="text-muted-foreground">
-            Copy the accept link once — it is not stored in plaintext.
+            {inviteState.emailed
+              ? "Invitation emailed. The link is below if you also want to send it yourself."
+              : "No email was sent. Copy the link and send it yourself; it is shown only once."}
           </p>
           <p className="break-all rounded-md border bg-background px-3 py-2 font-mono text-xs text-foreground">
             {inviteState.acceptUrl}

@@ -14,6 +14,7 @@ import {
   inviteExpiresAt,
   normalizeEmail,
 } from "./crypto";
+import { sendInviteEmail } from "./email";
 import { InvitationError } from "./errors";
 import { buildInviteAcceptPath } from "./redirects";
 import { emailsMatchForInvite, invitationEffectiveStatus } from "./rules";
@@ -197,11 +198,13 @@ export async function createSupplierInvitation(args: {
   );
   const acceptPath = buildInviteAcceptPath(token);
 
+  const acceptUrl = `${appBase}${acceptPath}`;
   return {
     invitationId: invitation.id,
     expiresAt,
-    /** One-time plaintext URL for admin copy in no-email development mode. */
-    acceptUrl: `${appBase}${acceptPath}`,
+    /** One-time plaintext URL, shown so the admin can send it if email fails. */
+    acceptUrl,
+    emailed: await sendInviteEmail(email, acceptUrl),
   };
 }
 

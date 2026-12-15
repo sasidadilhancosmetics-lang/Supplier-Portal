@@ -35,7 +35,7 @@ type SupplierFormProps = {
   defaults?: Partial<SupplierFormValues>;
   supplierId?: string;
   submitLabel: string;
-  /** Edit page: brands are assigned in Brands & items, so only carry them through. */
+  /** Admin pages: brands are assigned in Brands & items, so only carry existing ones through. */
   hideBrandList?: boolean;
 };
 

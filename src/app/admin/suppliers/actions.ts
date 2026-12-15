@@ -62,7 +62,7 @@ export async function createSupplierAction(
   try {
     const created = await createSupplier(profileFromForm(formData));
     revalidatePath("/admin/suppliers");
-    redirect(`/admin/suppliers/${created.id}`);
+    redirect(`/admin/suppliers/${created.id}#items`);
   } catch (error) {
     if (
       error &&

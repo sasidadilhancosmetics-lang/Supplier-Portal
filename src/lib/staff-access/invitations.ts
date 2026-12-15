@@ -14,6 +14,7 @@ import {
 } from "@/lib/invitations/crypto"
 import { InvitationError } from "@/lib/invitations/errors"
 import { buildInviteAcceptPath } from "@/lib/invitations/redirects"
+import { sendInviteEmail } from "@/lib/invitations/email"
 import { emailsMatchForInvite, invitationEffectiveStatus } from "@/lib/invitations/rules"
 
 import { StaffAccessError } from "./errors"
@@ -105,11 +106,8 @@ export async function createStaffInvitation(args: {
   )
   const acceptPath = buildInviteAcceptPath(token)
 
-  return {
-    invitationId,
-    expiresAt,
-    acceptUrl: `${appBase}${acceptPath}`,
-  }
+  const acceptUrl = `${appBase}${acceptPath}`
+  return { invitationId, expiresAt, acceptUrl, emailed: await sendInviteEmail(email, acceptUrl) }
 }
 
 export async function revokeStaffInvitation(invitationId: string) {
