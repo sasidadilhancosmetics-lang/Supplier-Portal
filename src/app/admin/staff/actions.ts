@@ -134,9 +134,10 @@ export async function setStaffUserRolesAction(
     await setStaffUserRoles({
       userId: String(formData.get("userId") ?? ""),
       roleIds: formData.getAll("roleId").map(String),
+      isAdmin: formData.get("isAdmin") === "on",
     })
     revalidateStaffAccess()
-    return { ok: true, message: "Roles updated." }
+    return { ok: true, message: "Access updated." }
   } catch (error) {
     return { ok: false, error: staffAccessErrorMessage(error) }
   }
@@ -166,6 +167,7 @@ export async function inviteStaffAction(
     const result = await createStaffInvitation({
       email: String(formData.get("email") ?? ""),
       roleIds: formData.getAll("roleId").map(String),
+      asAdmin: formData.get("asAdmin") === "on",
     })
     revalidateStaffAccess()
     return {

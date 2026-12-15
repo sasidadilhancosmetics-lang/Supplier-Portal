@@ -17,6 +17,9 @@ import { buildInviteAcceptPath } from "@/lib/invitations/redirects"
 import { sendInviteEmail } from "@/lib/invitations/email"
 import { emailsMatchForInvite, invitationEffectiveStatus } from "@/lib/invitations/rules"
 
+import { writeAuditLog } from "@/lib/audit"
+
+import { ADMIN_ACCESS_ROLE_NAME, ensureAdminAccessRole } from "./admin-role"
 import { StaffAccessError } from "./errors"
 import { ensureCompanySystemPermissions } from "./seed"
 
@@ -33,6 +36,8 @@ function resolveIssuer(sessionUser: Record<string, unknown>): string {
 export async function createStaffInvitation(args: {
   email: string
   roleIds?: string[]
+  /** Full admin access (User.role ADMIN) once the invitation is accepted. */
+  asAdmin?: boolean
 }) {
   const admin = await requireCanManageStaffPermissions()
   await ensureCompanySystemPermissions(admin.companyId)
@@ -50,6 +55,7 @@ export async function createStaffInvitation(args: {
       throw new StaffAccessError("VALIDATION", "One or more roles are invalid.")
     }
   }
+  if (args.asAdmin) roleIds.push(await ensureAdminAccessRole(admin.companyId))
 
   const existingUser = await prisma.user.findFirst({
     where: { companyId: admin.companyId, email },
@@ -158,7 +164,7 @@ export async function acceptStaffInvitation(rawToken: string) {
   return prisma.$transaction(async (tx) => {
     const invitation = await tx.staffInvitation.findUnique({
       where: { tokenHash },
-      include: { roles: { select: { roleId: true } } },
+      include: { roles: { select: { roleId: true, role: { select: { name: true } } } } },
     })
     if (!invitation) {
       return null
@@ -176,6 +182,8 @@ export async function acceptStaffInvitation(rawToken: string) {
       throw new InvitationError("EXPIRED", "This invitation has expired.")
     }
 
+    const makesAdmin = invitation.roles.some((row) => row.role.name === ADMIN_ACCESS_ROLE_NAME)
+
     if (invitation.status === "ACCEPTED") {
       if (invitation.acceptedUserId) {
         const existingLink = await tx.externalIdentity.findFirst({
@@ -190,6 +198,7 @@ export async function acceptStaffInvitation(rawToken: string) {
             kind: "staff" as const,
             userId: invitation.acceptedUserId,
             alreadyAccepted: true,
+            admin: makesAdmin,
           }
         }
       }
@@ -265,7 +274,21 @@ export async function acceptStaffInvitation(rawToken: string) {
       })
     }
 
-    const roleIds = invitation.roles.map((row) => row.roleId)
+    if (makesAdmin) {
+      await tx.user.update({ where: { id: userId }, data: { role: "ADMIN" } })
+      await writeAuditLog({
+        tx,
+        actorUserId: userId,
+        entityType: "User",
+        entityId: userId,
+        action: "ADMIN_ACCESS_GRANTED",
+        afterJson: { userId, invitationId: invitation.id, role: "ADMIN" },
+      })
+    }
+
+    const roleIds = invitation.roles
+      .filter((row) => row.role.name !== ADMIN_ACCESS_ROLE_NAME)
+      .map((row) => row.roleId)
     if (roleIds.length) {
       await tx.userStaffRole.deleteMany({ where: { userId } })
       await tx.userStaffRole.createMany({
@@ -286,6 +309,6 @@ export async function acceptStaffInvitation(rawToken: string) {
       },
     })
 
-    return { kind: "staff" as const, userId, alreadyAccepted: false }
+    return { kind: "staff" as const, userId, alreadyAccepted: false, admin: makesAdmin }
   })
 }

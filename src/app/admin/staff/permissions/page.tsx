@@ -20,7 +20,7 @@ export const instant = false
 
 export default async function AdminStaffPermissionsPage() {
   await requireAdminPage()
-  const data = await listStaffAccessOverview()
+  const data = await listStaffAccessOverview({ permissions: true })
 
   return (
     <div className="flex flex-col gap-8">
