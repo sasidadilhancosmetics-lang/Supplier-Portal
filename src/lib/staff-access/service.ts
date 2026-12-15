@@ -6,7 +6,9 @@ import { prisma } from "@/lib/db"
 import { createId } from "@/lib/id"
 
 import { StaffAccessError } from "./errors"
+import { ADMIN_ACCESS_ROLE_NAME, isAdminAccessRoleName } from "./admin-role"
 import { ensureCompanySystemPermissions } from "./seed"
+import { writeAuditLog } from "@/lib/audit"
 
 function normalizeCode(raw: string) {
   return raw
@@ -17,18 +19,22 @@ function normalizeCode(raw: string) {
     .replace(/^_|_$/g, "")
 }
 
-export async function listStaffAccessOverview() {
+/** Pages ask only for the parts they show; roles are always included. */
+export async function listStaffAccessOverview(
+  parts: { users?: boolean; invitations?: boolean; permissions?: boolean } = {},
+) {
   const admin = await requireCanManageStaffPermissions()
-  await ensureCompanySystemPermissions(admin.companyId)
+  if (parts.permissions) await ensureCompanySystemPermissions(admin.companyId)
 
   const [users, roles, permissions, invitations] = await Promise.all([
-    prisma.user.findMany({
-      where: { companyId: admin.companyId, role: "STAFF" },
+    !parts.users ? [] : prisma.user.findMany({
+      where: { companyId: admin.companyId, role: { in: ["STAFF", "ADMIN"] } },
       orderBy: [{ email: "asc" }],
       select: {
         id: true,
         email: true,
         name: true,
+        role: true,
         isActive: true,
         lastLoginAt: true,
         createdAt: true,
@@ -39,7 +45,7 @@ export async function listStaffAccessOverview() {
       },
     }),
     prisma.staffRole.findMany({
-      where: { companyId: admin.companyId },
+      where: { companyId: admin.companyId, NOT: { name: ADMIN_ACCESS_ROLE_NAME } },
       orderBy: [{ name: "asc" }],
       select: {
         id: true,
@@ -51,7 +57,7 @@ export async function listStaffAccessOverview() {
         _count: { select: { users: true } },
       },
     }),
-    prisma.staffAccessPermission.findMany({
+    !parts.permissions ? [] : prisma.staffAccessPermission.findMany({
       where: { companyId: admin.companyId },
       orderBy: [{ isSystem: "desc" }, { code: "asc" }],
       select: {
@@ -63,7 +69,7 @@ export async function listStaffAccessOverview() {
         _count: { select: { roles: true } },
       },
     }),
-    prisma.staffInvitation.findMany({
+    !parts.invitations ? [] : prisma.staffInvitation.findMany({
       where: { companyId: admin.companyId },
       orderBy: [{ createdAt: "desc" }],
       take: 50,
@@ -86,10 +92,11 @@ export async function listStaffAccessOverview() {
       email: user.email,
       name: user.name,
       isActive: user.isActive,
+      isAdmin: user.role === "ADMIN",
       lastLoginAt: user.lastLoginAt,
       createdAt: user.createdAt,
       linked: user.externalIdentities.length > 0,
-      roles: user.staffRoles.map((row) => row.role),
+      roles: user.staffRoles.map((row) => row.role).filter((role) => !isAdminAccessRoleName(role.name)),
     })),
     roles: roles.map((role) => ({
       id: role.id,
@@ -107,7 +114,8 @@ export async function listStaffAccessOverview() {
       createdAt: invite.createdAt,
       acceptedAt: invite.acceptedAt,
       revokedAt: invite.revokedAt,
-      roles: invite.roles.map((row) => row.role),
+      asAdmin: invite.roles.some((row) => isAdminAccessRoleName(row.role.name)),
+      roles: invite.roles.map((row) => row.role).filter((role) => !isAdminAccessRoleName(role.name)),
     })),
   }
 }
@@ -196,6 +204,9 @@ export async function createRole(args: {
   await ensureCompanySystemPermissions(admin.companyId)
   const name = args.name.trim()
   if (!name) throw new StaffAccessError("VALIDATION", "Enter a role name.")
+  if (isAdminAccessRoleName(name)) {
+    throw new StaffAccessError("VALIDATION", "That role name is reserved.")
+  }
 
   const permissionIds = [...new Set(args.permissionIds)]
   if (permissionIds.length) {
@@ -240,9 +251,15 @@ export async function updateRole(args: {
     where: { id: args.roleId, companyId: admin.companyId },
   })
   if (!role) throw new StaffAccessError("NOT_FOUND", "Role not found.")
+  if (isAdminAccessRoleName(role.name)) {
+    throw new StaffAccessError("VALIDATION", "This role is built in and cannot be edited.")
+  }
 
   const name = args.name.trim()
   if (!name) throw new StaffAccessError("VALIDATION", "Enter a role name.")
+  if (isAdminAccessRoleName(name)) {
+    throw new StaffAccessError("VALIDATION", "That role name is reserved.")
+  }
   const permissionIds = [...new Set(args.permissionIds)]
   if (permissionIds.length) {
     const count = await prisma.staffAccessPermission.count({
@@ -282,6 +299,9 @@ export async function deleteRole(roleId: string) {
     include: { _count: { select: { users: true, invitations: true } } },
   })
   if (!role) throw new StaffAccessError("NOT_FOUND", "Role not found.")
+  if (isAdminAccessRoleName(role.name)) {
+    throw new StaffAccessError("VALIDATION", "This role is built in and cannot be deleted.")
+  }
   if (role._count.users > 0 || role._count.invitations > 0) {
     throw new StaffAccessError(
       "VALIDATION",
@@ -292,15 +312,24 @@ export async function deleteRole(roleId: string) {
   return { id: role.id }
 }
 
+/** `isAdmin` omitted leaves the user's admin access as it is. */
 export async function setStaffUserRoles(args: {
   userId: string
   roleIds: string[]
+  isAdmin?: boolean
 }) {
   const admin = await requireCanManageStaffPermissions()
   const user = await prisma.user.findFirst({
-    where: { id: args.userId, companyId: admin.companyId, role: "STAFF" },
+    where: { id: args.userId, companyId: admin.companyId, role: { in: ["STAFF", "ADMIN"] } },
   })
   if (!user) throw new StaffAccessError("NOT_FOUND", "Staff user not found.")
+
+  const wasAdmin = user.role === "ADMIN"
+  const makeAdmin = args.isAdmin ?? wasAdmin
+  // Any other admin can still demote them, so only self-demotion can leave no admin.
+  if (wasAdmin && !makeAdmin && user.id === admin.id) {
+    throw new StaffAccessError("VALIDATION", "You cannot remove your own admin access.")
+  }
 
   const roleIds = [...new Set(args.roleIds)]
   if (roleIds.length) {
@@ -313,6 +342,20 @@ export async function setStaffUserRoles(args: {
   }
 
   await prisma.$transaction(async (tx) => {
+    if (makeAdmin !== wasAdmin) {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { role: makeAdmin ? "ADMIN" : "STAFF" },
+      })
+      await writeAuditLog({
+        tx,
+        actorUserId: admin.id,
+        entityType: "User",
+        entityId: user.id,
+        action: makeAdmin ? "ADMIN_ACCESS_GRANTED" : "ADMIN_ACCESS_REVOKED",
+        afterJson: { userId: user.id, role: makeAdmin ? "ADMIN" : "STAFF" },
+      })
+    }
     await tx.userStaffRole.deleteMany({ where: { userId: user.id } })
     if (roleIds.length) {
       await tx.userStaffRole.createMany({
@@ -333,9 +376,12 @@ export async function setStaffUserActive(args: {
 }) {
   const admin = await requireCanManageStaffPermissions()
   const user = await prisma.user.findFirst({
-    where: { id: args.userId, companyId: admin.companyId, role: "STAFF" },
+    where: { id: args.userId, companyId: admin.companyId, role: { in: ["STAFF", "ADMIN"] } },
   })
   if (!user) throw new StaffAccessError("NOT_FOUND", "Staff user not found.")
+  if (user.id === admin.id && !args.isActive) {
+    throw new StaffAccessError("VALIDATION", "You cannot disable your own account.")
+  }
 
   await prisma.user.update({
     where: { id: user.id },

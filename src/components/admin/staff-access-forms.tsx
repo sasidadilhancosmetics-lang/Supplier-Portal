@@ -61,14 +61,25 @@ export function InviteStaffForm({
           className="min-h-11 rounded-md border bg-background px-3"
         />
       </label>
+      <label className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
+        <input type="checkbox" name="asAdmin" disabled={pending} className="mt-1 size-4" />
+        <span>
+          <span className="font-medium">Administrator</span>
+          <span className="block text-muted-foreground">
+            Full admin access to everything, including users and roles. Staff roles below are not needed.
+          </span>
+        </span>
+      </label>
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Roles (optional)</legend>
-        {roles.map((role) => (
-          <label key={role.id} className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" name="roleId" value={role.id} disabled={pending} />
-            {role.name}
-          </label>
-        ))}
+        <legend className="text-sm font-medium">Staff roles (optional)</legend>
+        <div className="grid gap-x-4 sm:grid-cols-2">
+          {roles.map((role) => (
+            <label key={role.id} className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" name="roleId" value={role.id} disabled={pending} />
+              {role.name}
+            </label>
+          ))}
+        </div>
       </fieldset>
       <button
         type="submit"
@@ -86,10 +97,15 @@ export function AssignRolesForm({
   userId,
   roles,
   selectedRoleIds,
+  isAdmin,
+  isSelf,
 }: {
   userId: string
   roles: Array<{ id: string; name: string }>
   selectedRoleIds: string[]
+  isAdmin: boolean
+  /** You cannot remove your own admin access. */
+  isSelf: boolean
 }) {
   const selected = new Set(selectedRoleIds)
   const [state, action, pending] = useActionState(
@@ -99,24 +115,39 @@ export function AssignRolesForm({
   return (
     <form action={action} className="space-y-2">
       <input type="hidden" name="userId" value={userId} />
-      {roles.map((role) => (
-        <label key={role.id} className="flex min-h-11 items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            name="roleId"
-            value={role.id}
-            defaultChecked={selected.has(role.id)}
-            disabled={pending}
-          />
-          {role.name}
-        </label>
-      ))}
+      <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+        <input
+          type="checkbox"
+          name="isAdmin"
+          defaultChecked={isAdmin}
+          disabled={pending || (isAdmin && isSelf)}
+        />
+        Administrator (full admin access)
+        {isAdmin && isSelf ? (
+          <span className="font-normal text-muted-foreground">— your own access</span>
+        ) : null}
+      </label>
+      {isAdmin && isSelf ? <input type="hidden" name="isAdmin" value="on" /> : null}
+      <div className="grid gap-x-4 sm:grid-cols-2">
+        {roles.map((role) => (
+          <label key={role.id} className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="roleId"
+              value={role.id}
+              defaultChecked={selected.has(role.id)}
+              disabled={pending}
+            />
+            {role.name}
+          </label>
+        ))}
+      </div>
       <button
         type="submit"
         disabled={pending}
         className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
       >
-        Save roles
+        {pending ? "Saving…" : "Save access"}
       </button>
       <Result state={state} />
     </form>
@@ -126,9 +157,11 @@ export function AssignRolesForm({
 export function StaffActiveForm({
   userId,
   isActive,
+  isSelf,
 }: {
   userId: string
   isActive: boolean
+  isSelf: boolean
 }) {
   const [state, action, pending] = useActionState(
     setStaffUserActiveAction,
@@ -140,10 +173,11 @@ export function StaffActiveForm({
       <input type="hidden" name="isActive" value={isActive ? "false" : "true"} />
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || (isSelf && isActive)}
+        title={isSelf && isActive ? "You cannot disable your own account" : undefined}
         className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
       >
-        {isActive ? "Disable" : "Enable"}
+        {isActive ? "Disable user" : "Enable user"}
       </button>
       <Result state={state} />
     </form>

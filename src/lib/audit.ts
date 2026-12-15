@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 
 export type AuditEntityType =
   | "Supplier"
+  | "User"
   | "Product"
   | "Requirement"
   | "Brand"

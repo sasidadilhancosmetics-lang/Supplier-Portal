@@ -17,7 +17,7 @@ export async function acceptInviteAction(formData: FormData) {
   try {
     const staff = await acceptStaffInvitation(token);
     if (staff) {
-      redirect("/staff");
+      redirect(staff.admin ? "/admin" : "/staff");
     }
     await acceptSupplierInvitation(token);
     redirect("/supplier/profile");

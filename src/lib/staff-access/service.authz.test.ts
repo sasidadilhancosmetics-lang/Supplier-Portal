@@ -41,6 +41,7 @@ vi.mock("@/lib/db", () => ({
       findMany: vi.fn(),
       update: vi.fn(),
     },
+    auditLog: { create: vi.fn() },
     staffInvitation: {
       findMany: vi.fn(),
     },
@@ -59,8 +60,10 @@ import {
   createPermission,
   createRole,
   deletePermission,
+  setStaffUserActive,
   setStaffUserRoles,
 } from "./service"
+import { ADMIN_ACCESS_ROLE_NAME } from "./admin-role"
 
 const requireManageMock = vi.mocked(requireCanManageStaffPermissions)
 
@@ -135,5 +138,43 @@ describe("staff-access service authorization", () => {
     await expect(
       setStaffUserRoles({ userId: "usr_staff", roleIds: ["role_other"] }),
     ).rejects.toMatchObject({ code: "VALIDATION" })
+  })
+
+  it("makes a staff user an admin and audits it", async () => {
+    vi.mocked(prisma.user.findFirst).mockResolvedValue({ id: "usr_staff", role: "STAFF" } as never)
+    await setStaffUserRoles({ userId: "usr_staff", roleIds: [], isAdmin: true })
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: "usr_staff" },
+      data: { role: "ADMIN" },
+    })
+    expect(prisma.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ action: "ADMIN_ACCESS_GRANTED", entityId: "usr_staff" }),
+      }),
+    )
+  })
+
+  it("leaves admin access alone when isAdmin is not given", async () => {
+    vi.mocked(prisma.user.findFirst).mockResolvedValue({ id: "usr_other", role: "ADMIN" } as never)
+    await setStaffUserRoles({ userId: "usr_other", roleIds: [] })
+    expect(prisma.user.update).not.toHaveBeenCalled()
+  })
+
+  it("stops an admin removing their own admin access or disabling themselves", async () => {
+    vi.mocked(prisma.user.findFirst).mockResolvedValue({ id: "usr_admin", role: "ADMIN" } as never)
+    await expect(
+      setStaffUserRoles({ userId: "usr_admin", roleIds: [], isAdmin: false }),
+    ).rejects.toMatchObject({ code: "VALIDATION" })
+    await expect(
+      setStaffUserActive({ userId: "usr_admin", isActive: false }),
+    ).rejects.toMatchObject({ code: "VALIDATION" })
+    expect(prisma.user.update).not.toHaveBeenCalled()
+  })
+
+  it("keeps the built-in admin role name for itself", async () => {
+    await expect(
+      createRole({ name: ADMIN_ACCESS_ROLE_NAME.toUpperCase(), permissionIds: [] }),
+    ).rejects.toMatchObject({ code: "VALIDATION" })
+    expect(prisma.staffRole.create).not.toHaveBeenCalled()
   })
 })
