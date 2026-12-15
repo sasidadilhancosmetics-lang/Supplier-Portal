@@ -2,18 +2,40 @@ import "server-only"
 
 import { requireStaffPermission } from "@/lib/auth/guards"
 import { prisma } from "@/lib/db"
+import { approvedProductPhoto } from "@/lib/supplier/catalogue-image"
 
 const MAX_ROWS = 300
 
-/** Latest supplier-entered catalogue price per supplier + product, for company staff/admin. */
-export async function listSupplierCataloguePrices(args: { supplierId?: string; q?: string }) {
+/** Suppliers that have entered prices, with how many items and when they last updated. */
+export async function listSuppliersWithPrices() {
+  const user = await requireStaffPermission("SEND_SUPPLIER_REQUEST")
+  const rows = await prisma.$queryRaw<
+    { supplierId: string; name: string; items: number; updatedAt: Date }[]
+  >`
+    SELECT r."supplierId", s.name, count(DISTINCT r."productId")::int AS items, max(r."createdAt") AS "updatedAt"
+    FROM "SupplierCataloguePriceRevision" r
+    JOIN "Supplier" s ON s.id = r."supplierId" AND s."companyId" = r."companyId"
+    WHERE r."companyId" = ${user.companyId}
+    GROUP BY r."supplierId", s.name
+    ORDER BY lower(s.name)`
+  return rows
+}
+
+/** Latest supplier-entered price per item for ONE supplier, with photo. */
+export async function listSupplierPriceItems(args: { supplierId: string; q?: string }) {
   const user = await requireStaffPermission("SEND_SUPPLIER_REQUEST")
   const q = args.q?.trim()
+
+  const supplier = await prisma.supplier.findFirst({
+    where: { id: args.supplierId, companyId: user.companyId },
+    select: { id: true, name: true },
+  })
+  if (!supplier) return null
 
   const rows = await prisma.supplierCataloguePriceRevision.findMany({
     where: {
       companyId: user.companyId,
-      ...(args.supplierId ? { supplierId: args.supplierId } : {}),
+      supplierId: supplier.id,
       ...(q
         ? {
             product: {
@@ -25,28 +47,45 @@ export async function listSupplierCataloguePrices(args: { supplierId?: string; q
           }
         : {}),
     },
-    // Newest revision first within each supplier+product, then keep only that one.
-    orderBy: [{ supplierId: "asc" }, { productId: "asc" }, { revision: "desc" }],
-    distinct: ["supplierId", "productId"],
+    // Newest revision first within each product, then keep only that one.
+    orderBy: [{ productId: "asc" }, { revision: "desc" }],
+    distinct: ["productId"],
     take: MAX_ROWS,
     select: {
       id: true,
-      revision: true,
       unitPrice: true,
       currencyCode: true,
       unitOfMeasure: true,
       moq: true,
       createdAt: true,
-      supplier: { select: { id: true, name: true } },
-      product: { select: { id: true, name: true, sku: true } },
+      product: {
+        select: {
+          id: true,
+          name: true,
+          sku: true,
+          brand: { select: { name: true } },
+          catalogueMedia: { select: { imageUrl: true, status: true, mappedSku: true } },
+        },
+      },
     },
   })
 
-  const suppliers = await prisma.supplier.findMany({
-    where: { companyId: user.companyId },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true },
-  })
-
-  return { rows, suppliers, truncated: rows.length === MAX_ROWS }
+  return {
+    supplier,
+    truncated: rows.length === MAX_ROWS,
+    items: rows
+      .map(({ product, ...row }) => ({
+        ...row,
+        unitPrice: row.unitPrice.toString(),
+        moq: row.moq?.toString() ?? null,
+        product: {
+          id: product.id,
+          name: product.name,
+          sku: product.sku,
+          brand: product.brand.name,
+          photo: approvedProductPhoto(product.sku, product.catalogueMedia),
+        },
+      }))
+      .sort((a, b) => a.product.name.localeCompare(b.product.name)),
+  }
 }
