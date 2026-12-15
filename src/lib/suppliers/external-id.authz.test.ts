@@ -4,6 +4,7 @@ vi.mock("server-only", () => ({}));
 
 vi.mock("@/lib/auth/guards", () => ({
   requireAdmin: vi.fn(),
+  requireStaffPermission: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -25,12 +26,12 @@ vi.mock("@/lib/osf-imports/suggestion-remap", () => ({
 }));
 
 import { AuthorizationError } from "@/lib/auth/errors";
-import { requireAdmin } from "@/lib/auth/guards";
+import { requireStaffPermission } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 
 import { updateSupplierExternalId } from "./mutations";
 
-const requireAdminMock = vi.mocked(requireAdmin);
+const requireAdminMock = vi.mocked(requireStaffPermission);
 const prismaMock = prisma as unknown as {
   supplier: {
     findFirst: ReturnType<typeof vi.fn>;
@@ -49,7 +50,7 @@ describe("updateSupplierExternalId authz / domain", () => {
     } as never);
   });
 
-  it("rejects non-admin via requireAdmin", async () => {
+  it("rejects staff without LINK_COSMO_SUPPLIERS", async () => {
     requireAdminMock.mockRejectedValue(new AuthorizationError("FORBIDDEN"));
     await expect(
       updateSupplierExternalId({
@@ -58,6 +59,7 @@ describe("updateSupplierExternalId authz / domain", () => {
         expectedExternalId: null,
       }),
     ).rejects.toBeInstanceOf(AuthorizationError);
+    expect(requireAdminMock).toHaveBeenCalledWith("LINK_COSMO_SUPPLIERS");
   });
 
   it("rejects cross-company supplier as NOT_FOUND", async () => {

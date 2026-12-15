@@ -3,7 +3,7 @@ import "server-only";
 import type { Prisma, SupplierStatus } from "@/generated/prisma/client";
 import { Prisma as PrismaNS } from "@/generated/prisma/client";
 
-import { requireAdmin } from "@/lib/auth/guards";
+import { requireAdmin, requireStaffPermission } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { remapOsfRequestSuggestionsForCosmoIds } from "@/lib/osf-imports/suggestion-remap";
 
@@ -450,12 +450,12 @@ function normalizeExternalIdCompare(
 }
 
 /**
- * Set or clear Cosmo OS Supplier.id on a Portal supplier (ADMIN only).
+ * Set or clear Cosmo OS Supplier.id on a Portal supplier (Admin, or staff with LINK_COSMO_SUPPLIERS).
  * Rematches OsfRequestSuggestion rows for affected Cosmo ids. Never creates
  * SupplierRequests or PurchaseOrders.
  */
 export async function updateSupplierExternalId(raw: unknown) {
-  const admin = await requireAdmin();
+  const admin = await requireStaffPermission("LINK_COSMO_SUPPLIERS");
   const parsed = updateSupplierExternalIdSchema.safeParse(raw);
   if (!parsed.success) {
     throw new SupplierDomainError(
@@ -603,7 +603,7 @@ export async function updateSupplierExternalId(raw: unknown) {
  * Portal supplier in the same company (ADMIN — same as supplier edit).
  */
 export async function mapUnresolvedCosmoSupplier(raw: unknown) {
-  const admin = await requireAdmin();
+  const admin = await requireStaffPermission("LINK_COSMO_SUPPLIERS");
   const parsed = mapUnresolvedCosmoSupplierSchema.safeParse(raw);
   if (!parsed.success) {
     throw new SupplierDomainError(
@@ -651,7 +651,7 @@ export async function mapUnresolvedCosmoSupplier(raw: unknown) {
  * Sets both `externalId` (Cosmo id) and `cosmoSupplierCode` so they are one person.
  */
 export async function linkPortalSupplierToCosmoDirectory(raw: unknown) {
-  const admin = await requireAdmin();
+  const admin = await requireStaffPermission("LINK_COSMO_SUPPLIERS");
   const parsed = linkPortalSupplierToCosmoDirectorySchema.safeParse(raw);
   if (!parsed.success) {
     throw new SupplierDomainError(

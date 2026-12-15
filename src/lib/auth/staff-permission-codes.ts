@@ -4,6 +4,7 @@
  */
 export const SYSTEM_STAFF_PERMISSIONS = [
   { code: "MANAGE_SUPPLIERS", label: "Manage suppliers" },
+  { code: "LINK_COSMO_SUPPLIERS", label: "Link Cosmo suppliers" },
   { code: "MANAGE_BRANDS", label: "Manage brands" },
   { code: "MANAGE_PRODUCTS", label: "Manage products" },
   { code: "MANAGE_REQUIREMENTS", label: "Manage requirements" },

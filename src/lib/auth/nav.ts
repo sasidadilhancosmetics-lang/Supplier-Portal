@@ -96,6 +96,9 @@ export function navItemsForAuth(
     if (staffPermissions.has("MANAGE_SUPPLIERS")) {
       items.push({ href: "/staff/suppliers", label: "Supplier brands" });
     }
+    if (staffPermissions.has("LINK_COSMO_SUPPLIERS")) {
+      items.push({ href: "/staff/cosmo-suppliers", label: "Link Cosmo suppliers" });
+    }
     items.push({ href: "/staff/notifications", label: "Notifications" });
 
     return items;
@@ -119,7 +122,7 @@ const companySidebarGroups = [
       ["/staff/deliveries"],
     ],
   },
-  { label: "Suppliers", routes: [["/admin/suppliers", "Supplier Management"], ["/staff/suppliers"]] },
+  { label: "Suppliers", routes: [["/admin/suppliers", "Supplier Management"], ["/staff/suppliers"], ["/staff/cosmo-suppliers"]] },
   { label: "Insights", routes: [] },
   {
     label: "Administration",

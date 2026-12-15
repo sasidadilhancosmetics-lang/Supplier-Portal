@@ -3,7 +3,7 @@ import "server-only";
 import type { SupplierStatus } from "@/generated/prisma/client";
 import { Prisma } from "@/generated/prisma/client";
 
-import { requireAdmin } from "@/lib/auth/guards";
+import { requireAdmin, requireStaffPermission } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 
 import { SUPPLIER_PAGE_SIZE } from "./constants";
@@ -148,7 +148,7 @@ export async function getSupplierForAdmin(supplierId: string) {
 
 /** Cosmo directory rows for Admin mapping dropdown (synced from Cosmo). */
 export async function listCosmoSupplierDirectoryForAdmin() {
-  const admin = await requireAdmin();
+  const admin = await requireStaffPermission("LINK_COSMO_SUPPLIERS");
   const [entries, sync] = await Promise.all([
     prisma.cosmoSupplierDirectoryEntry.findMany({
       where: { companyId: admin.companyId },
@@ -210,5 +210,15 @@ export async function listBrandsForAdminCompany() {
     where: { companyId: admin.companyId },
     orderBy: { name: "asc" },
     select: { id: true, name: true },
+  });
+}
+
+/** Suppliers with their Cosmo link state, for the staff linking page (Admin or LINK_COSMO_SUPPLIERS). */
+export async function listSuppliersForCosmoLinking() {
+  const user = await requireStaffPermission("LINK_COSMO_SUPPLIERS");
+  return prisma.supplier.findMany({
+    where: { companyId: user.companyId, status: "ACTIVE" },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, externalId: true, cosmoSupplierCode: true },
   });
 }
