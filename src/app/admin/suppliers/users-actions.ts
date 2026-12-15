@@ -14,7 +14,7 @@ import {
 } from "@/lib/invitations/service";
 
 export type InviteActionResult =
-  | { ok: true; acceptUrl?: string; expiresAt?: string }
+  | { ok: true; acceptUrl?: string; expiresAt?: string; emailed?: boolean }
   | { ok: false; error: string };
 
 export type UserActionResult = { ok: true } | { ok: false; error: string };
@@ -41,6 +41,7 @@ export async function inviteSupplierUserAction(
     return {
       ok: true,
       acceptUrl: created.acceptUrl,
+      emailed: created.emailed,
       expiresAt: created.expiresAt.toISOString(),
     };
   } catch (error) {
