@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const { db, auth, audit } = vi.hoisted(() => ({ db: { $transaction: vi.fn() }, auth: vi.fn(), audit: vi.fn() }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
-vi.mock("@/lib/auth/guards", () => ({ requireSupplier: auth }));
+vi.mock("@/lib/auth/guards", () => ({ requireAdmin: auth }));
 vi.mock("@/lib/audit", () => ({ writeAuditLog: audit }));
 vi.mock("@/lib/notifications", () => ({ createUserNotification: vi.fn() }));
 vi.mock("./audit", () => ({ writeSupplierAuditLog: audit }));
@@ -10,7 +10,7 @@ vi.mock("./audit", () => ({ writeSupplierAuditLog: audit }));
 import { Prisma } from "@/generated/prisma/client";
 import type { ProvisionedAppUser } from "@/lib/auth/types";
 import { distributeRequirementInTransaction } from "@/lib/requests/distribute-core";
-import { updateOwnSupplierProfile } from "./supplier-self";
+import { updateSupplierProfile } from "./mutations";
 
 const supplier = { id: "supplier", name: "Supplier", status: "ACTIVE", supportsAllBrands: false };
 const actor = { id: "staff", companyId: "company" } as ProvisionedAppUser;
@@ -34,7 +34,8 @@ function fixture() {
         return [{ id: supplier.id }];
       },
       supplier: {
-        findFirst: async () => ({ ...supplier, brands: memberships }),
+        // the admin update also looks up a duplicate name, which must find nothing
+        findFirst: async (args?: { where?: { name?: unknown } }) => args?.where?.name ? null : { ...supplier, brands: memberships },
         findMany: async () => [{ ...supplier, brands: memberships }],
         update: async () => supplier,
       },
@@ -72,13 +73,13 @@ function distribute() {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  auth.mockResolvedValue({ id: "user", companyId: "company", supplierId: supplier.id });
+  auth.mockResolvedValue({ id: "user", companyId: "company" });
 });
 
 it("rejects brand removal when concurrent request creation wins the lock", async () => {
   const { create, calls } = fixture();
   const [request, removal] = await Promise.allSettled([
-    distribute(), updateOwnSupplierProfile({ name: supplier.name, supportsAllBrands: false, brandIds: [] }),
+    distribute(), updateSupplierProfile({ supplierId: supplier.id, name: supplier.name, supportsAllBrands: false, brandIds: [] }),
   ]);
   expect(request.status).toBe("fulfilled");
   expect(removal).toMatchObject({ status: "rejected", reason: { code: "BRAND_LOCKED" } });
@@ -88,7 +89,7 @@ it("rejects brand removal when concurrent request creation wins the lock", async
 
 it("rechecks recipient eligibility when concurrent brand removal wins", async () => {
   const { create, calls } = fixture();
-  const removal = updateOwnSupplierProfile({ name: supplier.name, supportsAllBrands: false, brandIds: [] });
+  const removal = updateSupplierProfile({ supplierId: supplier.id, name: supplier.name, supportsAllBrands: false, brandIds: [] });
   await Promise.resolve();
   const [profile, request] = await Promise.allSettled([removal, distribute()]);
   expect(profile.status).toBe("fulfilled");

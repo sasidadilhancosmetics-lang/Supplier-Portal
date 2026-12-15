@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 vi.mock("@/lib/auth/guards", () => ({
-  requireSupplier: vi.fn(),
+  requireSupplierIdentity: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -22,20 +22,20 @@ vi.mock("@/lib/db", () => ({
 }));
 
 import { AuthorizationError } from "@/lib/auth/errors";
-import { requireSupplier } from "@/lib/auth/guards";
+import { requireSupplierIdentity } from "@/lib/auth/guards";
 import {
   getOwnSupplierProfile,
   updateOwnSupplierProfile,
 } from "./supplier-self";
 
-const requireSupplierMock = vi.mocked(requireSupplier);
+const requireSupplierMock = vi.mocked(requireSupplierIdentity);
 
 describe("supplier self-service authorization", () => {
   beforeEach(() => {
     requireSupplierMock.mockReset();
   });
 
-  it("denies profile read when requireSupplier fails (disabled/cross-role)", async () => {
+  it("denies profile read when the identity guard fails (disabled/cross-role)", async () => {
     requireSupplierMock.mockRejectedValueOnce(
       new AuthorizationError("FORBIDDEN"),
     );
@@ -44,7 +44,7 @@ describe("supplier self-service authorization", () => {
     );
   });
 
-  it("denies profile update when requireSupplier fails", async () => {
+  it("denies profile update when the identity guard fails", async () => {
     requireSupplierMock.mockRejectedValueOnce(
       new AuthorizationError("FORBIDDEN"),
     );
@@ -55,6 +55,47 @@ describe("supplier self-service authorization", () => {
         brandIds: [],
       }),
     ).rejects.toBeInstanceOf(AuthorizationError);
+  });
+
+  const owner = {
+    id: "usr_s",
+    companyId: "co_1",
+    role: "SUPPLIER" as const,
+    supplierId: "sup_owned",
+    email: "s@example.com",
+    name: "S",
+    isActive: true,
+  };
+  const row = { id: "sup_owned", name: "Acme", supportsAllBrands: false, brands: [{ brandId: "b_admin" }] };
+
+  it.each(["PENDING_REVIEW", "ACTIVE"])("lets a %s supplier save details but never change brands", async (status) => {
+    requireSupplierMock.mockResolvedValueOnce(owner);
+    const { prisma } = await import("@/lib/db");
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: "sup_owned" }]);
+    vi.mocked(prisma.supplier.findFirst).mockResolvedValue({ ...row, status } as never);
+    prisma.supplier.update = vi.fn();
+
+    await updateOwnSupplierProfile({ name: "Acme Ltd", supportsAllBrands: true, brandIds: ["b_other"] });
+
+    expect(prisma.supplier.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.not.objectContaining({ supportsAllBrands: expect.anything() }),
+      }),
+    );
+    expect(prisma.supplierBrand.deleteMany).not.toHaveBeenCalled();
+    expect(prisma.supplierBrand.createMany).not.toHaveBeenCalled();
+  });
+
+  it.each(["INACTIVE", "REJECTED"])("denies a %s supplier", async (status) => {
+    requireSupplierMock.mockResolvedValue(owner);
+    const { prisma } = await import("@/lib/db");
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: "sup_owned" }]);
+    vi.mocked(prisma.supplier.findFirst).mockResolvedValue({ ...row, status } as never);
+
+    await expect(getOwnSupplierProfile()).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      updateOwnSupplierProfile({ name: "Acme", supportsAllBrands: false, brandIds: [] }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("uses supplierId from authenticated user, not client input", async () => {

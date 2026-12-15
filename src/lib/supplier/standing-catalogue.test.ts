@@ -24,7 +24,7 @@ vi.mock("@/lib/suppliers/locking", () => ({ lockSuppliers }));
 vi.mock("@/lib/audit", () => ({ writeAuditLog: vi.fn() }));
 
 import { listSupplierCataloguePricesForAdmin } from "./company-catalogue";
-import { requestCatalogueBrand, reviewCatalogueBrand } from "./catalogue-brands";
+import { reviewCatalogueBrand } from "./catalogue-brands";
 
 const companyId = "company";
 const supplierId = "supplier";
@@ -89,15 +89,6 @@ describe("standing company catalogue", () => {
         }),
       }),
     }));
-  });
-
-  it("creates a pending request scoped to the signed-in supplier", async () => {
-    db.supplierCatalogueBrandAccess.createMany.mockResolvedValue({ count: 1 });
-    expect(await requestCatalogueBrand(brandId)).toBe(true);
-    expect(db.supplierCatalogueBrandAccess.createMany).toHaveBeenCalledWith({
-      data: [{ companyId, supplierId, brandId, status: "PENDING" }],
-      skipDuplicates: true,
-    });
   });
 
   it("requires Admin approval and scopes the grant to the Admin company", async () => {

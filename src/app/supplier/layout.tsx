@@ -2,12 +2,29 @@ import { Suspense, type ReactNode } from "react"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 
+import { updateOwnSupplierProfileAction } from "@/app/supplier/profile/actions"
+import { SupplierForm } from "@/components/admin/supplier-form"
 import { SupplierStatusBadge } from "@/components/admin/supplier-status-badge"
 import { RouteLoading } from "@/components/route-loading"
 import { buttonVariants } from "@/components/ui/button"
 import { requireSupplierIdentityPage } from "@/lib/auth/guards"
 import { loadSupplierAccount } from "@/lib/auth/supplier-account"
+import { getOwnSupplierProfile } from "@/lib/suppliers/supplier-self"
 import { cn } from "@/lib/utils"
+
+async function PendingSupplierDetails() {
+  const { supplier } = await getOwnSupplierProfile()
+
+  return (
+    <SupplierForm
+      action={updateOwnSupplierProfileAction}
+      brands={[]}
+      hideBrands
+      submitLabel="Save details"
+      defaults={supplier}
+    />
+  )
+}
 
 async function SupplierAreaGate({
   children,
@@ -34,7 +51,7 @@ async function SupplierAreaGate({
           </div>
           <p className="text-base leading-7 text-muted-foreground">
             {supplier.status === "PENDING_REVIEW"
-              ? "Your registration is waiting for admin activation. Supplier business data stays locked until then."
+              ? "Check your company details below and save. Requests and orders open once an admin activates your company."
               : supplier.status === "REJECTED"
                 ? "This registration was rejected. Supplier business access remains blocked."
                 : "This supplier company is inactive. Supplier business access is blocked."}
@@ -45,6 +62,7 @@ async function SupplierAreaGate({
             Reason: {supplier.rejectionReason}
           </div>
         ) : null}
+        {supplier.status === "PENDING_REVIEW" ? <PendingSupplierDetails /> : null}
         <div className="flex flex-wrap gap-2">
           <Link
             href="/register/supplier/status"

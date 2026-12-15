@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 export const instant = false;
 
 export default async function SupplierProfilePage() {
-  const { supplier, brands } = await loadProtectedPage(() => getOwnSupplierProfile());
+  const { supplier } = await loadProtectedPage(() => getOwnSupplierProfile());
 
   return (
     <div className="flex flex-col gap-8">
@@ -30,8 +30,8 @@ export default async function SupplierProfilePage() {
             <SupplierStatusBadge status={supplier.status} />
           </div>
           <p className="text-base leading-7 text-muted-foreground">
-            Update your company profile and brand membership. Status is managed
-            by the purchasing company and cannot be changed here.
+            Update your company details. Brands, items and status are managed by
+            the purchasing company.
           </p>
         </div>
         <Link
@@ -46,7 +46,8 @@ export default async function SupplierProfilePage() {
 
       <SupplierForm
         action={updateOwnSupplierProfileAction}
-        brands={brands}
+        brands={[]}
+        hideBrands
         submitLabel="Save profile"
         defaults={{
           name: supplier.name,
@@ -60,8 +61,6 @@ export default async function SupplierProfilePage() {
           postalCode: supplier.postalCode,
           country: supplier.country,
           notes: supplier.notes,
-          supportsAllBrands: supplier.supportsAllBrands,
-          brandIds: supplier.brandIds,
         }}
       />
     </div>

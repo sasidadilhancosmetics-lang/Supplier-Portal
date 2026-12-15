@@ -33,17 +33,6 @@ export default async function CataloguePage({ searchParams }: {
             stay hidden.
           </p>
         </div>
-        <Link
-          href="/supplier/catalogue/brands"
-          className={cn(
-            buttonVariants({
-              variant: "outline",
-              className: "min-h-11 w-full justify-center sm:w-auto",
-            }),
-          )}
-        >
-          Request brands
-        </Link>
       </div>
 
       <CatalogueSearch search={search} page={page} />
@@ -59,21 +48,8 @@ export default async function CataloguePage({ searchParams }: {
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
             {search
               ? "Try another SKU, barcode, product, or brand name."
-              : "Ask your company Admin to turn on All brands or select brands on your supplier profile. Then items and photos appear here."}
+              : "Your company chooses which brands and items you see. They appear here once assigned."}
           </p>
-          {!search ? (
-            <Link
-              href="/supplier/catalogue/brands"
-              className={cn(
-                buttonVariants({
-                  variant: "outline",
-                  className: "mt-6 min-h-11 justify-center",
-                }),
-              )}
-            >
-              Request brands
-            </Link>
-          ) : null}
         </div>
       ) : null}
 

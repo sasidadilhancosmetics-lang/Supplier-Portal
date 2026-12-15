@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { isAuthorizationError } from "@/lib/auth/errors";
+import { invitationErrorMessage } from "@/lib/invitations/errors";
+import { createSupplierInvitation } from "@/lib/invitations/service";
 import {
   changeSupplierStatus,
   createSupplier,
@@ -16,7 +18,10 @@ import {
 } from "@/lib/suppliers/errors";
 
 export type ActionResult =
-  | { ok: true }
+  | {
+      ok: true;
+      created?: { id: string; emailed?: boolean; acceptUrl?: string; inviteError?: string };
+    }
   | { ok: false; error: string };
 
 function toActionError(error: unknown): ActionResult {
@@ -60,9 +65,22 @@ export async function createSupplierAction(
   formData: FormData,
 ): Promise<ActionResult> {
   try {
-    const created = await createSupplier(profileFromForm(formData));
+    const inviteEmail = String(formData.get("inviteEmail") ?? "").trim();
+    const profile = profileFromForm(formData);
+    // The email stands in for the company name until the supplier fills it in.
+    const created = await createSupplier({ ...profile, name: profile.name.trim() || inviteEmail });
     revalidatePath("/admin/suppliers");
-    redirect(`/admin/suppliers/${created.id}#items`);
+    if (!inviteEmail) redirect(`/admin/suppliers/${created.id}#items`);
+    try {
+      const { emailed, acceptUrl } = await createSupplierInvitation({
+        supplierId: created.id,
+        email: inviteEmail,
+      });
+      return { ok: true, created: { id: created.id, emailed, acceptUrl } };
+    } catch (error) {
+      // The supplier exists now, so report the failed invite instead of a failed create.
+      return { ok: true, created: { id: created.id, inviteError: invitationErrorMessage(error) } };
+    }
   } catch (error) {
     if (
       error &&

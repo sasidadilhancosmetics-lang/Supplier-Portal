@@ -49,6 +49,9 @@ export const supplierProfileSchema = z.object({
   brandIds: z.array(z.string().min(1)).default([]),
 });
 
+/** Suppliers edit their own details only; brands and items are the admin's to set. */
+export const supplierSelfProfileSchema = supplierProfileSchema.omit({ supportsAllBrands: true, brandIds: true });
+
 export const createSupplierSchema = supplierProfileSchema;
 
 export const updateSupplierSchema = supplierProfileSchema.extend({
