@@ -21,7 +21,7 @@ export default function NewSupplierPage() {
           <h1 className="text-3xl font-semibold tracking-tight">Add supplier</h1>
           <p className="text-base leading-7 text-muted-foreground">
             Creates a supplier company in Pending review. Next, you choose the
-            brands and items they supply. User invites are not part of this stage.
+            brands and items they supply.
           </p>
         </div>
         <Link
@@ -38,7 +38,8 @@ export default function NewSupplierPage() {
         action={createSupplierAction}
         brands={[]}
         hideBrandList
-        submitLabel="Create and choose items"
+        withInvite
+        submitLabel="Create supplier"
         defaults={{ supportsAllBrands: false, brandIds: [], name: "" }}
       />
     </div>

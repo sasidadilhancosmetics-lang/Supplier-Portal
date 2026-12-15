@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -37,6 +38,10 @@ type SupplierFormProps = {
   submitLabel: string;
   /** Admin pages: brands are assigned in Brands & items, so only carry existing ones through. */
   hideBrandList?: boolean;
+  /** Pending suppliers: brands are the admin's to set. */
+  hideBrands?: boolean;
+  /** Add supplier: offer to invite, and let the supplier name their own company. */
+  withInvite?: boolean;
 };
 
 const fieldClass =
@@ -51,8 +56,32 @@ export function SupplierForm({
   supplierId,
   submitLabel,
   hideBrandList,
+  hideBrands,
+  withInvite,
 }: SupplierFormProps) {
   const [state, formAction, pending] = useActionState(action, undefined);
+
+  if (state?.ok && state.created) {
+    const { id, emailed, acceptUrl, inviteError } = state.created;
+    return (
+      <div role="status" className="flex max-w-2xl flex-col gap-3 rounded-xl border bg-muted/40 p-4 text-sm leading-6">
+        <p className="font-medium">Supplier created</p>
+        <p>
+          {inviteError
+            ? `The invitation was not created: ${inviteError} Invite them again from the supplier page.`
+            : emailed
+              ? "Invitation emailed. The link is below if you also want to send it yourself."
+              : "No email was sent. Copy the link and send it yourself; it is shown only once."}
+        </p>
+        {acceptUrl ? (
+          <p className="break-all rounded-md border bg-background px-3 py-2 font-mono text-xs">{acceptUrl}</p>
+        ) : null}
+        <Link href={`/admin/suppliers/${id}#items`} className={cn(buttonVariants({ className: "min-h-11 w-fit" }))}>
+          Choose brands and items
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <form action={formAction} className="flex max-w-2xl flex-col gap-6">
@@ -79,12 +108,23 @@ export function SupplierForm({
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
+        {withInvite ? (
+          <label className="flex flex-col gap-1.5 sm:col-span-2">
+            <span className={labelClass}>Invite by email (optional)</span>
+            <input className={fieldClass} name="inviteEmail" type="email" />
+            <span className="text-sm text-muted-foreground">
+              They get a sign-in link and can fill in or correct these details. With an email here,
+              you can leave everything else empty.
+            </span>
+          </label>
+        ) : null}
+
         <label className="flex flex-col gap-1.5 sm:col-span-2">
           <span className={labelClass}>Company name</span>
           <input
             className={fieldClass}
             name="name"
-            required
+            required={!withInvite}
             defaultValue={defaults?.name ?? ""}
             autoComplete="organization"
           />
@@ -182,6 +222,7 @@ export function SupplierForm({
         </label>
       </div>
 
+      {hideBrands ? null : (
       <fieldset className="flex flex-col gap-3 rounded-lg border p-4">
         <legend className="px-1 text-sm font-medium">Brands</legend>
         <label className="flex items-start gap-3 text-sm">
@@ -240,6 +281,7 @@ export function SupplierForm({
           </>
         )}
       </fieldset>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <button

@@ -11,10 +11,6 @@ import { updateOwnSupplierProfile } from "@/lib/suppliers/supplier-self";
 
 export type ProfileActionResult = { ok: true } | { ok: false; error: string };
 
-function formBoolean(value: FormDataEntryValue | null): boolean {
-  return value === "on" || value === "true" || value === "1";
-}
-
 export async function updateOwnSupplierProfileAction(
   _prev: ProfileActionResult | undefined,
   formData: FormData,
@@ -32,11 +28,6 @@ export async function updateOwnSupplierProfileAction(
       postalCode: String(formData.get("postalCode") ?? ""),
       country: String(formData.get("country") ?? ""),
       notes: String(formData.get("notes") ?? ""),
-      supportsAllBrands: formBoolean(formData.get("supportsAllBrands")),
-      brandIds: formData
-        .getAll("brandIds")
-        .map((value) => String(value))
-        .filter(Boolean),
     });
     revalidatePath("/supplier/profile");
     return { ok: true };
