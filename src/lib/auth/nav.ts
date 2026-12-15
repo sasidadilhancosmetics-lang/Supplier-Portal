@@ -56,6 +56,8 @@ export function navItemsForAuth(
       { href: "/staff/osf-imports", label: "OSF Imports" },
       { href: "/staff/requests", label: "Company Requests" },
       { href: "/staff/offers", label: "Supplier Offers" },
+      { href: "/staff/supplier-prices", label: "Supplier Prices" },
+      { href: "/staff/price-comparison", label: "Price Comparison" },
       { href: "/staff/orders", label: "Orders" },
       { href: "/staff/deliveries", label: "Deliveries" },
       { href: "/staff/notifications", label: "Notifications" },
@@ -82,6 +84,8 @@ export function navItemsForAuth(
     if (staffPermissions.has("SEND_SUPPLIER_REQUEST")) {
       items.push({ href: "/staff/requests", label: "Company Requests" });
       items.push({ href: "/staff/offers", label: "Supplier Offers" });
+      items.push({ href: "/staff/supplier-prices", label: "Supplier Prices" });
+      items.push({ href: "/staff/price-comparison", label: "Price Comparison" });
     }
     if (staffPermissions.has("ALLOCATE_ORDER")) {
       items.push({ href: "/staff/orders", label: "Orders" });
@@ -109,6 +113,8 @@ const companySidebarGroups = [
       ["/staff/osf-imports"],
       ["/staff/requests", "Company Requests"],
       ["/staff/offers", "Supplier Offers"],
+      ["/staff/supplier-prices"],
+      ["/staff/price-comparison"],
       ["/staff/orders", "Purchase Orders"],
       ["/staff/deliveries"],
     ],

@@ -48,6 +48,7 @@ export async function listCompanySupplierRequests(rawQuery: {
         responseDeadline: true,
         sentAt: true,
         respondedAt: true,
+        requirementId: true,
         brand: { select: { name: true } },
         supplier: { select: { id: true, name: true } },
         requirement: { select: { id: true, title: true, notes: true } },
@@ -68,6 +69,7 @@ export async function listCompanySupplierRequests(rawQuery: {
     sentAt: Date | null;
     respondedAt: Date | null;
     href: string;
+    requirementIds: Set<string>;
   };
 
   const grouped = new Map<string, ListRow>();
@@ -98,10 +100,12 @@ export async function listCompanySupplierRequests(rawQuery: {
         sentAt: row.sentAt,
         respondedAt: row.respondedAt,
         href,
+        requirementIds: new Set([row.requirementId]),
       });
       continue;
     }
     existing.brandNames.push(row.brand.name);
+    existing.requirementIds.add(row.requirementId);
     existing.itemCount += row._count.items;
     existing.status = rollupBoardSendBatchStatus([existing.status, row.status]);
     if (
@@ -127,6 +131,8 @@ export async function listCompanySupplierRequests(rawQuery: {
     sentAt: row.sentAt,
     respondedAt: row.respondedAt,
     href: row.href,
+    // Compare is per requirement; a multi-brand send has several, so no single link.
+    compareRequirementId: row.requirementIds.size === 1 ? [...row.requirementIds][0] : null,
   }));
 
   return {
@@ -278,6 +284,7 @@ export async function getCompanySupplierRequest(supplierRequestId: string) {
     purchaseOrders,
     status: request.status,
     responseDeadline: request.responseDeadline,
+    expectedDeliveryAt: request.expectedDeliveryAt,
     sentAt: request.sentAt,
     respondedAt: request.respondedAt,
     brand: request.brand,

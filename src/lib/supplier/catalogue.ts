@@ -27,17 +27,11 @@ type ProductRow = {
   revision: number | null;
 };
 
-/** A single statement applies approved brand access and loads only this supplier's price. */
-async function eligibleProducts(client: Client, scope: Scope, options: {
-  productId?: string; search?: string; page?: number;
-}) {
-  const { companyId, supplierId } = scope;
-  const search = options.search ?? "";
+/** Brand access + SKU exclusions for one supplier; shared by the item list and brand cards. */
+function eligibleFrom({ companyId, supplierId }: Scope) {
   // Brand visibility matches Admin supplier Brands: All Brands, SupplierBrand
   // checkboxes, or an APPROVED catalogue grant (supplier-requested path).
-  const rows = await client.$queryRaw<ProductRow[]>`
-    WITH eligible AS (
-      SELECT p.id AS "productId", p.sku, p.barcode, p.name AS title, b.name AS brand, p."unitOfMeasure" AS uom
+  return Prisma.sql`
       FROM "Product" p
       JOIN "Brand" b ON b.id = p."brandId" AND b."companyId" = p."companyId"
       JOIN "Supplier" s ON s.id = ${supplierId} AND s."companyId" = p."companyId" AND s.status = 'ACTIVE'
@@ -58,8 +52,21 @@ async function eligibleProducts(client: Client, scope: Scope, options: {
         AND NOT EXISTS (
           SELECT 1 FROM "SupplierCatalogueSkuExclusion" x
           WHERE x."companyId" = p."companyId" AND x."supplierId" = s.id AND x."productId" = p.id
-        )
+        )`;
+}
+
+/** A single statement applies approved brand access and loads only this supplier's price. */
+async function eligibleProducts(client: Client, scope: Scope, options: {
+  productId?: string; search?: string; page?: number; brand?: string;
+}) {
+  const { companyId, supplierId } = scope;
+  const search = options.search ?? "";
+  const rows = await client.$queryRaw<ProductRow[]>`
+    WITH eligible AS (
+      SELECT p.id AS "productId", p.sku, p.barcode, p.name AS title, b.name AS brand, p."unitOfMeasure" AS uom
+      ${eligibleFrom(scope)}
         ${options.productId ? Prisma.sql`AND p.id = ${options.productId}` : Prisma.empty}
+        ${options.brand ? Prisma.sql`AND b.name = ${options.brand}` : Prisma.empty}
         ${search ? Prisma.sql`AND (
           strpos(lower(coalesce(p.sku, '')), lower(${search})) > 0 OR strpos(lower(p.name), lower(${search})) > 0
           OR strpos(lower(b.name), lower(${search})) > 0
@@ -86,10 +93,22 @@ async function eligibleProducts(client: Client, scope: Scope, options: {
   return { products: rows.slice(0, PAGE_SIZE), hasMore: rows.length > PAGE_SIZE };
 }
 
-export async function listSupplierCatalogue(search: string, page: number) {
+export async function listSupplierCatalogue(search: string, page: number, brand?: string) {
   const user = await requireSupplier();
   const scope = { companyId: user.companyId, supplierId: user.supplierId! };
-  return eligibleProducts(prisma, scope, { search, page });
+  return eligibleProducts(prisma, scope, { search, page, brand });
+}
+
+/** Brands this supplier can see, with item counts (session-scoped). */
+export async function listSupplierCatalogueBrands() {
+  const user = await requireSupplier();
+  const scope = { companyId: user.companyId, supplierId: user.supplierId! };
+  const rows = await prisma.$queryRaw<{ brand: string; count: number }[]>`
+    SELECT b.name AS brand, count(*)::int AS count
+    ${eligibleFrom(scope)}
+    GROUP BY b.name
+    ORDER BY lower(b.name)`;
+  return rows;
 }
 
 export async function getSupplierCatalogueProduct(productId: string, before?: number) {

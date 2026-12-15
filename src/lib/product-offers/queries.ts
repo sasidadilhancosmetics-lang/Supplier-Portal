@@ -8,12 +8,15 @@ import { prisma } from "@/lib/db";
 
 import { PRODUCT_OFFER_PAGE_SIZE } from "./constants";
 import { ProductOfferDomainError } from "./errors";
+import { offerLineFacts } from "./line-match";
 
 const itemSelect = {
   id: true,
   productId: true,
   proposedName: true,
   proposedBrandId: true,
+  proposedBrandName: true,
+  proposedBarcode: true,
   quantityOffered: true,
   unitPrice: true,
   currencyCode: true,
@@ -30,6 +33,8 @@ function mapItem(
     productId: string | null;
     proposedName: string | null;
     proposedBrandId: string | null;
+    proposedBrandName: string | null;
+    proposedBarcode: string | null;
     quantityOffered: { toString(): string } | null;
     unitPrice: { toString(): string } | null;
     currencyCode: string | null;
@@ -48,7 +53,8 @@ function mapItem(
       item.proposedName ??
       "Untitled item",
     sku: item.product?.sku ?? null,
-    brandName: item.proposedBrand?.name ?? null,
+    brandName: item.proposedBrand?.name ?? item.proposedBrandName ?? null,
+    barcode: item.proposedBarcode,
     quantityOffered: item.quantityOffered?.toString() ?? null,
     unitPrice: item.unitPrice?.toString() ?? null,
     currencyCode: item.currencyCode ?? "LKR",
@@ -205,7 +211,7 @@ export async function getCompanyProductOffer(productOfferId: string) {
   const offer = await prisma.productOffer.findFirst({
     where: { id: productOfferId, companyId: user.companyId },
     include: {
-      supplier: { select: { id: true, name: true } },
+      supplier: { select: { id: true, name: true, supportsAllBrands: true } },
       items: { select: itemSelect, orderBy: { createdAt: "asc" } },
       purchaseOrders: {
         select: { id: true, orderNumber: true, status: true },
@@ -217,14 +223,20 @@ export async function getCompanyProductOffer(productOfferId: string) {
   if (!offer) {
     throw new ProductOfferDomainError("NOT_FOUND", "Offer not found.");
   }
+  // How each line matches our brands/items and this supplier's access (staff review only).
+  const facts = await Promise.all(
+    offer.items.map((item) =>
+      offerLineFacts(prisma, { companyId: user.companyId, supplier: offer.supplier, item }),
+    ),
+  );
   return {
     id: offer.id,
     status: offer.status,
     notes: offer.notes,
     createdAt: offer.createdAt,
     validUntil: offer.validUntil,
-    supplier: offer.supplier,
-    items: offer.items.map(mapItem),
+    supplier: { id: offer.supplier.id, name: offer.supplier.name },
+    items: offer.items.map((item, i) => ({ ...mapItem(item), facts: facts[i] })),
     purchaseOrder: offer.purchaseOrders[0]
       ? {
           id: offer.purchaseOrders[0].id,
@@ -269,14 +281,4 @@ export async function loadOfferMediaForViewer(itemId: string) {
     throw new ProductOfferDomainError("NOT_FOUND", "Media not found.");
   }
   return media;
-}
-
-export async function listCompanyBrandsForOfferForm() {
-  const user = await requireSupplier();
-  return prisma.brand.findMany({
-    where: { companyId: user.companyId },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true },
-    take: 500,
-  });
 }

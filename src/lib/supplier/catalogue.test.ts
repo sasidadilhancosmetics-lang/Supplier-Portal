@@ -43,8 +43,12 @@ describe("catalogue visibility and price revisions", () => {
   it("uses one scoped query with approved brand access, SKU exclusion and only the supplier's own price", async () => {
     await listSupplierCatalogue("ABC", 1);
     expect(db.$queryRaw).toHaveBeenCalledTimes(1);
-    const strings = db.$queryRaw.mock.calls[0][0] as TemplateStringsArray;
-    const sql = strings.join("?");
+    // The eligibility WHERE is a shared nested Prisma.sql fragment; flatten it.
+    const [strings, ...args] = db.$queryRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]];
+    const nested = args.filter((a): a is { strings: string[]; values: unknown[] } =>
+      typeof a === "object" && a !== null && "strings" in a);
+    const sql = [strings.join("?"), ...nested.map((n) => n.strings.join("?"))].join("\n");
+    const values = [...args, ...nested.flatMap((n) => n.values)];
     for (const clause of [
       '"Product"', 'p."isActive"',
       'b."companyId" = p."companyId"',
@@ -56,8 +60,8 @@ describe("catalogue visibility and price revisions", () => {
       'r."supplierId" = ?',
     ]) expect(sql).toContain(clause);
     expect(sql).not.toContain('"CompanyCatalogueItem"');
-    expect(db.$queryRaw.mock.calls[0]).toContain("company");
-    expect(db.$queryRaw.mock.calls[0]).toContain("supplier");
+    expect(values).toContain("company");
+    expect(values).toContain("supplier");
     expect(sql).not.toContain("companyPrices");
     expect(sql).not.toContain("stockOnHand");
     expect(sql).not.toContain("stockObservedAt");

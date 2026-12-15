@@ -4,10 +4,7 @@ import Link from "next/link";
 import { ProductOfferForm } from "@/components/supplier/product-offer-form";
 import { buttonVariants } from "@/components/ui/button";
 import { loadProtectedPage } from "@/lib/auth/page";
-import { listSupplierCatalogue } from "@/lib/supplier/catalogue";
-import {
-  listCompanyBrandsForOfferForm,
-} from "@/lib/product-offers/queries";
+import { listSupplierCatalogue, listSupplierCatalogueBrands } from "@/lib/supplier/catalogue";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "New offer" };
@@ -17,7 +14,7 @@ export default async function NewSupplierOfferPage() {
   const [{ products }, brands] = await loadProtectedPage(async () =>
     Promise.all([
       listSupplierCatalogue("", 1),
-      listCompanyBrandsForOfferForm(),
+      listSupplierCatalogueBrands(),
     ]),
   );
 
@@ -39,7 +36,7 @@ export default async function NewSupplierOfferPage() {
           Back
         </Link>
       </div>
-      <ProductOfferForm catalogueProducts={products} brands={brands} />
+      <ProductOfferForm catalogueProducts={products} brands={brands.map((row) => row.brand)} />
     </div>
   );
 }

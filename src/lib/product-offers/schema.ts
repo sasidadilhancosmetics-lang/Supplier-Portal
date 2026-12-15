@@ -38,7 +38,11 @@ const catalogueLine = z.object({
 const newItemLine = z.object({
   kind: z.literal("new"),
   proposedName: z.string().trim().min(1).max(200),
-  proposedBrandId: z.string().min(1).max(128),
+  proposedBrandName: z.string().trim().min(1, "Enter the brand.").max(100),
+  proposedBarcode: z
+    .string()
+    .trim()
+    .regex(/^[0-9A-Za-z-]{4,32}$/, "Enter a valid barcode (4–32 letters, digits or dashes)."),
   quantity: positiveQty,
   unitPrice: positivePrice,
   currencyCode: z.string().trim().min(1).max(8).default("LKR"),

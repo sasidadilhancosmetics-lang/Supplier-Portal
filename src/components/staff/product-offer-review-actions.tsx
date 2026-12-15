@@ -4,6 +4,7 @@ import { useActionState, useId, useMemo } from "react";
 
 import {
   acceptProductOfferAction,
+  placeProductOfferOrderAction,
   rejectProductOfferAction,
   type OfferReviewActionState,
 } from "@/app/staff/offers/actions";
@@ -19,12 +20,39 @@ function newIdempotencyKey() {
   return "00000000-0000-4000-8000-000000000000";
 }
 
+export function PlaceOrderAction({ productOfferId }: { productOfferId: string }) {
+  const [state, action, pending] = useActionState(placeProductOfferOrderAction, initial);
+  const idempotencyKey = useMemo(() => newIdempotencyKey(), []);
+  return (
+    <form action={action} className="space-y-2 rounded-xl border bg-card p-4">
+      <input type="hidden" name="productOfferId" value={productOfferId} />
+      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+      <button
+        type="submit"
+        disabled={pending}
+        aria-busy={pending || undefined}
+        className={cn(buttonVariants({ className: "min-h-11 w-full sm:w-auto" }))}
+      >
+        {pending ? "Placing order…" : "Place PO"}
+      </button>
+      {state.error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
 export function ProductOfferReviewActions({
   productOfferId,
   canAccept,
+  blockedReason,
 }: {
   productOfferId: string;
   canAccept: boolean;
+  /** Set when some lines still need assigning/syncing; Accept stays disabled. */
+  blockedReason?: string | null;
 }) {
   const [acceptState, acceptAction, acceptPending] = useActionState(
     acceptProductOfferAction,
@@ -73,14 +101,19 @@ export function ProductOfferReviewActions({
           <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
           <button
             type="submit"
-            disabled={pending}
+            disabled={pending || Boolean(blockedReason)}
             aria-busy={acceptPending || undefined}
             className={cn(
               buttonVariants({ className: "min-h-11 w-full sm:w-auto" }),
             )}
           >
-            {acceptPending ? "Accepting…" : "Accept → create order"}
+            {acceptPending ? "Accepting…" : "Accept offer"}
           </button>
+          {blockedReason ? (
+            <p className="mt-2 text-sm text-muted-foreground" role="status">
+              {blockedReason}
+            </p>
+          ) : null}
         </form>
       ) : (
         <p className="text-sm text-muted-foreground" role="status">

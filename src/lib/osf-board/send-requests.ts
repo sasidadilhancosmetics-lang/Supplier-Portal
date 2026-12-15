@@ -5,6 +5,7 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { requireStaffPermission } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
+import { parseCalendarDateInput } from "@/lib/dates";
 import { createId } from "@/lib/id";
 import { boardSendBatchNote } from "@/lib/osf-board/send-batch";
 import { confirmRequirementInTransaction } from "@/lib/requirements/mutations";
@@ -28,6 +29,8 @@ const allocationSchema = z.object({
 const payloadSchema = z.object({
   allocations: z.array(allocationSchema).min(1).max(100),
   responseDeadline: z.iso.datetime().optional(),
+  /** YYYY-MM-DD; the delivery day we expect from suppliers. */
+  expectedDeliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
 /**
@@ -111,6 +114,12 @@ export async function sendOsfBoardRequests(raw: unknown) {
   const deadline = parsed.data.responseDeadline
     ? new Date(parsed.data.responseDeadline)
     : new Date(sentAt.getTime() + OSF_BOARD_DEFAULT_RESPONSE_DEADLINE_MS);
+  const expectedDeliveryAt = parsed.data.expectedDeliveryDate
+    ? parseCalendarDateInput(parsed.data.expectedDeliveryDate)
+    : null;
+  if (parsed.data.expectedDeliveryDate && !expectedDeliveryAt) {
+    throw new RequestDomainError("VALIDATION", "Invalid expected delivery date.");
+  }
   // One Send click → one supplier-facing batch (still brand-scoped rows under the hood).
   const sendBatchId = createId();
   const batchNote = boardSendBatchNote(sendBatchId);
@@ -196,6 +205,7 @@ export async function sendOsfBoardRequests(raw: unknown) {
         items: previewItems,
         recipients: [...recipientsMap.values()],
         responseDeadline: deadline,
+        expectedDeliveryAt,
         now: sentAt,
       });
       requestIds.push(...result.requestIds);

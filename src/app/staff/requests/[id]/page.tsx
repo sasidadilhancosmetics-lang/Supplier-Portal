@@ -118,6 +118,7 @@ export default async function CompanyRequestDetailPage({ params }: PageProps) {
                 {`Ref ${request.reference} · `}
                 Sent {formatDateTime(request.sentAt)}
                 {request.responseDeadline ? ` · Reply by ${formatDateTime(request.responseDeadline)}` : ""}
+                {request.expectedDeliveryAt ? ` · Expected delivery ${formatCalendarDate(request.expectedDeliveryAt)}` : ""}
                 {request.respondedAt ? ` · Answered ${formatDateTime(request.respondedAt)}` : ""}
               </p>
               {request.purchaseOrders.length ? (

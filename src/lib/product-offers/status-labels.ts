@@ -12,8 +12,10 @@ export function productOfferStatusLabel(status: ProductOfferStatus | string) {
       return "Rejected";
     case "SUPPLIER_RECONFIRMED":
       return "Reconfirmed";
-    case "CONVERTED_TO_ORDER":
+    case "ACCEPTED":
       return "Accepted";
+    case "CONVERTED_TO_ORDER":
+      return "Order placed";
     case "EXPIRED":
       return "Expired";
     case "CANCELLED":

@@ -53,6 +53,8 @@ describe("navItemsForAuth", () => {
       "/staff/osf-imports",
       "/staff/requests",
       "/staff/offers",
+      "/staff/supplier-prices",
+      "/staff/price-comparison",
       "/staff/orders",
       "/staff/deliveries",
       "/staff/notifications",
@@ -85,6 +87,8 @@ describe("navItemsForAuth", () => {
       "/staff/osf-imports",
       "/staff/requests",
       "/staff/offers",
+      "/staff/supplier-prices",
+      "/staff/price-comparison",
       "/staff/deliveries",
       "/staff/notifications",
     ]);

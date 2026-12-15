@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  searchOfferCatalogueAction,
   submitProductOfferAction,
   type SubmitOfferActionState,
 } from "@/app/supplier/offers/actions";
@@ -17,8 +18,6 @@ type CatalogueProduct = {
   imageUrl: string | null;
   unitPrice: string | null;
 };
-
-type BrandOption = { id: string; name: string };
 
 type DraftLine =
   | {
@@ -36,7 +35,8 @@ type DraftLine =
       key: string;
       kind: "new";
       proposedName: string;
-      proposedBrandId: string;
+      proposedBrandName: string;
+      proposedBarcode: string;
       quantity: string;
       unitPrice: string;
       deliveryImmediate: boolean;
@@ -70,30 +70,49 @@ export function ProductOfferForm({
   brands,
 }: {
   catalogueProducts: CatalogueProduct[];
-  brands: BrandOption[];
+  /** Brand names assigned to this supplier. */
+  brands: string[];
 }) {
   const [state, formAction, pending] = useActionState(
     submitProductOfferAction,
     initialState,
   );
   const [mode, setMode] = useState<"catalogue" | "new">("catalogue");
-  const [productId, setProductId] = useState("");
+  const [selectedProduct, setSelectedProduct] = useState<CatalogueProduct | null>(null);
+  const [brandFilter, setBrandFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [results, setResults] = useState<CatalogueProduct[]>(catalogueProducts);
+  const firstSearch = useRef(true);
   const [lines, setLines] = useState<DraftLine[]>([]);
   const [qty, setQty] = useState("");
   const [price, setPrice] = useState("");
   const [immediate, setImmediate] = useState(true);
   const [date, setDate] = useState("");
   const [newName, setNewName] = useState("");
-  const [newBrandId, setNewBrandId] = useState("");
+  const [newBrand, setNewBrand] = useState("");
+  const [newBarcode, setNewBarcode] = useState("");
   const [mediaBase64, setMediaBase64] = useState<string | null>(null);
   const [mediaContentType, setMediaContentType] = useState<string | null>(null);
   const [mediaPreview, setMediaPreview] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
 
-  const selectedProduct = useMemo(
-    () => catalogueProducts.find((row) => row.productId === productId) ?? null,
-    [catalogueProducts, productId],
-  );
+  // Filter as the supplier types (letter by letter), within the chosen assigned brand.
+  useEffect(() => {
+    if (firstSearch.current) {
+      firstSearch.current = false;
+      if (!search && !brandFilter) return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void searchOfferCatalogueAction(search, brandFilter).then((rows) => {
+        if (!cancelled) setResults(rows);
+      });
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [search, brandFilter]);
 
   const linesJson = useMemo(
     () =>
@@ -113,7 +132,8 @@ export function ProductOfferForm({
           return {
             kind: "new",
             proposedName: line.proposedName,
-            proposedBrandId: line.proposedBrandId,
+            proposedBrandName: line.proposedBrandName,
+            proposedBarcode: line.proposedBarcode,
             quantity: line.quantity,
             unitPrice: line.unitPrice,
             currencyCode: "LKR",
@@ -163,8 +183,8 @@ export function ProductOfferForm({
 
   const handleAddNew = () => {
     setLocalError(null);
-    if (!newName.trim() || !newBrandId) {
-      setLocalError("Enter a title and brand for the new item.");
+    if (!newName.trim() || !newBrand.trim() || !newBarcode.trim()) {
+      setLocalError("Enter a title, brand and barcode for the new item.");
       return;
     }
     if (!mediaBase64 || !mediaContentType) {
@@ -179,14 +199,14 @@ export function ProductOfferForm({
       setLocalError("Choose Immediate or a delivery date.");
       return;
     }
-    const brandName = brands.find((b) => b.id === newBrandId)?.name ?? "";
     setLines((prev) => [
       ...prev,
       {
         key: `n-${prev.length}-${newName}`,
         kind: "new",
         proposedName: newName.trim(),
-        proposedBrandId: newBrandId,
+        proposedBrandName: newBrand.trim(),
+        proposedBarcode: newBarcode.trim(),
         quantity: qty.trim(),
         unitPrice: price.trim(),
         deliveryImmediate: immediate,
@@ -197,10 +217,10 @@ export function ProductOfferForm({
       },
     ]);
     setNewName("");
+    setNewBarcode("");
     setMediaBase64(null);
     setMediaContentType(null);
     setMediaPreview(null);
-    void brandName;
   };
 
   const handlePhoto = async (file: File | null) => {
@@ -259,22 +279,53 @@ export function ProductOfferForm({
         {mode === "catalogue" ? (
           <>
             <label className="grid gap-1 text-sm">
+              <span className="font-medium">Brand</span>
+              <select
+                value={brandFilter}
+                onChange={(event) => setBrandFilter(event.target.value)}
+                className="min-h-11 rounded-md border bg-background px-3"
+              >
+                <option value="">{brands.length ? "All my brands" : "No brands assigned yet"}</option>
+                {brands.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="font-medium">Search</span>
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Type part of a brand, item name, SKU or barcode"
+                autoComplete="off"
+                className="min-h-11 rounded-md border bg-background px-3"
+              />
+            </label>
+            <label className="grid gap-1 text-sm">
               <span className="font-medium">Item</span>
               <select
-                value={productId}
+                value={selectedProduct?.productId ?? ""}
                 onChange={(event) => {
-                  const nextId = event.target.value;
-                  setProductId(nextId);
-                  const next = catalogueProducts.find((row) => row.productId === nextId);
+                  const next =
+                    results.find((row) => row.productId === event.target.value) ?? null;
+                  setSelectedProduct(next);
                   setPrice(next?.unitPrice ?? "");
-                  if (!qty.trim()) setQty("1");
+                  if (next && !qty.trim()) setQty("1");
                 }}
                 className="min-h-11 rounded-md border bg-background px-3"
               >
                 <option value="">
-                  {catalogueProducts.length ? "Choose an item" : "No catalogue items yet"}
+                  {results.length ? "Choose an item" : "No matching items"}
                 </option>
-                {catalogueProducts.map((row) => (
+                {selectedProduct && !results.some((r) => r.productId === selectedProduct.productId) ? (
+                  <option value={selectedProduct.productId}>
+                    {selectedProduct.brand} · {selectedProduct.title}
+                  </option>
+                ) : null}
+                {results.map((row) => (
                   <option key={row.productId} value={row.productId}>
                     {row.brand} · {row.title}
                   </option>
@@ -303,20 +354,22 @@ export function ProductOfferForm({
             </label>
             <label className="grid gap-1 text-sm">
               <span className="font-medium">Brand</span>
-              <select
-                value={newBrandId}
-                onChange={(event) => setNewBrandId(event.target.value)}
+              <input
+                value={newBrand}
+                onChange={(event) => setNewBrand(event.target.value)}
+                maxLength={100}
                 className="min-h-11 rounded-md border bg-background px-3"
-              >
-                <option value="">
-                  {brands.length ? "Choose a brand" : "No brands yet"}
-                </option>
-                {brands.map((brand) => (
-                  <option key={brand.id} value={brand.id}>
-                    {brand.name}
-                  </option>
-                ))}
-              </select>
+              />
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="font-medium">Barcode</span>
+              <input
+                value={newBarcode}
+                onChange={(event) => setNewBarcode(event.target.value)}
+                inputMode="numeric"
+                maxLength={32}
+                className="min-h-11 rounded-md border bg-background px-3 tabular-nums"
+              />
             </label>
             <label className="grid gap-1 text-sm">
               <span className="font-medium">Photo</span>
@@ -408,6 +461,11 @@ export function ProductOfferForm({
                   <p className="font-medium">
                     {line.kind === "catalogue" ? line.title : line.proposedName}
                   </p>
+                  {line.kind === "new" ? (
+                    <p className="text-muted-foreground">
+                      {line.proposedBrandName} · Barcode {line.proposedBarcode}
+                    </p>
+                  ) : null}
                   <p className="text-muted-foreground">
                     Qty {line.quantity} · LKR {line.unitPrice} ·{" "}
                     {line.deliveryImmediate ? "Immediate" : line.availableDate}
