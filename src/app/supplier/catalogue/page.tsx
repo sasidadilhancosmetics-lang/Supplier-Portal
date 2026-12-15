@@ -5,21 +5,27 @@ import Link from "next/link";
 import { CatalogueCard } from "@/components/supplier/catalogue-card";
 import { CatalogueSearch } from "@/components/supplier/catalogue-search";
 import { buttonVariants } from "@/components/ui/button";
-import { listSupplierCatalogue } from "@/lib/supplier/catalogue";
+import { listSupplierCatalogue, listSupplierCatalogueBrands } from "@/lib/supplier/catalogue";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Catalogue" };
 export const instant = false;
 
 export default async function CataloguePage({ searchParams }: {
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; brand?: string }>;
 }) {
   const params = await searchParams;
   const search = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const number = Number(params.page);
   const page = Number.isInteger(number) ? Math.min(1000, Math.max(1, number)) : 1;
-  const { products, hasMore } = await loadProtectedPage(() => listSupplierCatalogue(search, page));
-  const pageHref = (value: number) => `/supplier/catalogue?${new URLSearchParams({ q: search, page: String(value) })}`;
+  const brand = typeof params.brand === "string" ? params.brand.trim().slice(0, 200) : "";
+  // No search and no brand picked: show brand cards instead of every item.
+  const showBrands = !search && !brand;
+  const brands = showBrands ? await loadProtectedPage(() => listSupplierCatalogueBrands()) : [];
+  const { products, hasMore } = showBrands
+    ? { products: [], hasMore: false }
+    : await loadProtectedPage(() => listSupplierCatalogue(search, page, brand || undefined));
+  const pageHref = (value: number) => `/supplier/catalogue?${new URLSearchParams({ q: search, page: String(value), ...(brand ? { brand } : {}) })}`;
 
   return (
     <div className="min-w-0 space-y-6">
@@ -37,7 +43,43 @@ export default async function CataloguePage({ searchParams }: {
 
       <CatalogueSearch search={search} page={page} />
 
-      {!products.length ? (
+      {brand && !search ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="/supplier/catalogue" className="min-h-11 content-center text-sm underline underline-offset-4">
+            All brands
+          </Link>
+          <h2 className="text-lg font-semibold">{brand}</h2>
+        </div>
+      ) : null}
+
+      {showBrands ? (
+        brands.length ? (
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {brands.map((row) => (
+              <Link
+                key={row.brand}
+                href={`/supplier/catalogue?${new URLSearchParams({ brand: row.brand })}`}
+                prefetch={false}
+                className="flex min-h-11 items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 hover:border-primary/50"
+              >
+                <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{row.brand}</span>
+                <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+                  {row.count} item{row.count === 1 ? "" : "s"}
+                </span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div role="status" className="rounded-xl border border-dashed bg-card px-6 py-12 text-center">
+            <p className="text-base font-medium">No catalogue items yet</p>
+            <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+              Your company chooses which brands and items you see. They appear here once assigned.
+            </p>
+          </div>
+        )
+      ) : null}
+
+      {!showBrands && !products.length ? (
         <div
           role="status"
           className="rounded-xl border border-dashed bg-card px-6 py-12 text-center"

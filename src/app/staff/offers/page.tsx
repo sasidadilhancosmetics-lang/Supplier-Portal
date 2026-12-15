@@ -68,7 +68,8 @@ async function ProductOfferInbox({
   const statusTabs = [
     { value: "", label: "All" },
     { value: "SUBMITTED", label: "Waiting" },
-    { value: "CONVERTED_TO_ORDER", label: "Accepted" },
+    { value: "ACCEPTED", label: "Accepted" },
+    { value: "CONVERTED_TO_ORDER", label: "Ordered" },
     { value: "STAFF_NOT_INTERESTED", label: "Rejected" },
   ] as const
   const activeStatus = result.status ?? ""

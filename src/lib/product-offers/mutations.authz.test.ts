@@ -50,6 +50,10 @@ vi.mock("./eligibility", () => ({
   isCatalogueProductEligible: vi.fn(),
 }));
 
+vi.mock("./line-match", () => ({
+  offerLineFacts: vi.fn(),
+}));
+
 import { AuthorizationError } from "@/lib/auth/errors";
 import {
   requireStaffPermission,
@@ -61,8 +65,10 @@ import { createUserNotification } from "@/lib/notifications";
 import { createPurchaseOrderWithUniqueNumber } from "@/lib/orders/order-number";
 
 import { isCatalogueProductEligible } from "./eligibility";
+import { offerLineFacts } from "./line-match";
 import {
   acceptProductOffer,
+  placeProductOfferOrder,
   rejectProductOffer,
   submitProductOffer,
 } from "./mutations";
@@ -127,13 +133,56 @@ describe("product offer authz", () => {
     expect(createUserNotification).not.toHaveBeenCalled();
   });
 
-  it("accepts a waiting offer into a SENT purchase order", async () => {
+  const waitingOffer = {
+    id: "offer_1",
+    status: "SUBMITTED",
+    supplierId: "sup_1",
+    companyId: "co_1",
+    supplier: { id: "sup_1", name: "Buddy", status: "ACTIVE", supportsAllBrands: false },
+    items: [{ id: "item_1", productId: "prod_1", proposedName: null }],
+  };
+
+  it("accepts a waiting offer without creating a purchase order", async () => {
+    vi.mocked(prisma.productOffer.findFirst).mockResolvedValue(waitingOffer as never);
+    vi.mocked(offerLineFacts).mockResolvedValue({ ready: true } as never);
+    vi.mocked(prisma.productOffer.updateMany).mockResolvedValue({ count: 1 });
+    vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: "usr_sup" }] as never);
+
+    await expect(
+      acceptProductOffer({ productOfferId: "offer_1", idempotencyKey: "11111111-1111-4111-8111-111111111111" }),
+    ).resolves.toEqual({ productOfferId: "offer_1" });
+
+    expect(prisma.productOffer.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "ACCEPTED" }) }),
+    );
+    expect(createPurchaseOrderWithUniqueNumber).not.toHaveBeenCalled();
+    expect(prisma.product.create).not.toHaveBeenCalled();
+  });
+
+  it("blocks accept while a line is not linked or assigned", async () => {
+    vi.mocked(prisma.productOffer.findFirst).mockResolvedValue(waitingOffer as never);
+    vi.mocked(offerLineFacts).mockResolvedValue({ ready: false } as never);
+
+    await expect(
+      acceptProductOffer({ productOfferId: "offer_1", idempotencyKey: "11111111-1111-4111-8111-111111111111" }),
+    ).rejects.toMatchObject({ code: "VALIDATION" });
+    expect(prisma.productOffer.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("returns NOT_FOUND when staff accepts another company offer", async () => {
+    vi.mocked(prisma.productOffer.findFirst).mockResolvedValue(null);
+    await expect(
+      acceptProductOffer({ productOfferId: "offer_x", idempotencyKey: "11111111-1111-4111-8111-111111111111" }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("places a SENT purchase order from an accepted offer", async () => {
     vi.mocked(prisma.idempotencyKey.findUnique).mockResolvedValue(null);
     vi.mocked(prisma.idempotencyKey.create).mockResolvedValue({} as never);
     vi.mocked(prisma.idempotencyKey.update).mockResolvedValue({} as never);
     vi.mocked(prisma.productOffer.findFirst).mockResolvedValue({
       id: "offer_1",
-      status: "SUBMITTED",
+      status: "ACCEPTED",
       supplierId: "sup_1",
       companyId: "co_1",
       supplier: {
@@ -166,7 +215,7 @@ describe("product offer authz", () => {
       { id: "usr_sup" },
     ] as never);
 
-    const result = await acceptProductOffer({
+    const result = await placeProductOfferOrder({
       productOfferId: "offer_1",
       idempotencyKey: "11111111-1111-4111-8111-111111111111",
     });
@@ -187,12 +236,12 @@ describe("product offer authz", () => {
     expect(createUserNotification).toHaveBeenCalled();
   });
 
-  it("rejects accept when offer is not waiting", async () => {
+  it("rejects placing an order when the offer is not accepted", async () => {
     vi.mocked(prisma.idempotencyKey.findUnique).mockResolvedValue(null);
     vi.mocked(prisma.idempotencyKey.create).mockResolvedValue({} as never);
     vi.mocked(prisma.productOffer.findFirst).mockResolvedValue({
       id: "offer_1",
-      status: "STAFF_NOT_INTERESTED",
+      status: "SUBMITTED",
       supplierId: "sup_1",
       companyId: "co_1",
       supplier: { id: "sup_1", name: "Buddy", status: "ACTIVE" },
@@ -200,7 +249,7 @@ describe("product offer authz", () => {
     } as never);
 
     await expect(
-      acceptProductOffer({
+      placeProductOfferOrder({
         productOfferId: "offer_1",
         idempotencyKey: "11111111-1111-4111-8111-111111111112",
       }),

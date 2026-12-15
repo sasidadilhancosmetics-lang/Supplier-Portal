@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ProductOfferReviewActions } from "@/components/staff/product-offer-review-actions";
+import { assignOfferLineAction } from "@/app/staff/offers/actions";
+import { PlaceOrderAction, ProductOfferReviewActions } from "@/components/staff/product-offer-review-actions";
 import { buttonVariants } from "@/components/ui/button";
 import { isAuthorizationError } from "@/lib/auth/errors";
 import { canStaffPermission } from "@/lib/auth/guards";
@@ -19,7 +20,7 @@ export const instant = false;
 
 type PageProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ rejected?: string }>;
+  searchParams: Promise<{ rejected?: string; accepted?: string; error?: string }>;
 };
 
 export default async function StaffProductOfferDetailPage({
@@ -45,10 +46,38 @@ export default async function StaffProductOfferDetailPage({
   }
 
   const canAccept = await canStaffPermission("ALLOCATE_ORDER");
+  const canAssign = await canStaffPermission("MANAGE_SUPPLIERS");
   const waiting = offer.status === "SUBMITTED";
+  const notReady = offer.items.filter((item) => !item.facts.ready).length;
+  const blockedReason = notReady
+    ? `${notReady} line${notReady === 1 ? "" : "s"} still need${notReady === 1 ? "s" : ""} assigning or syncing from Cosmo OS before you can accept.`
+    : null;
+
+  function AssignButton({ itemId, action, label }: { itemId: string; action: "BRAND" | "ITEM"; label: string }) {
+    return (
+      <form action={assignOfferLineAction}>
+        <input type="hidden" name="productOfferId" value={offer.id} />
+        <input type="hidden" name="itemId" value={itemId} />
+        <input type="hidden" name="action" value={action} />
+        <button type="submit" className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}>
+          {label}
+        </button>
+      </form>
+    );
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      {query.accepted ? (
+        <p role="status" className="rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm">
+          Offer accepted. Place the PO when you are ready.
+        </p>
+      ) : null}
+      {query.error ? (
+        <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {query.error}
+        </p>
+      ) : null}
       {query.rejected ? (
         <p
           role="status"
@@ -103,6 +132,9 @@ export default async function StaffProductOfferDetailPage({
               ) : null}
               <div className="min-w-0 space-y-1">
                 <p className="font-medium">{item.title}</p>
+                {item.barcode ? (
+                  <p className="text-sm text-muted-foreground">Barcode {item.barcode}</p>
+                ) : null}
                 {item.brandName ? (
                   <p className="text-sm text-muted-foreground">{item.brandName}</p>
                 ) : null}
@@ -115,12 +147,59 @@ export default async function StaffProductOfferDetailPage({
                   })}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {item.kind === "new"
-                    ? "New item (one-time buy if accepted)"
-                    : "Catalogue item"}
+                  {item.kind === "new" ? "New item (not yet linked to our catalogue)" : "Catalogue item"}
                 </p>
               </div>
             </div>
+
+            {waiting ? (
+              <div className="mt-3 space-y-2 border-t pt-3 text-sm">
+                {item.facts.ready ? (
+                  <p className="text-muted-foreground">
+                    Ready: {item.facts.product?.name ?? item.title} is linked and assigned to this supplier.
+                  </p>
+                ) : null}
+
+                {item.facts.brand && !item.facts.brandAssigned ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p>{offer.supplier.name} is not assigned the brand {item.facts.brand.name}.</p>
+                    {canAssign ? <AssignButton itemId={item.id} action="BRAND" label="Assign brand" /> : null}
+                  </div>
+                ) : null}
+
+                {!item.facts.brand ? (
+                  <p>
+                    Brand &ldquo;{item.brandName ?? "unknown"}&rdquo; is not in our system. Add it in Cosmo OS and
+                    sync it to the portal, then reload this page.
+                  </p>
+                ) : null}
+
+                {item.facts.product && !item.facts.ready && item.facts.brandAssigned ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p>
+                      Matches our item {item.facts.product.name}
+                      {item.facts.product.sku ? ` (${item.facts.product.sku})` : ""}
+                      {item.facts.product.barcode ? ` · barcode ${item.facts.product.barcode}` : ""}
+                      {item.facts.productHidden ? ". Currently hidden from this supplier." : "."}
+                    </p>
+                    {canAssign ? <AssignButton itemId={item.id} action="ITEM" label="Assign item" /> : null}
+                  </div>
+                ) : null}
+
+                {item.facts.product && !item.facts.ready && !item.facts.brandAssigned ? (
+                  <p className="text-muted-foreground">
+                    Matches our item {item.facts.product.name}. Assign the brand first, then the item.
+                  </p>
+                ) : null}
+
+                {!item.facts.product && item.facts.brand ? (
+                  <p>
+                    We have the brand but no item with this barcode or name. Add the item in Cosmo OS and sync it to
+                    the portal, then reload this page.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -129,8 +208,11 @@ export default async function StaffProductOfferDetailPage({
         <ProductOfferReviewActions
           productOfferId={offer.id}
           canAccept={canAccept}
+          blockedReason={blockedReason}
         />
       ) : null}
+
+      {offer.status === "ACCEPTED" && canAccept ? <PlaceOrderAction productOfferId={offer.id} /> : null}
     </div>
   );
 }

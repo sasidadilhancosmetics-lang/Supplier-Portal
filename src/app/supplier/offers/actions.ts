@@ -6,6 +6,28 @@ import {
   isProductOfferDomainError,
 } from "@/lib/product-offers/errors";
 import { submitProductOffer } from "@/lib/product-offers/mutations";
+import { listSupplierCatalogue } from "@/lib/supplier/catalogue";
+
+/** Letter-by-letter picker search over the supplier's own assigned catalogue. */
+export async function searchOfferCatalogueAction(query: string, brand: string) {
+  try {
+    const { products } = await listSupplierCatalogue(
+      String(query).trim().slice(0, 100),
+      1,
+      String(brand).trim().slice(0, 200) || undefined,
+    );
+    return products.map((p) => ({
+      productId: p.productId,
+      sku: p.sku,
+      title: p.title,
+      brand: p.brand,
+      imageUrl: p.imageUrl,
+      unitPrice: p.unitPrice,
+    }));
+  } catch {
+    return [];
+  }
+}
 
 export type SubmitOfferActionState = {
   error: string | null;

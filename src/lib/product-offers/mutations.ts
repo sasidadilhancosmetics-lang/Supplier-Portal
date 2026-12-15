@@ -26,6 +26,7 @@ import {
   isCatalogueProductEligible,
 } from "./eligibility";
 import { ProductOfferDomainError } from "./errors";
+import { offerLineFacts } from "./line-match";
 import {
   claimAcceptIdempotency,
   completeAcceptIdempotency,
@@ -196,17 +197,6 @@ export async function submitProductOffer(raw: unknown) {
             "One or more products are not in your approved catalogue brands.",
           );
         }
-      } else {
-        const brand = await tx.brand.findFirst({
-          where: { id: line.proposedBrandId, companyId },
-          select: { id: true },
-        });
-        if (!brand) {
-          throw new ProductOfferDomainError(
-            "VALIDATION",
-            "Choose a valid brand for the new item.",
-          );
-        }
       }
     }
 
@@ -244,6 +234,11 @@ export async function submitProductOffer(raw: unknown) {
         });
       } else {
         const bytes = decodeMedia(line.media!.base64, line.media!.contentType);
+        // Link to a company brand only when the typed name matches one exactly (case-insensitive).
+        const matchedBrand = await tx.brand.findFirst({
+          where: { companyId, name: { equals: line.proposedBrandName, mode: "insensitive" } },
+          select: { id: true },
+        });
         await tx.productOfferItem.create({
           data: {
             id: itemId,
@@ -252,7 +247,9 @@ export async function submitProductOffer(raw: unknown) {
             supplierId,
             productId: null,
             proposedName: line.proposedName,
-            proposedBrandId: line.proposedBrandId,
+            proposedBrandId: matchedBrand?.id ?? null,
+            proposedBrandName: line.proposedBrandName,
+            proposedBarcode: line.proposedBarcode,
             quantityOffered: new Prisma.Decimal(line.quantity),
             unitPrice: new Prisma.Decimal(line.unitPrice),
             currencyCode: line.currencyCode,
@@ -363,7 +360,79 @@ export async function rejectProductOffer(raw: unknown) {
   });
 }
 
+/**
+ * Accept = the company agrees to buy. Every line must be a real company item the
+ * supplier may sell; no PO is created here (see placeProductOfferOrder).
+ */
 export async function acceptProductOffer(raw: unknown) {
+  const user = await requireStaffPermission("ALLOCATE_ORDER");
+  const parsed = acceptProductOfferSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ProductOfferDomainError("VALIDATION", parsed.error.issues[0]?.message ?? "Invalid accept.");
+  }
+  const { productOfferId } = parsed.data;
+
+  return prisma.$transaction(async (tx) => {
+    const offer = await tx.productOffer.findFirst({
+      where: { id: productOfferId, companyId: user.companyId },
+      include: {
+        items: { orderBy: { createdAt: "asc" } },
+        supplier: { select: { id: true, name: true, status: true, supportsAllBrands: true } },
+      },
+    });
+    if (!offer) throw new ProductOfferDomainError("NOT_FOUND", "Offer not found.");
+    if (offer.status === "ACCEPTED") return { productOfferId: offer.id }; // already accepted
+    if (offer.status !== "SUBMITTED") {
+      throw new ProductOfferDomainError("CONFLICT", "Only waiting offers can be accepted.");
+    }
+    if (offer.supplier.status !== "ACTIVE") {
+      throw new ProductOfferDomainError("CONFLICT", "Supplier is not active.");
+    }
+    if (!offer.items.length) throw new ProductOfferDomainError("VALIDATION", "Offer has no lines.");
+
+    for (const item of offer.items) {
+      const facts = await offerLineFacts(tx, {
+        companyId: user.companyId,
+        supplier: offer.supplier,
+        item,
+      });
+      if (!facts.ready) {
+        throw new ProductOfferDomainError(
+          "VALIDATION",
+          `"${item.proposedName ?? "An item"}" is not ready: link it to a company item and assign the brand and item to this supplier first.`,
+        );
+      }
+    }
+
+    const claimed = await tx.productOffer.updateMany({
+      where: { id: offer.id, companyId: user.companyId, status: "SUBMITTED" },
+      data: { status: "ACCEPTED", staffReviewedAt: new Date(), staffReviewedById: user.id },
+    });
+    if (claimed.count !== 1) {
+      throw new ProductOfferDomainError("CONFLICT", "Offer was already reviewed.", { retryable: true });
+    }
+    await writeAuditLog({
+      tx,
+      actorUserId: user.id,
+      entityType: "ProductOffer",
+      entityId: offer.id,
+      action: "ACCEPT",
+      beforeJson: { status: "SUBMITTED" },
+      afterJson: { status: "ACCEPTED" },
+    });
+    await notifySupplierUsers(tx, {
+      companyId: user.companyId,
+      supplierId: offer.supplierId,
+      title: "Offer accepted",
+      body: "The company accepted your offer. An order will follow.",
+      productOfferId: offer.id,
+    });
+    return { productOfferId: offer.id };
+  });
+}
+
+/** Second step: turn an ACCEPTED offer into a purchase order. */
+export async function placeProductOfferOrder(raw: unknown) {
   const user = await requireStaffPermission("ALLOCATE_ORDER");
   const parsed = acceptProductOfferSchema.safeParse(raw);
   if (!parsed.success) {
@@ -421,10 +490,10 @@ export async function acceptProductOffer(raw: unknown) {
         return result;
       }
     }
-    if (offer.status !== "SUBMITTED") {
+    if (offer.status !== "ACCEPTED") {
       throw new ProductOfferDomainError(
         "CONFLICT",
-        "Only waiting offers can be accepted.",
+        "Accept the offer before placing the order.",
       );
     }
     if (offer.supplier.status !== "ACTIVE") {
@@ -450,13 +519,9 @@ export async function acceptProductOffer(raw: unknown) {
       where: {
         id: offer.id,
         companyId: user.companyId,
-        status: "SUBMITTED",
+        status: "ACCEPTED",
       },
-      data: {
-        status: "CONVERTED_TO_ORDER",
-        staffReviewedAt: new Date(),
-        staffReviewedById: user.id,
-      },
+      data: { status: "CONVERTED_TO_ORDER" },
     });
     if (claimed.count !== 1) {
       throw new ProductOfferDomainError(
@@ -497,52 +562,13 @@ export async function acceptProductOffer(raw: unknown) {
         );
       }
 
-      let productId = item.productId;
+      // Accept already required every line to be a real company item.
+      const productId = item.productId;
       if (!productId) {
-        if (!item.proposedName?.trim() || !item.proposedBrandId) {
-          throw new ProductOfferDomainError(
-            "VALIDATION",
-            "New-item lines need a title and brand.",
-          );
-        }
-        const brand = await tx.brand.findFirst({
-          where: { id: item.proposedBrandId, companyId: user.companyId },
-          select: { id: true },
-        });
-        if (!brand) {
-          throw new ProductOfferDomainError(
-            "VALIDATION",
-            "New-item brand is invalid.",
-          );
-        }
-        productId = createId();
-        await tx.product.create({
-          data: {
-            id: productId,
-            companyId: user.companyId,
-            brandId: brand.id,
-            name: item.proposedName.trim(),
-            sku: item.proposedSku?.trim() || null,
-            masterStatus: "PROVISIONAL",
-            erpItemId: null,
-            isActive: true,
-          },
-        });
-        await tx.productOfferItem.update({
-          where: { id: item.id },
-          data: { productId },
-        });
-        await writeAuditLog({
-          tx,
-          actorUserId: user.id,
-          entityType: "Product",
-          entityId: productId,
-          action: "CREATE_PROVISIONAL_FROM_OFFER",
-          afterJson: {
-            productOfferItemId: item.id,
-            name: item.proposedName.trim(),
-          },
-        });
+        throw new ProductOfferDomainError(
+          "VALIDATION",
+          "Every line must be linked to a company item before placing the order.",
+        );
       }
 
       await tx.orderItem.create({
@@ -568,8 +594,8 @@ export async function acceptProductOffer(raw: unknown) {
       actorUserId: user.id,
       entityType: "ProductOffer",
       entityId: offer.id,
-      action: "ACCEPT",
-      beforeJson: { status: "SUBMITTED" },
+      action: "PLACE_ORDER",
+      beforeJson: { status: "ACCEPTED" },
       afterJson: {
         status: "CONVERTED_TO_ORDER",
         purchaseOrderId: po.id,
@@ -592,8 +618,8 @@ export async function acceptProductOffer(raw: unknown) {
     await notifySupplierUsers(tx, {
       companyId: user.companyId,
       supplierId: offer.supplierId,
-      title: "Offer accepted",
-      body: `Your offer was accepted as order ${po.orderNumber}. Confirm the order to schedule delivery.`,
+      title: "Order placed",
+      body: `Order ${po.orderNumber} was placed from your offer. Confirm the order to schedule delivery.`,
       productOfferId: offer.id,
     });
 

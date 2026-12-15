@@ -97,6 +97,7 @@ export async function distributeRequirementInTransaction(
     items: DistributePreviewItem[];
     recipients: DistributeRecipient[];
     responseDeadline: Date | null;
+    expectedDeliveryAt?: Date | null;
     now?: Date;
   },
 ): Promise<{
@@ -199,6 +200,7 @@ export async function distributeRequirementInTransaction(
         brandId: args.brandId,
         status: "NEW",
         responseDeadline: args.responseDeadline,
+        expectedDeliveryAt: args.expectedDeliveryAt ?? null,
         sentAt: now,
         items: {
           create: supplier.items.map((line) => ({

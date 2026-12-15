@@ -19,7 +19,7 @@ import { approvedProductPhoto } from "@/lib/supplier/catalogue-image";
 import { isOfferNotSelected } from "./closure-reasons";
 import { createUserNotification } from "@/lib/notifications";
 
-import { parseCalendarDateInput } from "@/lib/dates";
+import { parseCalendarDateInput, toCalendarDateInputValue } from "@/lib/dates";
 
 import { isPricingDomainError } from "@/lib/pricing/errors";
 import { recordSupplierAvailabilityPrice } from "@/lib/pricing/quotes";
@@ -408,6 +408,8 @@ export async function submitAvailability(raw: unknown) {
 
   let submittedCount = 0;
   let notifiedDecrease = false;
+  let changedDeliveryDate = false;
+  const expectedDay = toCalendarDateInputValue(request.expectedDeliveryAt);
 
   await prisma.$transaction(async (tx) => {
     for (const line of parsed.data.lines) {
@@ -438,6 +440,11 @@ export async function submitAvailability(raw: unknown) {
             [`${item.id}:date`]: "Enter a delivery date for this quantity.",
           },
         );
+      }
+
+      if (expectedDay && !treatAsNa) {
+        const days = line.splits?.length ? line.splits.map((s) => s.date) : [line.availableDate];
+        if (days.some((day) => day && day !== expectedDay)) changedDeliveryDate = true;
       }
 
       const existing = item.availabilityOffer;
@@ -765,6 +772,16 @@ export async function submitAvailability(raw: unknown) {
         : "A supplier submitted availability for a request.",
       entityId: request.id,
     });
+
+    if (changedDeliveryDate) {
+      await notifyCompanyStaff({
+        tx,
+        companyId: request.companyId,
+        title: "Supplier changed delivery date",
+        body: `A supplier proposed a delivery date different from your expected ${expectedDay}. Review the request.`,
+        entityId: request.id,
+      });
+    }
   });
 
   return { id: request.id, submittedCount };
@@ -943,6 +960,7 @@ export async function getSupplierRequestForSupplier(supplierRequestId: string) {
     id: request.id,
     status: request.status,
     responseDeadline: request.responseDeadline,
+    expectedDeliveryAt: request.expectedDeliveryAt,
     sentAt: request.sentAt,
     brandId: request.brandId,
     brand: request.brand,

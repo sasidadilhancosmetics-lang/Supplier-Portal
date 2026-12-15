@@ -210,6 +210,8 @@ enum ProductOfferStatus {
   STAFF_INTERESTED
   STAFF_NOT_INTERESTED
   SUPPLIER_RECONFIRMED
+  /// Company accepted the offer; no purchase order yet (placed as a separate step).
+  ACCEPTED
   CONVERTED_TO_ORDER
   EXPIRED
   CANCELLED
@@ -1093,6 +1095,8 @@ model SupplierRequest {
   status        SupplierRequestStatus @default(NEW)
   /// Optional staff-set response deadline (UTC). Display in user timezone.
   responseDeadline DateTime?
+  /// Company's expected delivery calendar day (UTC midnight). Supplier keeps it or proposes their own per line.
+  expectedDeliveryAt DateTime?
   sentAt        DateTime?
   respondedAt   DateTime?
   cancelledAt   DateTime?
@@ -1533,6 +1537,10 @@ model ProductOfferItem {
   /// Suggested code only — does not create or imply an ERP master item.
   proposedErpItemId String?
   proposedBrandId   String?
+  /// New (unassigned) item: brand as typed by the supplier. proposedBrandId is set only when it matches a company brand.
+  proposedBrandName String?
+  /// New item: barcode typed by the supplier. Kept on the offer only; Product.barcode stays Cosmo-sourced.
+  proposedBarcode   String?
   quantityOffered   Decimal? @db.Decimal(18, 4)
   unitPrice         Decimal? @db.Decimal(18, 2)
   currencyCode      String?

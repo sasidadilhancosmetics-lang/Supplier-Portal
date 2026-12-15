@@ -140,7 +140,7 @@ async function RequestList({
             const sent = formatDay(row.sentAt)
             const deadline = formatDay(row.responseDeadline)
             return (
-              <li key={row.id}>
+              <li key={row.id} className="flex flex-col gap-2">
                 <Link
                   href={row.href}
                   className="block rounded-xl border bg-card p-4 transition-colors duration-150 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40 motion-reduce:transition-none"
@@ -178,6 +178,14 @@ async function RequestList({
                     </span>
                   </div>
                 </Link>
+                {row.compareRequirementId ? (
+                  <Link
+                    href={`/staff/requests/compare/${row.compareRequirementId}`}
+                    className="w-fit text-sm font-medium underline underline-offset-4"
+                  >
+                    Compare supplier prices
+                  </Link>
+                ) : null}
               </li>
             )
           })}

@@ -11,6 +11,7 @@ import { AvailabilityResponseSummary } from "@/components/supplier/availability-
 import { ProductPhotoThumb } from "@/components/supplier/product-photo-viewer";
 import { buttonVariants } from "@/components/ui/button";
 import {
+  formatCalendarDate,
   formatDateTime,
   formatShortDateTime,
   toCalendarDateInputValue,
@@ -75,11 +76,14 @@ export function AvailabilityForm({
   supplierRequestId,
   items,
   returnTo,
+  expectedDeliveryAt,
 }: {
   supplierRequestId: string;
   items: ItemRow[];
   returnTo?: string;
+  expectedDeliveryAt?: Date | string | null;
 }) {
+  const expectedDate = toCalendarDateInputValue(expectedDeliveryAt);
   const unanswered = items.filter(itemNeedsAvailabilityAnswer);
   const collapseByDefault = shouldCollapseAvailabilityEditor(items);
   const hasExistingResponse = items.some(
@@ -95,7 +99,8 @@ export function AvailabilityForm({
         item.id,
         (item.offer?.splits?.length ? item.offer.splits : [{
           quantity: item.offer?.status !== "NOT_AVAILABLE" ? item.offer?.quantityDeclared ?? "" : "",
-          date: toCalendarDateInputValue(item.offer?.availableDate),
+          // Pre-fill the company's date so "accept" is just submitting.
+          date: toCalendarDateInputValue(item.offer?.availableDate) || expectedDate,
         }]).map((row, index) => ({ ...row, key: String(index) })),
       ]),
     ),
@@ -265,6 +270,14 @@ export function AvailabilityForm({
           </button>
         ) : null}
       </div>
+
+      {expectedDate ? (
+        <p className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm">
+          The company expects delivery on{" "}
+          <span className="font-semibold">{formatCalendarDate(expectedDeliveryAt)}</span>.
+          Keep this date, or change it on any item and the company will be told.
+        </p>
+      ) : null}
 
       {showBulk ? (
         <details className="group rounded-lg border">

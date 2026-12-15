@@ -8,7 +8,8 @@ import {
 describe("productOfferStatusLabel", () => {
   it("uses plain language for inbox statuses", () => {
     expect(productOfferStatusLabel("SUBMITTED")).toBe("Waiting");
-    expect(productOfferStatusLabel("CONVERTED_TO_ORDER")).toBe("Accepted");
+    expect(productOfferStatusLabel("ACCEPTED")).toBe("Accepted");
+    expect(productOfferStatusLabel("CONVERTED_TO_ORDER")).toBe("Order placed");
     expect(productOfferStatusLabel("STAFF_NOT_INTERESTED")).toBe("Rejected");
   });
 });

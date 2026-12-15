@@ -119,6 +119,7 @@ export default async function SupplierRequestBatchPage({
                 <AvailabilityForm
                   supplierRequestId={request.id}
                   items={request.items}
+                  expectedDeliveryAt={request.expectedDeliveryAt}
                   returnTo={`/supplier/requests/batch/${batchId}`}
                 />
               </>

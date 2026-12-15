@@ -361,6 +361,7 @@ export function OsfBoardBucketView() {
   } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [expectedDate, setExpectedDate] = useState("");
   const enrichedKeyRef = useRef("");
 
   const bucketStateKey = bucket.map((item) => item.workingItemId).join("|");
@@ -613,7 +614,10 @@ export function OsfBoardBucketView() {
       return;
     }
     startTransition(async () => {
-      const result = await sendOsfBoardBulkAllocationAction({ allocations });
+      const result = await sendOsfBoardBulkAllocationAction({
+        allocations,
+        expectedDeliveryDate: expectedDate,
+      });
       if (!result.ok) {
         setError(result.error ?? "Unable to send requests.");
         return;
@@ -877,7 +881,17 @@ export function OsfBoardBucketView() {
             })}
           </ul>
 
-          <div className="sticky bottom-0 z-10 flex flex-wrap gap-2 border-t bg-background/95 py-3 backdrop-blur-sm">
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-end gap-2 border-t bg-background/95 py-3 backdrop-blur-sm">
+            <label className="flex flex-col gap-1">
+              <span className="text-sm font-medium">Expected delivery date</span>
+              <input
+                type="date"
+                value={expectedDate}
+                disabled={pending}
+                onChange={(event) => setExpectedDate(event.target.value)}
+                className="min-h-11 rounded-lg border border-border bg-background px-3 text-sm"
+              />
+            </label>
             <button
               type="button"
               disabled={pending || !bucket.length}
