@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 
+import { CancelledNotice } from "@/components/orders/cancelled-notice"
 import { SupplierRequestStatusBadge } from "@/components/staff/supplier-request-status-badge"
 import { WithdrawRequestButton } from "@/components/staff/withdraw-request-button"
 import { ProductPhotoThumb } from "@/components/supplier/product-photo-viewer"
@@ -166,6 +167,17 @@ export default async function CompanyRequestDetailPage({ params }: PageProps) {
           </div>
         </div>
       </div>
+
+      {request.purchaseOrders
+        .filter((po) => po.status === "CANCELLED" || po.status === "PARTIALLY_CANCELLED")
+        .map((po) => (
+          <Link key={po.id} href={`/staff/orders/${po.id}`} className="block">
+            <CancelledNotice
+              title={`${po.orderNumber ?? po.id} ${po.status === "CANCELLED" ? "cancelled" : "partially cancelled"}`}
+              reason={po.cancelReason}
+            />
+          </Link>
+        ))}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Items" value={lines.length} />

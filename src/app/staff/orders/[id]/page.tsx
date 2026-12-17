@@ -85,7 +85,7 @@ export default async function PurchaseOrderDetailPage({ params }: PageProps) {
       </div>
 
       {isCancelled ? (
-        <CancelledNotice partial={po.status === "PARTIALLY_CANCELLED"} reason={po.cancelReason} />
+        <CancelledNotice title={po.status === "PARTIALLY_CANCELLED" ? "Order partially cancelled" : "Order cancelled"} reason={po.cancelReason} />
       ) : null}
 
       {po.coverage.length > 0 ? (

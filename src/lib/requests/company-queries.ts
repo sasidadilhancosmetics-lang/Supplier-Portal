@@ -275,7 +275,7 @@ export async function getCompanySupplierRequest(supplierRequestId: string) {
       items: { some: { availabilityOffer: { requestItem: { supplierRequestId: request.id } } } },
     },
     orderBy: { createdAt: "asc" },
-    select: { id: true, orderNumber: true },
+    select: { id: true, orderNumber: true, status: true, cancelReason: true },
   });
 
   return {
