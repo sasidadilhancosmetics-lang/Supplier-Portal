@@ -22,7 +22,6 @@ export function CatalogueCard({ product, showDetailLink = true }: {
   const [updatedPrice, setUpdatedPrice] = useState<CataloguePriceState["saved"]>();
   const [key, setKey] = useState("");
   const [unitPrice, setUnitPrice] = useState("");
-  const [moq, setMoq] = useState("");
   const cardRef = useRef<HTMLElement>(null);
   const unitPriceRef = useRef<HTMLInputElement>(null);
   const priceActionRef = useRef<HTMLButtonElement>(null);
@@ -91,11 +90,6 @@ export function CatalogueCard({ product, showDetailLink = true }: {
             <input ref={unitPriceRef} required name="unitPrice" inputMode="decimal" value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} disabled={pending}
               className="min-h-11 w-full min-w-0 rounded-md border bg-background px-2 text-base" maxLength={19} />
           </label>
-          <label className="grid gap-1 text-sm">
-            Minimum order quantity (optional)
-            <input name="moq" inputMode="decimal" value={moq} onChange={(event) => setMoq(event.target.value)} disabled={pending}
-              className="min-h-11 w-full min-w-0 rounded-md border bg-background px-2 text-base" maxLength={19} />
-          </label>
           {state.message ? <p role="alert" className="text-sm text-destructive">{state.message}</p> : null}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={pending} className="min-h-11">{pending ? "Saving…" : "Save price"}</Button>
@@ -109,7 +103,6 @@ export function CatalogueCard({ product, showDetailLink = true }: {
         <Button ref={priceActionRef} type="button" className="min-h-11 w-full sm:w-fit" onClick={() => {
           setKey(crypto.randomUUID());
           setUnitPrice(price.unitPrice ?? "");
-          setMoq(price.moq ?? "");
           setSaved(false);
           setEditing(true);
         }}>{price.unitPrice ? "Update Price" : "Add Price"}</Button>

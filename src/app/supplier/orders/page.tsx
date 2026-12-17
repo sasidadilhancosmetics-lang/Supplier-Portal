@@ -107,7 +107,7 @@ async function OrderList({
                     >
                       {row.orderNumber ?? row.id}
                     </Link>
-                    <Badge variant="outline">
+                    <Badge variant={row.status.endsWith("CANCELLED") ? "destructive" : "outline"}>
                       {supplierPurchaseOrderStatusLabel(row.status)}
                     </Badge>
                   </div>

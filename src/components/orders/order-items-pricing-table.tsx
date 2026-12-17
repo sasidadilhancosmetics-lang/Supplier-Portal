@@ -1,9 +1,13 @@
+import Link from "next/link";
+
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { formatCalendarDate, formatDateTime } from "@/lib/dates";
 import {
   orderLinePriceView,
   orderPriceTotalsView,
 } from "@/lib/orders/order-pricing";
+import { cn } from "@/lib/utils";
 
 type OrderItemRow = {
   id: string;
@@ -31,11 +35,14 @@ export function OrderItemsPricingTable({
   currencyCode,
   showReserve = false,
   showLineStatus = false,
+  showReorder = false,
 }: {
   items: OrderItemRow[];
   currencyCode?: string | null;
   showReserve?: boolean;
   showLineStatus?: boolean;
+  /** Staff only: link cancelled lines to the OSF board to send a fresh request. */
+  showReorder?: boolean;
 }) {
   const lineViews = items.map((item) =>
     orderLinePriceView({
@@ -82,6 +89,14 @@ export function OrderItemsPricingTable({
                       {item.product.sku ?? "—"}
                       {item.product.barcode ? ` · Barcode ${item.product.barcode}` : ""}
                     </div>
+                    {showReorder && item.product.sku && Number(item.quantityCancelled.toString()) > 0 ? (
+                      <Link
+                        href={`/staff/osf?${new URLSearchParams({ q: item.product.sku })}`}
+                        className={cn(buttonVariants({ className: "mt-2 min-h-11" }))}
+                      >
+                        Reorder
+                      </Link>
+                    ) : null}
                   </td>
                   <td className="px-3 py-3 tabular-nums">
                     {item.quantityOrdered.toString()}

@@ -11,11 +11,10 @@ export function PurchaseOrderStatusBadge({
     status === "CONFIRMED" || status === "DELIVERED"
       ? "success"
       : status === "SENT" ||
-          status === "PARTIALLY_DELIVERED" ||
-          status === "PARTIALLY_CANCELLED"
+          status === "PARTIALLY_DELIVERED"
         ? "warning"
-        : status === "CANCELLED"
-          ? "secondary"
+        : status === "CANCELLED" || status === "PARTIALLY_CANCELLED"
+          ? "destructive"
           : "outline"
 
   return (

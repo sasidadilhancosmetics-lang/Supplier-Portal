@@ -22,6 +22,8 @@ const supplier: AuthState = { status: "provisioned", user: {
   supplierId: "fixture-supplier", role: "SUPPLIER", isActive: true,
 } };
 
+vi.mock("@/app/notifications/actions", () => ({}));
+
 function render(pathname: string, auth = supplier) {
   route.pathname = pathname;
   return renderToStaticMarkup(createElement(SiteHeader, {
@@ -36,14 +38,18 @@ describe("Supplier workspace sidebar", () => {
     expect(html).toContain('aria-controls="supplier-sidebar-links"');
     expect(html).toContain('aria-label="Open supplier menu"');
     expect(html).toContain('aria-label="Notifications, 3 unread"');
-    for (const item of navItemsForAuth(supplier)) expect(html).toContain(`href="${item.href}"`);
+    for (const item of navItemsForAuth(supplier)) {
+      // Notifications open in the bell popup, so there is no page link.
+      if (item.href === "/supplier/notifications") expect(html).not.toContain(`href="${item.href}"`);
+      else expect(html).toContain(`href="${item.href}"`);
+    }
     expect(html).not.toContain('href="/admin');
     expect(html).not.toContain('href="/staff');
     expect(html).not.toContain('aria-label="Primary"');
     expect(html).not.toContain('href="/auth/logout"'); // Account popup controls logout, never a prefetched nav item.
   });
 
-  it.each(["requests", "catalogue", "orders", "deliveries", "notifications", "profile"])(
+  it.each(["requests", "catalogue", "orders", "deliveries", "profile"])(
     "highlights %s on nested pages rather than Dashboard", (section) => {
       const html = render(`/supplier/${section}/fixture`);
       const activeLinks = html.match(/<a\b[^>]*aria-current="page"[^>]*>/g) ?? [];

@@ -114,7 +114,6 @@ export function AvailabilityForm({
     ),
   );
   const [notesOpen, setNotesOpen] = useState<Record<string, boolean>>({});
-  const [confirmSubmit, setConfirmSubmit] = useState(false);
   const editedPrices = useRef(new Set<string>());
   const [savedPriceFeedback, setSavedPriceFeedback] = useState<Record<string, string>>({});
 
@@ -245,9 +244,6 @@ export function AvailabilityForm({
   const primarySubmitLabel = hasExistingResponse
     ? "Save Changes"
     : "Submit Response";
-  const confirmSubmitLabel = hasExistingResponse
-    ? "Confirm save"
-    : "Confirm submit";
 
   return (
     <div className="flex flex-col gap-6">
@@ -258,10 +254,7 @@ export function AvailabilityForm({
         {collapseByDefault || unanswered.length === 0 ? (
           <button
             type="button"
-            onClick={() => {
-              setEditing(false);
-              setConfirmSubmit(false);
-            }}
+            onClick={() => setEditing(false)}
             className={cn(
               buttonVariants({ variant: "outline", className: "min-h-11" }),
             )}
@@ -647,46 +640,18 @@ export function AvailabilityForm({
           >
             {draftPending || autoDraftPending ? "Saving draft…" : "Save draft"}
           </button>
-          {!confirmSubmit ? (
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => setConfirmSubmit(true)}
-              className={cn(
-                buttonVariants({ className: "min-h-11 w-full sm:w-auto" }),
-              )}
-            >
-              {primarySubmitLabel}
-            </button>
-          ) : (
-            <>
-              <button
-                type="submit"
-                form="availability-form"
-                formAction={submitAction}
-                disabled={pending || autoDraftPending}
-                aria-busy={submitPending}
-                className={cn(
-                  buttonVariants({ className: "min-h-11 w-full sm:w-auto" }),
-                )}
-              >
-                {submitPending ? "Submitting…" : confirmSubmitLabel}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmSubmit(false)}
-                disabled={pending}
-                className={cn(
-                  buttonVariants({
-                    variant: "outline",
-                    className: "min-h-11 w-full sm:w-auto",
-                  }),
-                )}
-              >
-                Cancel
-              </button>
-            </>
-          )}
+          <button
+            type="submit"
+            form="availability-form"
+            formAction={submitAction}
+            disabled={pending || autoDraftPending}
+            aria-busy={submitPending}
+            className={cn(
+              buttonVariants({ className: "min-h-11 w-full sm:w-auto" }),
+            )}
+          >
+            {submitPending ? "Submitting…" : primarySubmitLabel}
+          </button>
         </div>
       </div>
     </div>
