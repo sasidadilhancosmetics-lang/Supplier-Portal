@@ -12,6 +12,8 @@ import { supplierRequestListAction } from "@/lib/supplier/request-list-actions";
 import { supplierRequestStatusLabel } from "@/lib/supplier/request-labels";
 import { cn } from "@/lib/utils";
 
+import { isAwaitingSupplierReply } from "@/lib/requests/status-labels"
+
 export const metadata: Metadata = {
   title: "Requests",
   description: "Supplier requests awaiting your availability response.",
@@ -173,9 +175,9 @@ async function RequestList({
                             Sent {formatDateTime(row.sentAt)}
                           </p>
                         ) : null}
-                        {row.responseDeadline ? (
+                        {isAwaitingSupplierReply(row.status) && row.responseDeadline ? (
                           <p className="mt-0.5">
-                            Reply by {formatDateTime(row.responseDeadline)}
+                            Reply due {formatDateTime(row.responseDeadline)}
                           </p>
                         ) : null}
                       </div>

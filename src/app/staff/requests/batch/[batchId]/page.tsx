@@ -14,7 +14,7 @@ import {
   type SupplierResponseState,
 } from "@/lib/requests/comparison-state"
 import { isRequestDomainError } from "@/lib/requests/errors"
-import { staffSupplierRequestNextAction } from "@/lib/requests/status-labels"
+import { staffSupplierRequestNextAction, isAwaitingSupplierReply } from "@/lib/requests/status-labels"
 import { cn } from "@/lib/utils"
 
 export const instant = false
@@ -78,8 +78,8 @@ export default async function StaffRequestBatchPage({
                 {" · "}
                 {batch.itemCount} item{batch.itemCount === 1 ? "" : "s"}
                 {batch.sentAt ? ` · Sent ${formatDateTime(batch.sentAt)}` : ""}
-                {batch.responseDeadline
-                  ? ` · Reply by ${formatDateTime(batch.responseDeadline)}`
+                {isAwaitingSupplierReply(batch.status) && batch.responseDeadline
+                  ? ` · Reply due ${formatDateTime(batch.responseDeadline)}`
                   : ""}
               </p>
               <p className="text-sm text-muted-foreground">
