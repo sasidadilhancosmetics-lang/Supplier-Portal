@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   staffSupplierRequestNextAction,
   staffSupplierRequestStatusLabel,
+  isAwaitingSupplierReply,
 } from "./status-labels"
 
 describe("staffSupplierRequestStatusLabel", () => {
@@ -25,4 +26,9 @@ describe("staffSupplierRequestNextAction", () => {
     )
     expect(staffSupplierRequestNextAction("NEW").emphasize).toBe(false)
   })
+})
+
+it("shows a reply due date only while a reply is owed", () => {
+  expect(["NEW", "PARTIALLY_RESPONDED", "RESPONDED", "CLOSED", "CANCELLED"].filter(isAwaitingSupplierReply))
+    .toEqual(["NEW", "PARTIALLY_RESPONDED"])
 })

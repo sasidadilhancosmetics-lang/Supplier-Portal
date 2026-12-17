@@ -21,6 +21,8 @@ import {
 import { isRequestDomainError } from "@/lib/requests/errors"
 import { cn } from "@/lib/utils"
 
+import { isAwaitingSupplierReply } from "@/lib/requests/status-labels"
+
 export const instant = false
 
 type PageProps = { params: Promise<{ id: string }> }
@@ -117,7 +119,7 @@ export default async function CompanyRequestDetailPage({ params }: PageProps) {
               <p className="text-sm text-muted-foreground">
                 {`Ref ${request.reference} · `}
                 Sent {formatDateTime(request.sentAt)}
-                {request.responseDeadline ? ` · Reply by ${formatDateTime(request.responseDeadline)}` : ""}
+                {isAwaitingSupplierReply(request.status) && request.responseDeadline ? ` · Reply due ${formatDateTime(request.responseDeadline)}` : ""}
                 {request.expectedDeliveryAt ? ` · Expected delivery ${formatCalendarDate(request.expectedDeliveryAt)}` : ""}
                 {request.respondedAt ? ` · Answered ${formatDateTime(request.respondedAt)}` : ""}
               </p>

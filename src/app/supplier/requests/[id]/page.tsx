@@ -13,6 +13,8 @@ import { isRequestDomainError } from "@/lib/requests/errors";
 import { supplierRequestStatusLabel } from "@/lib/supplier/request-labels";
 import { cn } from "@/lib/utils";
 
+import { isAwaitingSupplierReply } from "@/lib/requests/status-labels"
+
 export const instant = false;
 
 type PageProps = {
@@ -66,8 +68,8 @@ export default async function SupplierRequestDetailPage({
             {request.reference ? `Ref ${request.reference} · ` : ""}
             {request.items.length} item
             {request.items.length === 1 ? "" : "s"}
-            {request.responseDeadline
-              ? ` · Reply by ${formatDateTime(request.responseDeadline)}`
+            {isAwaitingSupplierReply(request.status) && request.responseDeadline
+              ? ` · Reply due ${formatDateTime(request.responseDeadline)}`
               : ""}
           </p>
         </div>

@@ -7,7 +7,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { PORTAL_DISPLAY_TIMEZONE } from "@/lib/dates"
 import { isRequestDomainError } from "@/lib/requests/errors"
 import { listCompanySupplierRequests } from "@/lib/requests/company-queries"
-import { staffSupplierRequestNextAction } from "@/lib/requests/status-labels"
+import { staffSupplierRequestNextAction, isAwaitingSupplierReply } from "@/lib/requests/status-labels"
 import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = {
@@ -159,7 +159,7 @@ async function RequestList({
                         {" · "}
                         {row.itemCount} item{row.itemCount === 1 ? "" : "s"}
                         {sent ? ` · Sent ${sent}` : ""}
-                        {deadline ? ` · Reply by ${deadline}` : ""}
+                        {isAwaitingSupplierReply(row.status) && deadline ? ` · Reply due ${deadline}` : ""}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {action.hint}

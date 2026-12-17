@@ -56,3 +56,8 @@ export function staffSupplierRequestNextAction(status: string): {
       }
   }
 }
+
+/** "Reply due" only makes sense while the supplier still owes an answer. */
+export function isAwaitingSupplierReply(status: string): boolean {
+  return status === "NEW" || status === "PARTIALLY_RESPONDED"
+}

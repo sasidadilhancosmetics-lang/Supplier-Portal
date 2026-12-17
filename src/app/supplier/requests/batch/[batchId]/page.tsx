@@ -16,6 +16,8 @@ import {
 } from "@/lib/supplier/request-labels";
 import { cn } from "@/lib/utils";
 
+import { isAwaitingSupplierReply } from "@/lib/requests/status-labels"
+
 export const instant = false;
 
 type PageProps = {
@@ -65,8 +67,8 @@ export default async function SupplierRequestBatchPage({
           </div>
           <p className="text-sm text-muted-foreground">
             {batch.itemCount} item{batch.itemCount === 1 ? "" : "s"}
-            {batch.responseDeadline
-              ? ` · Reply by ${formatDateTime(batch.responseDeadline)}`
+            {isAwaitingSupplierReply(batch.status) && batch.responseDeadline
+              ? ` · Reply due ${formatDateTime(batch.responseDeadline)}`
               : ""}
           </p>
           <p className="text-sm text-muted-foreground">
