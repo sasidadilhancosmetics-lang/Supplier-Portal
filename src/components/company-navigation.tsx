@@ -15,6 +15,7 @@ import {
 
 import { AuthControls } from "@/components/auth-controls";
 import { BrandLogo } from "@/components/brand-logo";
+import { NotificationBell } from "@/components/notification-bell";
 import { activeCompanyDestination, groupCompanySidebar, type NavItem } from "@/lib/auth/nav";
 import type { AuthState } from "@/lib/auth/types";
 import { cn } from "@/lib/utils";
@@ -250,7 +251,7 @@ export function WorkspaceNavigation({ auth, navItems, pathname, homeHref, worksp
   const notifications = navItems.find((item) => item.href === (workspace === "supplier" ? "/supplier/notifications" : "/staff/notifications"));
   const unread = notifications?.badgeCount ?? 0;
   const groups = workspace === "supplier"
-    ? [{ label: null, links: [...navItems] }]
+    ? [{ label: null, links: navItems.filter((item) => item.href !== "/supplier/notifications") }]
     : groupCompanySidebar(navItems, pathname);
   const sidebarItems = groups.flatMap(({ links }) => links);
   const active = activeCompanyDestination(pathname, notifications ? [...sidebarItems, notifications] : sidebarItems);
@@ -338,20 +339,10 @@ export function WorkspaceNavigation({ auth, navItems, pathname, homeHref, worksp
           <span title={context} className="min-w-0 flex-1 truncate text-sm font-semibold sm:text-base">{context}</span>
 
           {notifications ? (
-            <HoverPrefetchLink
-              href={notifications.href}
-              aria-current={active === notifications ? "page" : undefined}
-              aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
-              title="Notifications"
-              className={cn(buttonClass, "relative", active === notifications && "bg-secondary text-primary")}
-            >
+            <NotificationBell workspace={workspace === "supplier" ? "supplier" : "company"} unread={unread}
+              className={cn(buttonClass, active === notifications && "bg-secondary text-primary")}>
               <Icon name="Notifications" />
-              {unread > 0 ? (
-                <span aria-hidden="true" className="absolute end-0 top-0 min-w-4 rounded-md bg-primary px-1 text-center text-[10px] font-semibold text-primary-foreground">
-                  {unread > 99 ? "99+" : unread}
-                </span>
-              ) : null}
-            </HoverPrefetchLink>
+            </NotificationBell>
           ) : null}
 
           <Popover.Root>

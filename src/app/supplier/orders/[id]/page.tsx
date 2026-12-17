@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CancelledNotice } from "@/components/orders/cancelled-notice";
 import { OrderItemsPricingTable } from "@/components/orders/order-items-pricing-table";
 import { CancelOrderForm } from "@/components/supplier/cancel-order-form";
 import { ConfirmOrderForm } from "@/components/supplier/confirm-order-form";
@@ -112,7 +113,7 @@ export default async function SupplierOrderDetailPage({ params }: PageProps) {
             <h1 className="text-3xl font-semibold tracking-tight">
               {orderNumber}
             </h1>
-            <Badge variant="outline">
+            <Badge variant={isCancelled ? "destructive" : "outline"}>
               {supplierPurchaseOrderStatusLabel(po.status)}
             </Badge>
           </div>
@@ -129,11 +130,6 @@ export default async function SupplierOrderDetailPage({ params }: PageProps) {
           {plannedDates.length ? (
             <p className="text-sm font-medium" role="status">
               Delivery planned: {plannedDates.join(", ")}
-            </p>
-          ) : null}
-          {isCancelled && po.cancelReason ? (
-            <p className="text-sm leading-6 text-muted-foreground">
-              Reason: {po.cancelReason}
             </p>
           ) : null}
         </div>
@@ -174,6 +170,10 @@ export default async function SupplierOrderDetailPage({ params }: PageProps) {
           </Link>
         </div>
       </div>
+
+      {isCancelled ? (
+        <CancelledNotice partial={po.status === "PARTIALLY_CANCELLED"} reason={po.cancelReason} />
+      ) : null}
 
       <section
         className="rounded-lg border border-border p-4"

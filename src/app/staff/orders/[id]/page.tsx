@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CancelledNotice } from "@/components/orders/cancelled-notice";
 import { OrderItemsPricingTable } from "@/components/orders/order-items-pricing-table";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -41,7 +42,7 @@ export default async function PurchaseOrderDetailPage({ params }: PageProps) {
             <h1 className="text-3xl font-semibold tracking-tight">
               {po.orderNumber ?? po.id}
             </h1>
-            <Badge variant="outline">
+            <Badge variant={isCancelled ? "destructive" : "outline"}>
               {staffPurchaseOrderStatusLabel(po.status)}
             </Badge>
           </div>
@@ -62,11 +63,6 @@ export default async function PurchaseOrderDetailPage({ params }: PageProps) {
               ? ` · Cancelled ${formatDateTime(po.cancelledAt)}`
               : ""}
           </p>
-          {isCancelled && po.cancelReason ? (
-            <p className="text-sm leading-6 text-muted-foreground">
-              Cancellation reason: {po.cancelReason}
-            </p>
-          ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
@@ -87,6 +83,10 @@ export default async function PurchaseOrderDetailPage({ params }: PageProps) {
           </Link>
         </div>
       </div>
+
+      {isCancelled ? (
+        <CancelledNotice partial={po.status === "PARTIALLY_CANCELLED"} reason={po.cancelReason} />
+      ) : null}
 
       {po.coverage.length > 0 ? (
         <section className="flex flex-col gap-3 rounded-lg border p-4">
@@ -138,6 +138,7 @@ export default async function PurchaseOrderDetailPage({ params }: PageProps) {
         currencyCode={po.currencyCode}
         showReserve
         showLineStatus
+        showReorder
       />
     </div>
   );
