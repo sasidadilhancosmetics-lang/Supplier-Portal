@@ -106,8 +106,9 @@ export function SupplierComparisonBoard({
   const needsApproval = useMemo(() => {
     const byItem = new Map<string, number>();
     for (const line of selection) {
-      byItem.set(line.item.requirementItemId, (byItem.get(line.item.requirementItemId) ?? 0) + Number(line.quantity));
       if (Number(line.quantity) + Number(line.row.quantityOrderedActive) > Number(line.row.quantityRequested)) return true;
+      if (line.row.otherRequest) continue // its own request's plan is checked on the server
+      byItem.set(line.item.requirementItemId, (byItem.get(line.item.requirementItemId) ?? 0) + Number(line.quantity));
     }
     return items.some((item) => (byItem.get(item.requirementItemId) ?? 0) > Number(item.remainingPlan));
   }, [selection, items]);
@@ -317,6 +318,7 @@ export function SupplierComparisonBoard({
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <span className="truncate font-medium">{row.supplier.name}</span>
                         <Badge variant={stateBadge[row.state]}>{supplierResponseStateLabel(row.state)}</Badge>
+                        {row.otherRequest ? <Badge variant="outline">Other request</Badge> : null}
                       </div>
 
                       <div>

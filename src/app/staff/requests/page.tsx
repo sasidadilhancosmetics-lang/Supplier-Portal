@@ -166,7 +166,7 @@ async function RequestList({
                         {isAwaitingSupplierReply(row.status) && deadline ? ` · Reply due ${deadline}` : ""}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {action.hint}
+                        {direct ? "Compare supplier prices and place the order" : action.hint}
                       </p>
                     </div>
                     <span
@@ -178,7 +178,7 @@ async function RequestList({
                         }),
                       )}
                     >
-                      {action.label}
+                      {direct ? "Compare & order" : action.label}
                     </span>
                   </div>
                 </Link>
@@ -250,7 +250,7 @@ export default function StaffRequestsPage({ searchParams }: PageProps) {
             </h1>
             <p className="text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
               Requests you sent to suppliers. Use Respond to filter replies, then
-              open a request to allocate from lines with an active reserve.
+              Compare & order to see supplier prices and place the PO.
             </p>
           </div>
         </div>
