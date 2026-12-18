@@ -139,8 +139,8 @@ async function RequestList({
             const action = staffSupplierRequestNextAction(row.status)
             // Answered rows go straight to the compare board (price + order in one place).
             const direct =
-              row.compareRequirementId && (row.status === "RESPONDED" || row.status === "PARTIALLY_RESPONDED")
-            const href = direct ? `/staff/requests/compare/${row.compareRequirementId}` : row.href
+              row.compareHref && (row.status === "RESPONDED" || row.status === "PARTIALLY_RESPONDED")
+            const href = (direct && row.compareHref) || row.href
             const sent = formatDay(row.sentAt)
             const deadline = formatDay(row.responseDeadline)
             return (

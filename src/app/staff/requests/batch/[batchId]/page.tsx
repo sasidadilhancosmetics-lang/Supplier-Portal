@@ -14,7 +14,8 @@ import {
   type SupplierResponseState,
 } from "@/lib/requests/comparison-state"
 import { isRequestDomainError } from "@/lib/requests/errors"
-import { staffSupplierRequestNextAction, isAwaitingSupplierReply } from "@/lib/requests/status-labels"
+import { compareHref } from "@/lib/requests/company-queries"
+import { isAwaitingSupplierReply } from "@/lib/requests/status-labels"
 import { cn } from "@/lib/utils"
 
 export const instant = false
@@ -57,6 +58,8 @@ export default async function StaffRequestBatchPage({
     throw error
   }
 
+  const compare = compareHref(batch.brands.map((request) => request.requirement.id))
+
   return (
     <div className="flex flex-col gap-6">
       <div className="overflow-hidden rounded-2xl border bg-card">
@@ -83,28 +86,33 @@ export default async function StaffRequestBatchPage({
                   : ""}
               </p>
               <p className="text-sm text-muted-foreground">
-                One board send — brands and items below. Open a brand to review
-                or allocate.
+                One board send — all brands and items below.
               </p>
             </div>
-            <Link
-              href="/staff/requests"
-              className={cn(
-                buttonVariants({
-                  variant: "outline",
-                  className: "min-h-11 w-fit shrink-0",
-                }),
-              )}
-            >
-              Back
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              {compare && (batch.status === "RESPONDED" || batch.status === "PARTIALLY_RESPONDED") ? (
+                <Link href={compare} className={cn(buttonVariants({ className: "min-h-11 w-fit shrink-0" }))}>
+                  Compare &amp; order
+                </Link>
+              ) : null}
+              <Link
+                href="/staff/requests"
+                className={cn(
+                  buttonVariants({
+                    variant: "outline",
+                    className: "min-h-11 w-fit shrink-0",
+                  }),
+                )}
+              >
+                Back
+              </Link>
+            </div>
           </div>
         </div>
       </div>
 
       <div className="flex flex-col gap-8">
         {batch.brands.map((request) => {
-          const action = staffSupplierRequestNextAction(request.status)
           return (
             <section
               key={request.id}
@@ -121,17 +129,6 @@ export default async function StaffRequestBatchPage({
                   </h2>
                   <SupplierRequestStatusBadge status={request.status} />
                 </div>
-                <Link
-                  href={`/staff/requests/${request.id}`}
-                  className={cn(
-                    buttonVariants({
-                      variant: action.emphasize ? "default" : "outline",
-                      className: "min-h-11 justify-center",
-                    }),
-                  )}
-                >
-                  {action.label}
-                </Link>
               </div>
 
               <ul className="flex flex-col gap-3">
