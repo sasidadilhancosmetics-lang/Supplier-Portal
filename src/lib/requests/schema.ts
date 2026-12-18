@@ -51,6 +51,11 @@ const availabilityLineBase = z
       if (value === "" || value === null || value === undefined) return null;
       return value;
     }, z.union([z.null(), z.coerce.number().finite().gt(0)]).optional()),
+    /** Optional cash price, only used when the company asked for it. */
+    cashPrice: z.preprocess((value) => {
+      if (value === "" || value === null || value === undefined) return null;
+      return value;
+    }, z.union([z.null(), z.coerce.number().finite().gt(0)]).optional()),
     availableDate: z
       .string()
       .trim()

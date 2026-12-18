@@ -1131,6 +1131,8 @@ model RequestItem {
   requirementItemId String?
   productId         String
   quantityRequested Decimal  @db.Decimal(18, 4)
+  /// Staff asked this supplier for an optional cash price on this line.
+  cashPriceRequested Boolean @default(false)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -1169,6 +1171,8 @@ model AvailabilityOffer {
   /// Sum(quantityOrdered - quantityCancelled) for linked order lines. Tx-maintained.
   quantityOrderedActive Decimal                 @default(0) @db.Decimal(18, 4)
   unitPrice             Decimal?                @db.Decimal(18, 2)
+  /// Supplier's optional cash price (only when staff asked). Normal unitPrice is unchanged.
+  cashPrice             Decimal?                @db.Decimal(18, 2)
   currencyCode          String?
   availableDate         DateTime?
   availableSplits       Json?
@@ -1330,6 +1334,8 @@ model PurchaseOrder {
   currencyCode               String?
   originalExpectedDeliveryAt DateTime?
   confirmedAt                DateTime?
+  /// Credit period (days) the supplier gives; set at confirm, null for all-cash orders.
+  creditDays                 Int?
   cancelledAt                DateTime?
   cancelReason               String?
   version                    Int                 @default(1)
@@ -1371,6 +1377,8 @@ model OrderItem {
   /// Denormalized sum of VERIFIED DeliveryItem qty for this line. GRN snapshots preserved separately.
   quantityVerifiedReceived   Decimal         @default(0) @db.Decimal(18, 4)
   unitPrice                  Decimal?        @db.Decimal(18, 2)
+  /// Line was ordered at the supplier's cash price.
+  isCashPrice                Boolean         @default(false)
   /// Quote used as the agreed unit price at allocation time (nullable for legacy lines).
   priceQuoteId               String?
   /// Agreement status snapshot at allocation (immutable after create).

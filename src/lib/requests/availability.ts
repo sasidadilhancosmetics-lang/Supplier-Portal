@@ -283,6 +283,7 @@ export async function saveAvailabilityDraft(raw: unknown) {
             status: "DRAFT",
             quantityDeclared: new PrismaNS.Decimal(declared),
             unitPrice: draftPrice,
+            cashPrice: draftPrice ? cashPriceFor(item, line) : null,
             currencyCode: draftPrice ? "LKR" : null,
             availableDate: line.notAvailable ? null : availableDate,
             availableSplits: persistedSplits(line),
@@ -319,6 +320,7 @@ export async function saveAvailabilityDraft(raw: unknown) {
             status: "DRAFT",
             quantityDeclared: new PrismaNS.Decimal(declared),
             unitPrice: draftPrice,
+            cashPrice: draftPrice ? cashPriceFor(item, line) : null,
             currencyCode: draftPrice ? "LKR" : null,
             availableDate: line.notAvailable ? null : availableDate,
             availableSplits: persistedSplits(line),
@@ -364,6 +366,14 @@ export async function saveAvailabilityDraft(raw: unknown) {
  * Null unanswered lines are left unchanged (stay pending).
  * Concurrent protection via offer.version.
  */
+/** Cash price is stored only when the company asked for it on this line. */
+function cashPriceFor(
+  item: { cashPriceRequested: boolean },
+  line: { cashPrice?: number | null },
+) {
+  return item.cashPriceRequested && line.cashPrice != null ? new PrismaNS.Decimal(line.cashPrice) : null;
+}
+
 export async function submitAvailability(raw: unknown) {
   const parsed = submitAvailabilitySchema.safeParse(raw);
   if (!parsed.success) {
@@ -544,6 +554,7 @@ export async function submitAvailability(raw: unknown) {
             status: nextStatus,
             quantityDeclared: new PrismaNS.Decimal(qty),
             unitPrice: nextUnitPrice,
+            cashPrice: nextUnitPrice ? cashPriceFor(item, line) : null,
             currencyCode: nextUnitPrice
               ? (priorAgreement?.currencyCode ?? "LKR")
               : null,
@@ -645,6 +656,7 @@ export async function submitAvailability(raw: unknown) {
             status: nextStatus,
             quantityDeclared: new PrismaNS.Decimal(qty),
             unitPrice: nextUnitPrice,
+            cashPrice: nextUnitPrice ? cashPriceFor(item, line) : null,
             currencyCode: nextUnitPrice ? "LKR" : null,
             availableDate,
             availableSplits: persistedSplits(line),
@@ -919,6 +931,7 @@ export async function getSupplierRequestForSupplier(supplierRequestId: string) {
     items.push({
       id: item.id,
       quantityRequested: item.quantityRequested.toString(),
+      cashPriceRequested: item.cashPriceRequested,
       product: { ...product, photo: approvedProductPhoto(product.sku, catalogueMedia) },
       savedCataloguePrice,
       offer: offer
@@ -929,6 +942,7 @@ export async function getSupplierRequestForSupplier(supplierRequestId: string) {
             quantityOrderedActive: offer.quantityOrderedActive.toString(),
             /** Live offer pointer — may equal company counter while COUNTER_PENDING. */
             unitPrice: offer.unitPrice?.toString() ?? null,
+            cashPrice: offer.cashPrice?.toString() ?? null,
             /**
              * Supplier's own current quote for editable fields.
              * Never the unaccepted company counter while COUNTER_PENDING.

@@ -31,6 +31,8 @@ const payloadSchema = z.object({
   responseDeadline: z.iso.datetime().optional(),
   /** YYYY-MM-DD; the delivery day we expect from suppliers. */
   expectedDeliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  /** Board items where suppliers are asked for an optional cash price. */
+  cashPriceWorkingItemIds: z.array(z.string().min(1).max(128)).max(100).optional(),
 });
 
 /**
@@ -121,6 +123,7 @@ export async function sendOsfBoardRequests(raw: unknown) {
     throw new RequestDomainError("VALIDATION", "Invalid expected delivery date.");
   }
   // One Send click → one supplier-facing batch (still brand-scoped rows under the hood).
+  const cashPriceItemIds = new Set(parsed.data.cashPriceWorkingItemIds ?? []);
   const sendBatchId = createId();
   const batchNote = boardSendBatchNote(sendBatchId);
 
@@ -209,6 +212,15 @@ export async function sendOsfBoardRequests(raw: unknown) {
         now: sentAt,
       });
       requestIds.push(...result.requestIds);
+      const cashProductIds = group.lines
+        .filter((line) => cashPriceItemIds.has(line.workingItemId))
+        .map((line) => line.productId);
+      if (cashProductIds.length) {
+        await tx.requestItem.updateMany({
+          where: { supplierRequestId: { in: result.requestIds }, productId: { in: cashProductIds } },
+          data: { cashPriceRequested: true },
+        });
+      }
     }
     return { requestIds, count: requestIds.length, sendBatchId };
   }, { timeout: 20_000 });

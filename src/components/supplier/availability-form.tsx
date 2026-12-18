@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 
 type ItemRow = {
   id: string;
+  cashPriceRequested?: boolean;
   quantityRequested: string;
   savedCataloguePrice?: { unitPrice: string; moq: string | null } | null;
   product: {
@@ -46,6 +47,7 @@ type ItemRow = {
     status: string;
     quantityDeclared: string;
     unitPrice?: string | null;
+    cashPrice?: string | null;
     /** Own quote for editable fields — never the unaccepted company counter. */
     supplierQuotedUnitPrice?: string | null;
     availableDate: Date | string | null;
@@ -571,6 +573,27 @@ export function AvailabilityForm({
                     </>
                   )}
                 </div>
+                {item.cashPriceRequested ? (
+                  <label className="flex flex-col gap-1.5 sm:col-span-2">
+                    <span className="text-sm font-medium">Cash price (LKR) — optional</span>
+                    <input
+                      name={`cashPrice:${item.id}`}
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      onInput={() => queueDraft(item.id)}
+                      disabled={Boolean(na[item.id]) || pending}
+                      defaultValue={item.offer?.cashPrice ?? ""}
+                      placeholder="Your best price if paid in cash"
+                      className="min-h-11 rounded-lg border border-border bg-background px-3 text-base disabled:opacity-60"
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      The company asked for this. Leave blank if you have no cash price.
+                    </span>
+                  </label>
+                ) : null}
               </div>
 
               <label className="mt-3 flex min-h-11 items-center gap-2 text-sm">
