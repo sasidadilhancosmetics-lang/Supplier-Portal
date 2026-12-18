@@ -29,10 +29,20 @@ export async function listCompanySupplierRequests(rawQuery: {
     throw new RequestDomainError("VALIDATION", "Invalid filters.");
   }
 
-  const where = {
-    companyId: user.companyId,
-    ...(parsed.data.status ? { status: parsed.data.status as never } : {}),
+  // A request whose every PO was cancelled is finished: list it under Cancelled only.
+  const poStatusIn = (status: object) => ({
+    items: { some: { availabilityOffer: { orderItems: { some: { purchaseOrder: { status } } } } } },
+  });
+  const poCancelled = {
+    AND: [poStatusIn("CANCELLED" as never), { NOT: poStatusIn({ not: "CANCELLED" } as never) }],
   };
+  const statusFilter = parsed.data.status
+    ? { status: parsed.data.status as never }
+    : {};
+  const where =
+    parsed.data.status === "CANCELLED"
+      ? { companyId: user.companyId, OR: [statusFilter, poCancelled] }
+      : { companyId: user.companyId, ...statusFilter, NOT: poCancelled };
 
   const [total, rows] = await prisma.$transaction([
     prisma.supplierRequest.count({ where }),
@@ -56,6 +66,20 @@ export async function listCompanySupplierRequests(rawQuery: {
       },
     }),
   ]);
+
+  // Show PO-cancelled requests as Cancelled (they are only listed on that tab).
+  const poCancelledIds =
+    parsed.data.status === "CANCELLED" && rows.length
+      ? new Set(
+          (
+            await prisma.supplierRequest.findMany({
+              where: { companyId: user.companyId, id: { in: rows.map((r) => r.id) }, ...poCancelled },
+              select: { id: true },
+            })
+          ).map((r) => r.id),
+        )
+      : new Set<string>()
+  for (const row of rows) if (poCancelledIds.has(row.id)) row.status = "CANCELLED"
 
   type ListRow = {
     id: string;

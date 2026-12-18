@@ -137,12 +137,16 @@ async function RequestList({
         <ul className="flex flex-col gap-3">
           {result.items.map((row) => {
             const action = staffSupplierRequestNextAction(row.status)
+            // Answered rows go straight to the compare board (price + order in one place).
+            const direct =
+              row.compareRequirementId && (row.status === "RESPONDED" || row.status === "PARTIALLY_RESPONDED")
+            const href = direct ? `/staff/requests/compare/${row.compareRequirementId}` : row.href
             const sent = formatDay(row.sentAt)
             const deadline = formatDay(row.responseDeadline)
             return (
               <li key={row.id} className="flex flex-col gap-2">
                 <Link
-                  href={row.href}
+                  href={href}
                   className="block rounded-xl border bg-card p-4 transition-colors duration-150 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40 motion-reduce:transition-none"
                 >
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -178,12 +182,12 @@ async function RequestList({
                     </span>
                   </div>
                 </Link>
-                {row.compareRequirementId ? (
+                {direct ? (
                   <Link
-                    href={`/staff/requests/compare/${row.compareRequirementId}`}
-                    className="w-fit text-sm font-medium underline underline-offset-4"
+                    href={row.href}
+                    className="w-fit text-sm text-muted-foreground underline underline-offset-4"
                   >
-                    Compare supplier prices
+                    Request details
                   </Link>
                 ) : null}
               </li>
