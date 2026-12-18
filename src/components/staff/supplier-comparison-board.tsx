@@ -425,7 +425,7 @@ export function SupplierComparisonBoard({
                     onClick={() => handleClose(closable.map((row) => row.requestItemId))}
                     className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}
                   >
-                    Close {closable.length} other offer{closable.length === 1 ? "" : "s"}
+                    Close {closable.length}{hasOrder ? " other" : ""} offer{closable.length === 1 ? "" : "s"}
                   </button>
                 </div>
               ) : null}
