@@ -85,6 +85,6 @@ Read the relevant one(s) before touching that area — they point to the canonic
 
 - No semicolons in TypeScript/TSX (matches existing style). Tailwind via `className`/`cn()`, not `class:`. Event handlers prefixed `handle*`.
 - With `cacheComponents: true` in `next.config.ts`, do **not** export `runtime` (including `runtime = "nodejs"`) on route segments — Node is already the default; remove a redundant export rather than disabling `cacheComponents`.
-- `exceljs` is kept out of the client/RSC bundle via `serverExternalPackages` — don't import it outside server-only code paths (OSF import/export).
+- `read-excel-file` (OSF xlsx parsing) is kept out of the client/RSC bundle via `serverExternalPackages` — don't import it outside server-only code paths.
 - Test placement: authz/domain tests as `*.authz.test.ts`; Neon concurrency tests as `*.concurrency.integration.test.ts` (gated by `RUN_DB_INTEGRATION=1`); pure math/label helpers tested beside their implementation file.
 - Several `tmp-*` directories and `.local/` at repo root are scratch/rehearsal artifacts from past migration work — not part of the app; don't treat them as source.

@@ -15,7 +15,7 @@ type UploadResult = {
 };
 
 /**
- * Uploads via /api/staff/osf/upload (Node) — does not import server actions or exceljs.
+ * Uploads via /api/staff/osf/upload (Node) — does not import server actions or the xlsx parser.
  */
 export function OsfBoardUpload() {
   const router = useRouter();
