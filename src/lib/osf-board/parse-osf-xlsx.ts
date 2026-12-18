@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { CellValue, Buffer as ExcelBuffer } from "exceljs";
+type CellValue = string | number | boolean | Date | null | undefined;
 
 export type ParsedOsfXlsxRow = {
   sku: string;
@@ -35,17 +35,8 @@ const REQUIRED = [
 
 function cellText(value: CellValue): string {
   if (value == null) return "";
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-    return String(value).trim();
-  }
   if (value instanceof Date) return value.toISOString();
-  if (typeof value === "object" && "text" in value && typeof value.text === "string") {
-    return value.text.trim();
-  }
-  if (typeof value === "object" && "result" in value) {
-    return cellText(value.result as CellValue);
-  }
-  return "";
+  return String(value).trim();
 }
 
 function cellNumber(value: CellValue): number | null {
@@ -63,7 +54,7 @@ function decimalString(value: number | null): string | null {
 /**
  * Parse Cosmo OSF workbook (Main + optional Info).
  * Keeps rows with TOTAL ORDER QTY > 0 for the Staff ordering board.
- * exceljs is loaded only when parsing (not on every OSF board page render).
+ * read-excel-file is loaded only when parsing (not on every OSF board page render).
  */
 /** The sheet writes "No Barcode" for missing values; never store that as a barcode. */
 export function cleanBarcode(value: string): string | null {
@@ -72,31 +63,26 @@ export function cleanBarcode(value: string): string | null {
 }
 
 export async function parseOsfXlsxBuffer(buffer: ArrayBuffer | Buffer): Promise<ParsedOsfXlsx> {
-  const ExcelJS = (await import("exceljs")).default;
-  const workbook = new ExcelJS.Workbook();
+  const readXlsxFile = (await import("read-excel-file/node")).default;
   const data = buffer instanceof ArrayBuffer
     ? Buffer.from(buffer)
     : Buffer.from(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-  await workbook.xlsx.load(data as unknown as ExcelBuffer);
+  const sheets = (await readXlsxFile(data)) as { sheet: string; data: CellValue[][] }[];
 
-  const main = workbook.getWorksheet("Main");
+  const main = sheets.find((entry) => entry.sheet === "Main")?.data;
   if (!main) {
     throw new Error('OSF workbook must contain a "Main" sheet.');
   }
 
   let asOfDate: string | null = null;
-  const info = workbook.getWorksheet("Info");
-  if (info) {
-    info.eachRow((row) => {
-      const key = cellText(row.getCell(1).value);
-      if (key === "asOfDate") asOfDate = cellText(row.getCell(2).value) || null;
-    });
+  for (const row of sheets.find((entry) => entry.sheet === "Info")?.data ?? []) {
+    if (cellText(row[0]) === "asOfDate") asOfDate = cellText(row[1]) || null;
   }
 
-  const headerRow = main.getRow(2);
+  // Row 2 holds the headers; data starts on row 3.
   const headerIndex = new Map<string, number>();
-  headerRow.eachCell({ includeEmpty: false }, (cell, col) => {
-    const name = cellText(cell.value);
+  (main[1] ?? []).forEach((cell, col) => {
+    const name = cellText(cell);
     if (name) headerIndex.set(name, col);
   });
 
@@ -112,31 +98,30 @@ export async function parseOsfXlsxBuffer(buffer: ArrayBuffer | Buffer): Promise<
   let skippedEmptySku = 0;
   let skippedNonPositiveQty = 0;
 
-  main.eachRow((row, rowNumber) => {
-    if (rowNumber <= 2) return;
-    const sku = cellText(row.getCell(headerIndex.get("Variant SKU (_)")!).value);
+  for (const row of main.slice(2)) {
+    if (row.every((cell) => cell == null)) continue; // blank spreadsheet rows are not data
+    const at = (name: string) => row[headerIndex.get(name)!];
+    const sku = cellText(at("Variant SKU (_)"));
     if (!sku) {
       skippedEmptySku++;
-      return;
+      continue;
     }
-    const qty = cellNumber(row.getCell(headerIndex.get("TOTAL ORDER QTY")!).value);
+    const qty = cellNumber(at("TOTAL ORDER QTY"));
     if (qty == null || qty <= 0) {
       skippedNonPositiveQty++;
-      return;
+      continue;
     }
-    const brandName = cellText(row.getCell(headerIndex.get("Brand")!).value) || "Unknown brand";
-    const description = cellText(row.getCell(headerIndex.get("Description")!).value);
-    const erp1 = cellText(row.getCell(headerIndex.get("ERP1 Priority")!).value) || null;
-    const erp2 = cellText(row.getCell(headerIndex.get("ERP2 Priority")!).value) || null;
-    const stock = cellNumber(row.getCell(headerIndex.get("Total Stock")!).value);
-    const rop = cellNumber(row.getCell(headerIndex.get("Total ROP")!).value);
-    const imageUrl = imageCol
-      ? cellText(row.getCell(imageCol).value) || null
-      : null;
+    const brandName = cellText(at("Brand")) || "Unknown brand";
+    const description = cellText(at("Description"));
+    const erp1 = cellText(at("ERP1 Priority")) || null;
+    const erp2 = cellText(at("ERP2 Priority")) || null;
+    const stock = cellNumber(at("Total Stock"));
+    const rop = cellNumber(at("Total ROP"));
+    const imageUrl = imageCol != null ? cellText(row[imageCol]) || null : null;
 
     rows.push({
       sku,
-      barcode: barcodeCol ? cleanBarcode(cellText(row.getCell(barcodeCol).value)) : null,
+      barcode: barcodeCol != null ? cleanBarcode(cellText(row[barcodeCol])) : null,
       name: description || sku,
       brandName,
       erp1Priority: erp1,
@@ -146,7 +131,7 @@ export async function parseOsfXlsxBuffer(buffer: ArrayBuffer | Buffer): Promise<
       reorderQty: String(qty),
       imageUrl: imageUrl?.startsWith("http") ? imageUrl : null,
     });
-  });
+  }
 
   return { asOfDate, rows, skippedEmptySku, skippedNonPositiveQty };
 }

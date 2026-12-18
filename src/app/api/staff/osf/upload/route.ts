@@ -8,7 +8,7 @@ export const maxDuration = 60;
 
 /**
  * Node route for Cosmo OSF .xlsx → board.
- * Kept off the /staff/osf RSC tree so exceljs cannot crash the board page.
+ * Kept off the /staff/osf RSC tree so the xlsx parser cannot crash the board page.
  */
 export async function POST(request: Request) {
   try {
