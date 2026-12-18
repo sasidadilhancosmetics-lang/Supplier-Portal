@@ -79,6 +79,8 @@ export function SupplierComparisonBoard({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [qtys, setQtys] = useState<Record<string, string>>({});
+  // Request items where staff accepted the supplier's cash price.
+  const [cash, setCash] = useState<Set<string>>(new Set());
   // One stable idempotency key per supplier until its order succeeds.
   const keysRef = useRef<Record<string, string>>({});
   const [approve, setApprove] = useState(false);
@@ -115,11 +117,11 @@ export function SupplierComparisonBoard({
 
   const total = useMemo(() => {
     const totals = selection.map((line) =>
-      allocatePreviewLineTotal({ quantityInput: line.quantity, agreedUnitPrice: line.row.unitPrice }),
+      allocatePreviewLineTotal({ quantityInput: line.quantity, agreedUnitPrice: cash.has(line.row.requestItemId) && line.row.cashPrice ? line.row.cashPrice : line.row.unitPrice }),
     );
     const sum = allocatePreviewOrderTotal(totals);
     return sum ? formatOrderMoney(sum, "LKR") : "—";
-  }, [selection]);
+  }, [selection, cash]);
 
   const supplierCount = new Set(selection.map((line) => line.row.supplier.id)).size;
 
@@ -165,7 +167,11 @@ export function SupplierComparisonBoard({
         idempotencyKey: keys[supplierId],
         lines: [],
       };
-      group.lines.push({ availabilityOfferId: line.row.offerId!, quantity: line.quantity });
+      group.lines.push({
+        availabilityOfferId: line.row.offerId!,
+        quantity: line.quantity,
+        ...(cash.has(line.row.requestItemId) && line.row.cashPrice ? { useCashPrice: true } : {}),
+      });
       groups.set(supplierId, group);
     }
     startTransition(async () => {
@@ -178,6 +184,7 @@ export function SupplierComparisonBoard({
         // Fresh keys for the next order from this screen.
         for (const created of response.created) delete keysRef.current[created.supplierId];
         setQtys({});
+        setCash(new Set());
         setApprove(false);
         setReason("");
         router.refresh();
@@ -345,6 +352,9 @@ export function SupplierComparisonBoard({
                         ) : (
                           <p className="text-muted-foreground">—</p>
                         )}
+                        {row.cashPrice ? (
+                          <p className="text-xs tabular-nums text-muted-foreground">Cash price {row.cashPrice} LKR</p>
+                        ) : null}
                         {row.unitPrice && !row.priceIsAgreed && row.offerId && orderable ? (
                           <Link
                             href={`/staff/offers/${row.offerId}/negotiate`}
@@ -405,6 +415,25 @@ export function SupplierComparisonBoard({
                           >
                             Several dates — order here
                           </Link>
+                        ) : null}
+                        {qtyAllowed && row.cashPrice ? (
+                          <label className="mt-1 flex items-center gap-2 text-xs">
+                            <input
+                              type="checkbox"
+                              checked={cash.has(row.requestItemId)}
+                              disabled={pending}
+                              onChange={(event) =>
+                                setCash((prev) => {
+                                  const next = new Set(prev)
+                                  if (event.target.checked) next.add(row.requestItemId)
+                                  else next.delete(row.requestItemId)
+                                  return next
+                                })
+                              }
+                              className="size-4"
+                            />
+                            Order at cash price
+                          </label>
                         ) : null}
                       </div>
                     </li>

@@ -63,6 +63,8 @@ export async function confirmPurchaseOrderAction(
   if (deliveryDate && (!parseCalendarDateInput(deliveryDate) || isPastPortalCalendarDate(deliveryDate))) {
     return { ok: false, message: "Choose today or a future delivery date." };
   }
+  const creditRaw = String(formData.get("creditDays") ?? "").trim();
+  const creditDays = creditRaw && /^\d{1,3}$/.test(creditRaw) ? Number(creditRaw) : null;
   let planFailedFor: string | null = null;
   try {
     const orderItemIds = formData
@@ -74,6 +76,7 @@ export async function confirmPurchaseOrderAction(
       idempotencyKey,
       purchaseOrderId: String(formData.get("purchaseOrderId") ?? ""),
       ...(orderItemIds.length ? { orderItemIds } : {}),
+      ...(creditDays !== null ? { creditDays } : {}),
     });
     if (deliveryDate) {
       try {

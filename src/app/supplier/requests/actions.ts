@@ -60,6 +60,7 @@ function linesFromForm(formData: FormData) {
       }),
       unitPrice: notAvailable ? "" : String(formData.get(`unitPrice:${requestItemId}`) ?? ""),
       notAvailable,
+      cashPrice: notAvailable ? "" : String(formData.get(`cashPrice:${requestItemId}`) ?? ""),
       notes: String(formData.get(`notes:${requestItemId}`) ?? ""),
       // Omit blank versions so Zod optional does not coerce "" → 0.
       ...(expectedVersionRaw

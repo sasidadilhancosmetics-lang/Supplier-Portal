@@ -232,6 +232,7 @@ export async function getCompanySupplierRequest(supplierRequestId: string) {
             quantityDeclared: expired.quantityDeclared,
             quantityOrderedActive: expired.quantityOrderedActive,
             unitPrice: expired.unitPrice,
+            cashPrice: expired.cashPrice,
             availableDate: expired.availableDate,
             notes: expired.notes,
           }
@@ -271,6 +272,7 @@ export async function getCompanySupplierRequest(supplierRequestId: string) {
             quantityDeclared: offer.quantityDeclared.toString(),
             quantityOrderedActive: offer.quantityOrderedActive.toString(),
             unitPrice: offer.unitPrice?.toString() ?? null,
+            cashPrice: offer.cashPrice?.toString() ?? null,
             availableDate: offer.availableDate,
             splits: readAvailabilitySplits(offer.availableSplits),
             reservedAt: offer.reservedAt,

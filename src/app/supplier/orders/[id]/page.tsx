@@ -253,6 +253,7 @@ export default async function SupplierOrderDetailPage({ params }: PageProps) {
                   id: item.id,
                   label: item.product.name,
                   quantity: String(item.quantityOrdered),
+                  isCash: item.isCashPrice,
                 }))}
             />
           ) : null}

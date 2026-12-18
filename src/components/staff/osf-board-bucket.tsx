@@ -362,6 +362,7 @@ export function OsfBoardBucketView() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expectedDate, setExpectedDate] = useState("");
+  const [cashPriceIds, setCashPriceIds] = useState<Set<string>>(new Set());
   const enrichedKeyRef = useRef("");
 
   const bucketStateKey = bucket.map((item) => item.workingItemId).join("|");
@@ -617,6 +618,7 @@ export function OsfBoardBucketView() {
       const result = await sendOsfBoardBulkAllocationAction({
         allocations,
         expectedDeliveryDate: expectedDate,
+        cashPriceWorkingItemIds: [...cashPriceIds],
       });
       if (!result.ok) {
         setError(result.error ?? "Unable to send requests.");
@@ -759,6 +761,22 @@ export function OsfBoardBucketView() {
                         <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                           {meta}
                         </p>
+                        <label className="flex min-h-11 items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={cashPriceIds.has(item.workingItemId)}
+                            onChange={(event) =>
+                              setCashPriceIds((prev) => {
+                                const next = new Set(prev)
+                                if (event.target.checked) next.add(item.workingItemId)
+                                else next.delete(item.workingItemId)
+                                return next
+                              })
+                            }
+                            className="size-4"
+                          />
+                          Ask for cash price
+                        </label>
                         {openRequestLabel ? (
                           <div className="space-y-1 pt-1">
                             <Badge variant="warning">{openRequestLabel}</Badge>

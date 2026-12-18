@@ -116,11 +116,13 @@ export async function sendOsfBoardBulkAllocationAction(input: {
     quantity: string;
   }>;
   expectedDeliveryDate?: string;
+  cashPriceWorkingItemIds?: string[];
 }): Promise<{ ok: boolean; error?: string; requestCount?: number }> {
   try {
     const result = await sendOsfBoardRequests({
       allocations: input.allocations,
       expectedDeliveryDate: input.expectedDeliveryDate || undefined,
+      cashPriceWorkingItemIds: input.cashPriceWorkingItemIds,
     });
     revalidatePath("/staff/osf");
     revalidatePath("/staff/requests");

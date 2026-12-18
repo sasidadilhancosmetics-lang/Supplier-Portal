@@ -23,6 +23,8 @@ export type ComparisonSupplierRow = {
   remainingAllocatable: string;
   offerId: string | null;
   unitPrice: string | null;
+  /** Supplier's optional cash price. */
+  cashPrice: string | null;
   priceIsAgreed: boolean;
   priceAgreementStatus: string | null;
   availableDate: Date | null;
@@ -54,6 +56,7 @@ const requestItemSelect = {
       quantityDeclared: true,
       quantityOrderedActive: true,
       unitPrice: true,
+      cashPrice: true,
       availableDate: true,
       availableSplits: true,
       reserveExpiresAt: true,
@@ -176,6 +179,7 @@ export async function getRequirementComparison(requirementId: string) {
         unitPrice: agreed
           ? offer!.priceAgreement!.unitPrice.toString()
           : offer?.priceAgreement?.unitPrice.toString() ?? offer?.unitPrice?.toString() ?? null,
+        cashPrice: offer?.cashPrice?.toString() ?? null,
         priceIsAgreed: Boolean(agreed),
         priceAgreementStatus: offer?.priceAgreement?.status ?? null,
         availableDate: offer?.availableDate ?? null,

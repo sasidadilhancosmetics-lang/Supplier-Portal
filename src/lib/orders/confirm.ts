@@ -46,6 +46,7 @@ async function confirmOnce(
   const requestHash = hashConfirmPayload({
     purchaseOrderId: input.purchaseOrderId,
     ...(keepIds ? { orderItemIds: keepIds } : {}),
+    ...(input.creditDays != null ? { creditDays: input.creditDays } : {}),
   });
   const now = new Date();
 
@@ -89,6 +90,7 @@ async function confirmOnce(
               quantityCancelled: true,
               quantityVerifiedReceived: true,
               availabilityOfferId: true,
+              isCashPrice: true,
               status: true,
             },
           },
@@ -205,6 +207,7 @@ async function confirmOnce(
               quantityOrdered: true,
               quantityCancelled: true,
               availabilityOfferId: true,
+              isCashPrice: true,
             },
           })
         : po.items
@@ -218,6 +221,14 @@ async function confirmOnce(
           "NOTHING_TO_CONFIRM",
           "Select at least one line to confirm.",
         )
+      }
+
+      // Credit period applies unless every confirmed line is a cash line.
+      const allCash = confirmable.length > 0 && confirmable.every((item) => item.isCashPrice)
+      if (!allCash && input.creditDays == null) {
+        throw new OrderDomainError("VALIDATION", "Choose a credit period for the company.", {
+          fieldErrors: { creditDays: "Choose a credit period." },
+        })
       }
 
       const quantitySnapshot = (confirmable.length ? confirmable : po.items).map(
@@ -240,6 +251,7 @@ async function confirmOnce(
         data: {
           status: "CONFIRMED",
           confirmedAt: now,
+          creditDays: allCash ? null : input.creditDays,
           version: { increment: 1 },
         },
       });
@@ -314,7 +326,8 @@ async function confirmOnce(
       const liveLines = confirmed.items.filter((i) =>
         new Prisma.Decimal(i.quantityOrdered).gt(i.quantityCancelled),
       )
-      const dayGroups = groupLinesByPlannedDay(
+      // Split-date orders need company schedule approval, so they are never auto-scheduled.
+      const dayGroups = po.requiresScheduleApproval ? null : groupLinesByPlannedDay(
         liveLines.map((i) => ({ ...i, expectedAt: i.originalExpectedDeliveryAt })),
         todayCalendarDateInPortalTz(now),
       )

@@ -232,6 +232,9 @@ export default async function CompanyRequestDetailPage({ params }: PageProps) {
                     <div>
                       <dt className="text-xs text-muted-foreground">Unit price</dt>
                       <dd className="font-medium tabular-nums">{price ? `${price} LKR` : "—"}</dd>
+                      {offer?.cashPrice ? (
+                        <dd className="text-xs tabular-nums text-muted-foreground">Cash price {offer.cashPrice} LKR</dd>
+                      ) : null}
                       {price && offer?.id ? (
                         agreed ? (
                           <dd className="text-xs text-muted-foreground">
