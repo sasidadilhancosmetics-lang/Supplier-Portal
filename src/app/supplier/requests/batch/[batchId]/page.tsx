@@ -53,6 +53,8 @@ export default async function SupplierRequestBatchPage({
   )
   const visible = open.length && view !== "all" ? open : batch.requests
 
+  const answerable = visible.filter((r) => r.status !== "CLOSED" && r.status !== "CANCELLED")
+
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -110,24 +112,31 @@ export default async function SupplierRequestBatchPage({
             {request.status === "CLOSED" || request.status === "CANCELLED" ? (
               <ClosedRequestNotice items={request.items} />
             ) : (
-              <>
-                <PriceCounterResponse
-                  supplierRequestId={request.id}
-                  items={request.items}
-                  focusOfferId={null}
-                  autoFocus={false}
-                />
-
-                <AvailabilityForm
-                  supplierRequestId={request.id}
-                  items={request.items}
-                  expectedDeliveryAt={request.expectedDeliveryAt}
-                  returnTo={`/supplier/requests/batch/${batchId}`}
-                />
-              </>
+              <PriceCounterResponse
+                supplierRequestId={request.id}
+                items={request.items}
+                focusOfferId={null}
+                autoFocus={false}
+              />
             )}
           </section>
         ))}
+
+        {/* One reply and one submit for every brand in this send. */}
+        {answerable.length ? (
+          <AvailabilityForm
+            supplierRequestId={answerable[0].id}
+            items={answerable.flatMap((request) =>
+              request.items.map((item) => ({
+                ...item,
+                supplierRequestId: request.id,
+                brandName: request.brand.name,
+              })),
+            )}
+            expectedDeliveryAt={answerable[0].expectedDeliveryAt}
+            returnTo={`/supplier/requests/batch/${batchId}`}
+          />
+        ) : null}
       </div>
     </div>
   );

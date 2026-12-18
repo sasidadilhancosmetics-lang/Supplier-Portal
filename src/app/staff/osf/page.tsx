@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { OsfBoardCard } from "@/components/staff/osf-board-card";
+import { OsfBrandFilter } from "@/components/staff/osf-brand-filter";
 import { OsfBoardSyncButton } from "@/components/staff/osf-board-sync-button";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/dates";
@@ -99,15 +100,7 @@ async function Board({
             Search
             <input name="q" placeholder="SKU, barcode, name" defaultValue={model.q} maxLength={100} className="min-h-11 rounded-md border bg-background px-3" />
           </label>
-          <label className="grid gap-1 text-sm">
-            Brand
-            <select name="brandId" defaultValue={model.brandId} className="min-h-11 rounded-md border bg-background px-3">
-              <option value="">All brands</option>
-              {model.brands.map((brand) => (
-                <option key={brand.id} value={brand.id}>{brand.name}</option>
-              ))}
-            </select>
-          </label>
+          <OsfBrandFilter brands={model.brands} defaultBrandId={model.brandId} />
           <label className="grid gap-1 text-sm">
             Open requests
             <select name="supplierId" defaultValue={model.supplierId} className="min-h-11 rounded-md border bg-background px-3">
