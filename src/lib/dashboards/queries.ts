@@ -92,24 +92,6 @@ export async function getAdminDashboard(rawQuery?: {
         href: "/admin/suppliers?status=PENDING_REVIEW",
       });
     }
-    if (openRequests > 0) {
-      alerts.push({
-        id: "open-requests",
-        tone: "info",
-        title: "Awaiting supplier responses",
-        detail: `${openRequests} request${openRequests === 1 ? "" : "s"} still waiting on supplier response.`,
-        href: "/staff/requests",
-      });
-    }
-    if (supplierAlerts.summary.responsesReceived > 0) {
-      alerts.push({
-        id: "responses-received",
-        tone: "info",
-        title: "Supplier responses received",
-        detail: `${supplierAlerts.summary.responsesReceived} fully responded request${supplierAlerts.summary.responsesReceived === 1 ? "" : "s"} — review prices or allocate.`,
-        href: "/staff/requests?status=RESPONDED",
-      });
-    }
     if (supplierAlerts.priceActionCounts.confirmedForReview > 0) {
       const itemCount = supplierAlerts.priceActionCounts.confirmedForReview;
       const readyItems = supplierAlerts.priceActionCounts.readyForAllocation;
@@ -119,15 +101,6 @@ export async function getAdminDashboard(rawQuery?: {
         tone: "warning",
         title: "Supplier-confirmed prices need review",
         detail: `${itemCount} offer${itemCount === 1 ? "" : "s"} with uncovered plan · ${readyItems} item${readyItems === 1 ? "" : "s"} ready · ${readyRequests} request${readyRequests === 1 ? "" : "s"} ready for allocation.`,
-        href: "/staff/requests?status=RESPONDED",
-      });
-    }
-    if (supplierAlerts.priceActionCounts.revisedAwaitingDecision > 0) {
-      alerts.push({
-        id: "revised-prices",
-        tone: "warning",
-        title: "Revised supplier prices await decision",
-        detail: `${supplierAlerts.priceActionCounts.revisedAwaitingDecision} revised offer${supplierAlerts.priceActionCounts.revisedAwaitingDecision === 1 ? "" : "s"} need staff review.`,
         href: "/staff/requests?status=RESPONDED",
       });
     }
