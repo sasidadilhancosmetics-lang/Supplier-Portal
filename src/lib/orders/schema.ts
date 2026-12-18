@@ -16,6 +16,8 @@ export const allocateLineSchema = z.object({
   availabilityOfferId: z.string().trim().min(1),
   quantity: positiveQty,
   splitDate: z.iso.date().optional(),
+  /** Order this line at the supplier's cash price (must exist on the offer). */
+  useCashPrice: z.boolean().optional(),
 });
 
 export const allocateInputSchema = z.object({
@@ -40,6 +42,8 @@ export const confirmOrderInputSchema = z.object({
   purchaseOrderId: z.string().trim().min(1),
   /** When set, only these lines stay; others are cancelled before confirm. Omit = all lines. */
   orderItemIds: z.array(z.string().trim().min(1)).optional(),
+  /** Credit period the supplier gives (days). Required unless every confirmed line is a cash line. */
+  creditDays: z.number().int().min(0).max(365).optional(),
 });
 
 export const cancelOrderInputSchema = z.object({
@@ -95,7 +99,7 @@ export type CancelOrderInput = z.infer<typeof cancelOrderInputSchema>;
 /** Stable payload for idempotency hashing (sorted line ids). */
 export function canonicalAllocatePayload(input: {
   supplierId: string;
-  lines: { availabilityOfferId: string; quantity: string; splitDate?: string }[];
+  lines: { availabilityOfferId: string; quantity: string; splitDate?: string; useCashPrice?: boolean }[];
   abovePlan?: { acknowledged: true; reason: string };
 }) {
   const lines = [...input.lines]
@@ -103,6 +107,7 @@ export function canonicalAllocatePayload(input: {
       availabilityOfferId: l.availabilityOfferId,
       quantity: l.quantity,
       ...(l.splitDate ? { splitDate: l.splitDate } : {}),
+      ...(l.useCashPrice ? { useCashPrice: true } : {}),
     }))
     .sort((a, b) =>
       a.availabilityOfferId.localeCompare(b.availabilityOfferId) ||
@@ -123,6 +128,7 @@ export function canonicalAllocatePayload(input: {
 export function canonicalConfirmPayload(input: {
   purchaseOrderId: string
   orderItemIds?: string[]
+  creditDays?: number
 }) {
   const orderItemIds = input.orderItemIds?.length
     ? [...new Set(input.orderItemIds)].sort()
@@ -130,6 +136,7 @@ export function canonicalConfirmPayload(input: {
   return {
     purchaseOrderId: input.purchaseOrderId,
     ...(orderItemIds ? { orderItemIds } : {}),
+    ...(input.creditDays != null ? { creditDays: input.creditDays } : {}),
   }
 }
 

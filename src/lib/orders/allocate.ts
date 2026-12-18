@@ -105,6 +105,7 @@ type LoadedOffer = {
   version: number;
   currencyCode: string | null;
   unitPrice: Prisma.Decimal | null;
+  cashPrice: Prisma.Decimal | null;
   requestItem: {
     id: string;
     companyId: string;
@@ -367,6 +368,7 @@ async function allocateOnce(
         remainingPlanBefore: Prisma.Decimal;
         expectedDate: Date | null;
         splitDate?: string;
+        useCashPrice: boolean;
       };
 
       const prepared: PreparedLine[] = [];
@@ -422,6 +424,7 @@ async function allocateOnce(
           remainingPlanBefore: remPlan,
           expectedDate: date.expectedDate,
           splitDate: line.splitDate,
+          useCashPrice: Boolean(line.useCashPrice),
         });
       }
 
@@ -480,6 +483,11 @@ async function allocateOnce(
           throw error;
         }
 
+        if (row.useCashPrice && !row.offer.cashPrice) {
+          throw new OrderDomainError("VALIDATION", "This supplier gave no cash price for the item.", {
+            fieldErrors: { [row.offer.id]: "No cash price" },
+          });
+        }
         const itemId = createId();
         await tx.orderItem.create({
           data: {
@@ -493,7 +501,8 @@ async function allocateOnce(
             quantityOrdered: row.quantity,
             quantityCancelled: new Prisma.Decimal(0),
             quantityVerifiedReceived: new Prisma.Decimal(0),
-            unitPrice: agreed.unitPrice,
+            unitPrice: row.useCashPrice ? row.offer.cashPrice : agreed.unitPrice,
+            isCashPrice: row.useCashPrice,
             priceQuoteId: agreed.priceQuoteId,
             priceAgreementStatusAtOrder: agreed.priceAgreementStatusAtOrder,
             // Calendar day copied as stored (UTC midnight); do not shift.

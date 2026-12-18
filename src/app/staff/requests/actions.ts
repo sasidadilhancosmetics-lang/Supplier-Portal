@@ -64,7 +64,7 @@ export async function allocateFromComparisonAction(input: {
     supplierId: string;
     supplierName: string;
     idempotencyKey: string;
-    lines: { availabilityOfferId: string; quantity: string }[];
+    lines: { availabilityOfferId: string; quantity: string; useCashPrice?: boolean }[];
   }[];
   abovePlan?: { acknowledged: true; reason: string };
 }): Promise<CompareAllocateResult> {

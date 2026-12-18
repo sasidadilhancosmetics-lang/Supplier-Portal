@@ -14,6 +14,8 @@ type ConfirmLine = {
   id: string;
   label: string;
   quantity: string;
+  /** Ordered at the cash price — credit period does not apply. */
+  isCash?: boolean;
 };
 
 export function ConfirmOrderForm({
@@ -30,6 +32,8 @@ export function ConfirmOrderForm({
 }) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [creditChoice, setCreditChoice] = useState<"7" | "14" | "other">("7");
+  const [creditOther, setCreditOther] = useState("");
   const [selected, setSelected] = useState(() => new Set(lines.map((line) => line.id)));
   const [state, action, pending] = useActionState(
     confirmPurchaseOrderAction,
@@ -44,6 +48,11 @@ export function ConfirmOrderForm({
     () => lines.filter((line) => selected.has(line.id)),
     [lines, selected],
   );
+
+  // Cash lines carry no credit; ask only when any confirmed line is on credit.
+  const needsCredit = selectedLines.some((line) => !line.isCash);
+  const creditDays = creditChoice === "other" ? creditOther.trim() : creditChoice;
+  const creditInvalid = needsCredit && !/^\d{1,3}$/.test(creditDays);
 
   const handleToggle = (id: string, checked: boolean) => {
     setSelected((prev) => {
@@ -144,6 +153,47 @@ export function ConfirmOrderForm({
                   </ul>
                 ) : null}
                 <form action={action} className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
+                  {needsCredit ? (
+                    <fieldset className="flex w-full flex-col gap-2 text-sm">
+                      <legend className="font-medium">Credit period you give the company</legend>
+                      <div className="flex flex-wrap gap-2">
+                        {(["7", "14", "other"] as const).map((choice) => (
+                          <label
+                            key={choice}
+                            className={cn(
+                              "flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3",
+                              creditChoice === choice && "border-primary bg-primary/10",
+                            )}
+                          >
+                            <input
+                              type="radio"
+                              name="creditChoice"
+                              checked={creditChoice === choice}
+                              onChange={() => setCreditChoice(choice)}
+                              disabled={pending}
+                            />
+                            {choice === "other" ? "Other" : `${choice} days`}
+                          </label>
+                        ))}
+                      </div>
+                      {creditChoice === "other" ? (
+                        <input
+                          inputMode="numeric"
+                          value={creditOther}
+                          onChange={(event) => setCreditOther(event.target.value)}
+                          placeholder="Number of days"
+                          aria-label="Credit period in days"
+                          disabled={pending}
+                          className="min-h-11 w-full rounded-lg border border-border bg-background px-3 text-base"
+                        />
+                      ) : null}
+                      <input type="hidden" name="creditDays" value={creditInvalid ? "" : creditDays} />
+                    </fieldset>
+                  ) : null}
+                  {defaultDeliveryDate ? (
+                    // Date already promised: confirming schedules delivery for it, no second step.
+                    <input type="hidden" name="deliveryDate" value="" />
+                  ) : (
                   <label className="flex w-full flex-col gap-1.5 text-sm">
                     <span className="font-medium">Delivery date</span>
                     <input
@@ -161,6 +211,7 @@ export function ConfirmOrderForm({
                       Confirming plans delivery of the confirmed quantity. Clear the date to plan later.
                     </span>
                   </label>
+                  )}
                   <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
                   <input type="hidden" name="purchaseOrderId" value={purchaseOrderId} />
                   {[...selected].map((id) => (
@@ -182,7 +233,7 @@ export function ConfirmOrderForm({
                   <button
                     type="submit"
                     className={cn(buttonVariants({ className: "min-h-11" }))}
-                    disabled={pending || selectedCount === 0}
+                    disabled={pending || selectedCount === 0 || creditInvalid}
                   >
                     {pending
                       ? "Confirming…"

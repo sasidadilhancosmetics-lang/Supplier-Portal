@@ -59,6 +59,7 @@ export default async function PurchaseOrderDetailPage({ params }: PageProps) {
             {po.confirmedAt
               ? ` · Confirmed ${formatDateTime(po.confirmedAt)}`
               : ""}
+            {po.creditDays != null ? ` · Credit ${po.creditDays} day${po.creditDays === 1 ? "" : "s"}` : ""}
             {po.cancelledAt
               ? ` · Cancelled ${formatDateTime(po.cancelledAt)}`
               : ""}

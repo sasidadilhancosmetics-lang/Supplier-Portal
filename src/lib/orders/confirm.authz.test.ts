@@ -153,6 +153,7 @@ describe("confirm purchase order transitions", () => {
     const result = await confirmPurchaseOrderForUser(activeSupplier, {
       idempotencyKey: "22222222-2222-4222-8222-222222222222",
       purchaseOrderId: "po_1",
+      creditDays: 7,
     });
 
     expect(result).toMatchObject({
@@ -201,6 +202,7 @@ describe("confirm purchase order transitions", () => {
       confirmPurchaseOrderForUser(activeSupplier, {
         idempotencyKey: "77777777-7777-4777-8777-777777777777",
         purchaseOrderId: "po_1",
+        creditDays: 7,
       }),
     ).resolves.toMatchObject({ status: "CONFIRMED" });
   });
@@ -263,6 +265,7 @@ describe("confirm purchase order transitions", () => {
       confirmPurchaseOrderForUser(activeSupplier, {
         idempotencyKey: "88888888-8888-4888-8888-888888888888",
         purchaseOrderId: "po_1",
+        creditDays: 7,
       }),
     ).rejects.toMatchObject({ code: "CONCURRENCY_CONFLICT" });
   });
@@ -321,4 +324,18 @@ describe("confirm purchase order transitions", () => {
       }),
     ).rejects.toMatchObject({ code: "IDEMPOTENCY_PAYLOAD_MISMATCH" });
   });
+
+  it("requires a credit period unless every confirmed line is cash", async () => {
+    const credit = { id: "oi_1", quantityOrdered: "5", quantityCancelled: "0", quantityVerifiedReceived: "0", availabilityOfferId: null, isCashPrice: false, status: "ACTIVE" }
+    vi.mocked(prisma.purchaseOrder.findFirst).mockResolvedValue({
+      id: "po_1", status: "SENT", version: 1, companyId: "co_1", supplierId: "sup_1", items: [credit],
+    } as never)
+    await expect(
+      confirmPurchaseOrderForUser(activeSupplier, {
+        idempotencyKey: "99999999-9999-4999-8999-999999999999",
+        purchaseOrderId: "po_1",
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION" })
+    expect(prisma.purchaseOrder.updateMany).not.toHaveBeenCalled()
+  })
 });
