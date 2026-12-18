@@ -31,7 +31,37 @@ export type ComparisonSupplierRow = {
   reserveExpiresAt: Date | null;
   notes: string | null;
   isLowestPrice: boolean;
+  /** Offer comes from a different request than the one being reviewed. */
+  otherRequest: boolean;
 };
+
+const requestItemSelect = {
+  id: true,
+  quantityRequested: true,
+  supplierRequest: {
+    select: {
+      id: true,
+      status: true,
+      responseDeadline: true,
+      supplier: { select: { id: true, name: true } },
+    },
+  },
+  availabilityOffer: {
+    select: {
+      id: true,
+      status: true,
+      cancelReason: true,
+      quantityDeclared: true,
+      quantityOrderedActive: true,
+      unitPrice: true,
+      availableDate: true,
+      availableSplits: true,
+      reserveExpiresAt: true,
+      notes: true,
+      priceAgreement: { select: { status: true, unitPrice: true } },
+    },
+  },
+} as const
 
 /**
  * Side-by-side view of every supplier asked for the same items in one
@@ -63,33 +93,7 @@ export async function getRequirementComparison(requirementId: string) {
           requestItems: {
             where: { companyId: user.companyId },
             orderBy: { createdAt: "asc" },
-            select: {
-              id: true,
-              quantityRequested: true,
-              supplierRequest: {
-                select: {
-                  id: true,
-                  status: true,
-                  responseDeadline: true,
-                  supplier: { select: { id: true, name: true } },
-                },
-              },
-              availabilityOffer: {
-                select: {
-                  id: true,
-                  status: true,
-                  cancelReason: true,
-                  quantityDeclared: true,
-                  quantityOrderedActive: true,
-                  unitPrice: true,
-                  availableDate: true,
-                  availableSplits: true,
-                  reserveExpiresAt: true,
-                  notes: true,
-                  priceAgreement: { select: { status: true, unitPrice: true } },
-                },
-              },
-            },
+            select: requestItemSelect,
           },
         },
       },
@@ -117,8 +121,25 @@ export async function getRequirementComparison(requirementId: string) {
   );
   const now = Date.now();
 
+  // Live offers for the same products from other requests (other suppliers, other sends).
+  const now0 = new Date()
+  const extraRequestItems = await prisma.requestItem.findMany({
+    where: {
+      companyId: user.companyId,
+      productId: { in: requirement.items.map((item) => item.product.id) },
+      supplierRequest: { requirementId: { not: requirement.id }, status: { in: ["NEW", "PARTIALLY_RESPONDED", "RESPONDED"] } },
+      availabilityOffer: { status: "SUBMITTED", reserveExpiresAt: { gt: now0 } },
+    },
+    orderBy: { createdAt: "asc" },
+    select: { ...requestItemSelect, productId: true },
+  })
+
   const items = requirement.items.map((item) => {
-    const rows: ComparisonSupplierRow[] = item.requestItems.map((ri) => {
+    const own = item.requestItems.map((ri) => ({ ri, otherRequest: false }))
+    const others = extraRequestItems
+      .filter((ri) => ri.productId === item.product.id)
+      .map((ri) => ({ ri, otherRequest: true }))
+    const rows: ComparisonSupplierRow[] = [...own, ...others].map(({ ri, otherRequest }) => {
       const offer = ri.availabilityOffer;
       const reserveLive = Boolean(
         offer?.status === "SUBMITTED" && offer.reserveExpiresAt && offer.reserveExpiresAt.getTime() > now,
@@ -158,6 +179,7 @@ export async function getRequirementComparison(requirementId: string) {
         reserveExpiresAt: offer?.reserveExpiresAt ?? null,
         notes: offer?.notes ?? null,
         isLowestPrice: false,
+        otherRequest,
       };
     });
 
