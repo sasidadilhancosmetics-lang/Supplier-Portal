@@ -5,7 +5,10 @@ import { Prisma } from "@/generated/prisma/client";
 import { writeAuditLog } from "@/lib/audit";
 import { requireSupplier } from "@/lib/auth/guards";
 import type { ProvisionedAppUser } from "@/lib/auth/types";
+import { parseCalendarDateInput, todayCalendarDateInPortalTz } from "@/lib/dates";
+import { groupLinesByPlannedDay } from "@/lib/deliveries/planned-from-expected";
 import { prisma } from "@/lib/db";
+import { createId } from "@/lib/id";
 import { createUserNotification } from "@/lib/notifications";
 
 import { CONFIRM_MAX_TRANSIENT_ATTEMPTS } from "./constants";
@@ -285,6 +288,7 @@ async function confirmOnce(
               quantityOrdered: true,
               quantityCancelled: true,
               availabilityOfferId: true,
+              originalExpectedDeliveryAt: true,
             },
           },
         },
@@ -304,6 +308,50 @@ async function confirmOnce(
             { retryable: true },
           );
         }
+      }
+
+      // Supplier already agreed the expected date, so schedule delivery now (one per day).
+      const liveLines = confirmed.items.filter((i) =>
+        new Prisma.Decimal(i.quantityOrdered).gt(i.quantityCancelled),
+      )
+      const dayGroups = groupLinesByPlannedDay(
+        liveLines.map((i) => ({ ...i, expectedAt: i.originalExpectedDeliveryAt })),
+        todayCalendarDateInPortalTz(now),
+      )
+      for (const [day, lines] of dayGroups ?? []) {
+        const deliveryId = createId()
+        const plannedDeliveryAt = parseCalendarDateInput(day)!
+        await tx.delivery.create({
+          data: {
+            id: deliveryId,
+            purchaseOrderId: confirmed.id,
+            companyId: confirmed.companyId,
+            supplierId: confirmed.supplierId,
+            status: "SCHEDULED",
+            idempotencyKey: `${input.idempotencyKey}:auto:${day}`,
+            plannedDeliveryAt,
+            items: {
+              create: lines.map((line) => ({
+                id: createId(),
+                orderItemId: line.id,
+                quantityDelivered: new Prisma.Decimal(line.quantityOrdered).minus(line.quantityCancelled),
+              })),
+            },
+          },
+        })
+        await writeAuditLog({
+          tx,
+          actorUserId: user.id,
+          entityType: "Delivery",
+          entityId: deliveryId,
+          action: "DELIVERY_SCHEDULED",
+          afterJson: {
+            purchaseOrderId: confirmed.id,
+            auto: true,
+            plannedDeliveryAt: plannedDeliveryAt.toISOString(),
+            lines: lines.map((line) => line.id),
+          },
+        })
       }
 
       const confirmedAt = confirmed.confirmedAt ?? now;
