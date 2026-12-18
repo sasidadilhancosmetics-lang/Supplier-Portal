@@ -128,7 +128,12 @@ export async function getRequirementComparison(requirementId: string) {
       companyId: user.companyId,
       productId: { in: requirement.items.map((item) => item.product.id) },
       supplierRequest: { requirementId: { not: requirement.id }, status: { in: ["NEW", "PARTIALLY_RESPONDED", "RESPONDED"] } },
-      availabilityOffer: { status: "SUBMITTED", reserveExpiresAt: { gt: now0 } },
+      availabilityOffer: {
+        OR: [
+          { status: "SUBMITTED", reserveExpiresAt: { gt: now0 } },
+          { quantityOrderedActive: { gt: 0 } },
+        ],
+      },
     },
     orderBy: { createdAt: "asc" },
     select: { ...requestItemSelect, productId: true },
@@ -193,13 +198,19 @@ export async function getRequirementComparison(requirementId: string) {
     }
 
     const cov = coverage.get(item.id);
+    // Orders already placed on this product through other requests also cover the need.
+    const orderedElsewhere = rows
+      .filter((row) => row.otherRequest)
+      .reduce((sum, row) => sum + Number(row.quantityOrderedActive), 0);
+    const netOrdered = Number(cov?.netOrdered ?? 0) + orderedElsewhere;
+    const remainingPlan = Math.max(0, Number(cov?.remainingPlan ?? item.quantityPlanned) - orderedElsewhere);
     const { catalogueMedia, ...product } = item.product;
     return {
       requirementItemId: item.id,
       product: { ...product, photo: approvedProductPhoto(product.sku, catalogueMedia) },
       quantityPlanned: item.quantityPlanned.toString(),
-      netOrdered: cov?.netOrdered.toString() ?? "0",
-      remainingPlan: cov?.remainingPlan.toString() ?? item.quantityPlanned.toString(),
+      netOrdered: String(netOrdered),
+      remainingPlan: String(remainingPlan),
       suppliers: rows,
     };
   });
