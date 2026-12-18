@@ -32,6 +32,9 @@ import { cn } from "@/lib/utils";
 type ItemRow = {
   id: string;
   cashPriceRequested?: boolean;
+  /** Set when one form covers several brand requests of the same board send. */
+  supplierRequestId?: string;
+  brandName?: string;
   quantityRequested: string;
   savedCataloguePrice?: { unitPrice: string; moq: string | null } | null;
   product: {
@@ -368,9 +371,21 @@ export function AvailabilityForm({
           const total = totalAvailability(rows);
           const exceedsRequest = (quantityUnits(total) ?? BigInt(0)) > (quantityUnits(item.quantityRequested) ?? BigInt(0));
 
+          const brandHeading =
+            item.brandName && item.brandName !== items[items.indexOf(item) - 1]?.brandName
+              ? item.brandName
+              : null;
+
           return (
-            <div key={item.id} className="rounded-lg border border-border p-4">
+            <div key={item.id} className="flex flex-col gap-4">
+            {brandHeading ? (
+              <h3 className="text-base font-semibold tracking-tight">{brandHeading}</h3>
+            ) : null}
+            <div className="rounded-lg border border-border p-4">
               <input type="hidden" name="requestItemId" value={item.id} />
+              {item.supplierRequestId ? (
+                <input type="hidden" name={`requestOf:${item.id}`} value={item.supplierRequestId} />
+              ) : null}
               {item.offer?.version != null ? (
                 <input
                   type="hidden"
@@ -637,6 +652,7 @@ export function AvailabilityForm({
                   </button>
                 </>
               )}
+            </div>
             </div>
           );
         })}

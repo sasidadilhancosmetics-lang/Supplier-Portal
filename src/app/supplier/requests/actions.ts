@@ -70,17 +70,27 @@ function linesFromForm(formData: FormData) {
   });
 }
 
+/** Lines grouped by the request they belong to (one form may span several brands). */
+function requestGroups(formData: FormData) {
+  const fallback = String(formData.get("supplierRequestId") ?? "");
+  const groups = new Map<string, ReturnType<typeof linesFromForm>>();
+  for (const line of linesFromForm(formData)) {
+    const id = String(formData.get(`requestOf:${line.requestItemId}`) ?? "") || fallback;
+    groups.set(id, [...(groups.get(id) ?? []), line]);
+  }
+  if (!groups.size) groups.set(fallback, []);
+  return groups;
+}
+
 export async function saveAvailabilityDraftAction(
   _prev: ActionResult | undefined,
   formData: FormData,
 ): Promise<ActionResult> {
   try {
-    const supplierRequestId = String(formData.get("supplierRequestId") ?? "");
-    await saveAvailabilityDraft({
-      supplierRequestId,
-      lines: linesFromForm(formData),
-    });
-    revalidatePath(`/supplier/requests/${supplierRequestId}`);
+    for (const [supplierRequestId, lines] of requestGroups(formData)) {
+      await saveAvailabilityDraft({ supplierRequestId, lines });
+      revalidatePath(`/supplier/requests/${supplierRequestId}`);
+    }
     revalidatePath("/supplier/requests");
     return { ok: true };
   } catch (error) {
@@ -93,12 +103,10 @@ export async function submitAvailabilityAction(
   formData: FormData,
 ): Promise<ActionResult> {
   try {
-    const supplierRequestId = String(formData.get("supplierRequestId") ?? "");
-    await submitAvailability({
-      supplierRequestId,
-      lines: linesFromForm(formData),
-    });
-    revalidatePath(`/supplier/requests/${supplierRequestId}`);
+    for (const [supplierRequestId, lines] of requestGroups(formData)) {
+      await submitAvailability({ supplierRequestId, lines });
+      revalidatePath(`/supplier/requests/${supplierRequestId}`);
+    }
     revalidatePath("/supplier/requests");
     revalidatePath("/staff/requests");
     // Stay on the page the supplier came from so pending items remain visible;
