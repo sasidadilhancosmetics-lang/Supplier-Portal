@@ -15,15 +15,26 @@ export const metadata: Metadata = { title: "Compare suppliers" }
 
 type PageProps = {
   params: Promise<{ requirementId: string }>
-  searchParams: Promise<{ from?: string }>
+  searchParams: Promise<{ from?: string; with?: string }>
 }
 
 export default async function CompareSuppliersPage({ params, searchParams }: PageProps) {
   const { requirementId } = await params
-  const { from } = await searchParams
+  const { from, with: withIds } = await searchParams
+  // One send can hold several brands (one requirement each): show them on one board.
+  const extraIds = (withIds ?? "")
+    .split(",")
+    .filter((id) => /^[\w-]{1,64}$/.test(id) && id !== requirementId)
+    .slice(0, 20)
   let comparison
   try {
-    comparison = await getRequirementComparison(requirementId)
+    const parts = await Promise.all([requirementId, ...extraIds].map((id) => getRequirementComparison(id)))
+    comparison = {
+      ...parts[0],
+      brand: { ...parts[0].brand, name: parts.map((part) => part.brand.name).join(" · ") },
+      items: parts.flatMap((part) => part.items),
+      requests: parts.flatMap((part) => part.requests),
+    }
   } catch (error) {
     if (
       (isRequestDomainError(error) && error.code === "NOT_FOUND") ||

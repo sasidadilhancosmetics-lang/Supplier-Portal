@@ -18,6 +18,13 @@ import { reserveNeedsExpiring } from "./reserve";
 import { isOfferNotSelected } from "./closure-reasons";
 import { supplierRequestListQuerySchema } from "./schema";
 
+/** Compare-board link covering every brand requirement of one send. */
+export function compareHref(requirementIds: string[]) {
+  const [first, ...rest] = requirementIds
+  if (!first) return null
+  return `/staff/requests/compare/${first}${rest.length ? `?with=${rest.join(",")}` : ""}`
+}
+
 /** Company review of sent supplier requests and availability. */
 export async function listCompanySupplierRequests(rawQuery: {
   status?: string;
@@ -155,8 +162,9 @@ export async function listCompanySupplierRequests(rawQuery: {
     sentAt: row.sentAt,
     respondedAt: row.respondedAt,
     href: row.href,
-    // Compare is per requirement; a multi-brand send has several, so no single link.
-    compareRequirementId: row.requirementIds.size === 1 ? [...row.requirementIds][0] : null,
+    // One compare board per send: extra brand requirements ride along in ?with=.
+    compareRequirementId: [...row.requirementIds][0] ?? null,
+    compareHref: compareHref([...row.requirementIds]),
   }));
 
   return {
